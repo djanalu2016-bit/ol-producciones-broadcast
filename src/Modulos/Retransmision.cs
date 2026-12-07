@@ -1,6 +1,7 @@
 // Todos los derechos reservados. Osvaldo Luis Ortiz Martinez y Ana Lucia Nunez Iza, en nombre de Ol Producciones.
 using System;
 using System.Globalization;
+using System.Text;
 using System.IO;
 using System.Net;
 using System.Threading;
@@ -71,6 +72,65 @@ namespace OLProducciones.Broadcast
     }
 
     /// <summary>Recibe un flujo MP3 por HTTP o HTTPS y lo entrega como fuente de audio, con reconexión automática.</summary>
+    /// <summary>Quita de un flujo Icecast/Shoutcast los bloques de metadatos (Icy-MetaData) y avisa del título.</summary>
+    internal sealed class FlujoIcy : Stream
+    {
+        private readonly Stream _s;
+        private readonly int _intervalo;
+        private int _hastaMeta;
+        private long _pos;
+        public event Action<string> Titulo;
+
+        public FlujoIcy(Stream s, int intervalo) { _s = s; _intervalo = intervalo; _hastaMeta = intervalo; }
+        public override bool CanRead { get { return true; } }
+        public override bool CanSeek { get { return false; } }
+        public override bool CanWrite { get { return false; } }
+        public override long Length { get { return long.MaxValue; } }
+        public override long Position { get { return _pos; } set { throw new NotSupportedException(); } }
+
+        private bool LeerExacto(byte[] b, int n)
+        {
+            int t = 0;
+            while (t < n) { int r = _s.Read(b, t, n - t); if (r <= 0) return false; t += r; }
+            return true;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            if (count <= 0) return 0;
+            if (_hastaMeta == 0)
+            {
+                int largo = _s.ReadByte();
+                if (largo < 0) return 0;
+                if (largo > 0)
+                {
+                    byte[] m = new byte[largo * 16];
+                    if (!LeerExacto(m, m.Length)) return 0;
+                    string t = Retransmision.ExtraerTitulo(DecodificarMeta(m));
+                    Action<string> h = Titulo;
+                    if (t != null && h != null) { try { h(t); } catch { } }
+                }
+                _hastaMeta = _intervalo;
+            }
+            int r = _s.Read(buffer, offset, Math.Min(count, _hastaMeta));
+            if (r > 0) { _hastaMeta -= r; _pos += r; }
+            return r;
+        }
+
+        private static string DecodificarMeta(byte[] m)
+        {
+            int n = m.Length;
+            while (n > 0 && m[n - 1] == 0) n--;
+            try { return new UTF8Encoding(false, true).GetString(m, 0, n); }
+            catch (ArgumentException) { return Encoding.GetEncoding(28591).GetString(m, 0, n); }
+        }
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
+        public override void SetLength(long value) { throw new NotSupportedException(); }
+        public override void Write(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+    }
+
     public sealed class Retransmision : IRetransmision, IMarcaDucking
     {
         private readonly BufferAnillo _anillo = new BufferAnillo(FormatoSalida.Hz * 2 * 8);
@@ -158,6 +218,35 @@ namespace OLProducciones.Broadcast
 
         public event Action<string> Aviso;
 
+        /// <summary>Título de la canción que informa la emisora (Icy-MetaData), en texto. Vacío si no informa.</summary>
+        public string Titulo { get { return _titulo; } }
+        private volatile string _titulo = "";
+        /// <summary>Se produce cuando cambia el título. El texto es el título nuevo.</summary>
+        public event Action<string> TituloCambio;
+
+        /// <summary>Saca el título de un bloque de metadatos Icy ("StreamTitle='...';"). Null si no trae título.</summary>
+        public static string ExtraerTitulo(string meta)
+        {
+            if (string.IsNullOrEmpty(meta)) return null;
+            const string clave = "StreamTitle='";
+            int i = meta.IndexOf(clave, StringComparison.Ordinal);
+            if (i < 0) return null;
+            i += clave.Length;
+            int f = meta.IndexOf("';", i, StringComparison.Ordinal);
+            if (f < 0) f = meta.LastIndexOf('\'');
+            if (f < i) f = meta.Length;
+            return meta.Substring(i, f - i).Trim();
+        }
+
+        private void PonerTitulo(string t)
+        {
+            if (t == null || t == _titulo) return;
+            _titulo = t;
+            Action<string> h = TituloCambio;
+            if (h != null) { try { h(t); } catch { } }
+            if (t.Length > 0) Avisar("Retransmisión " + Nombre + ": suena " + t + ".");
+        }
+
         private void Avisar(string t)
         {
             Action<string> h = Aviso;
@@ -237,34 +326,6 @@ namespace OLProducciones.Broadcast
             return n;
         }
 
-        /// <summary>Convierte un error de red en un mensaje claro en español (certificado, TLS, DNS, HTTP).</summary>
-        public static string Explicar(Exception ex)
-        {
-            WebException w = ex as WebException;
-            if (w != null)
-            {
-                switch (w.Status)
-                {
-                    case WebExceptionStatus.TrustFailure:
-                        return "el certificado de seguridad del servidor no es de confianza o está vencido. Revisa la dirección o prueba con http si la emisora lo ofrece.";
-                    case WebExceptionStatus.SecureChannelFailure:
-                        return "no se pudo abrir la conexión segura con el servidor. Puede usar una versión de seguridad que este equipo no admite.";
-                    case WebExceptionStatus.NameResolutionFailure:
-                        return "no se encontró el servidor. Revisa la dirección y tu conexión a internet.";
-                    case WebExceptionStatus.ConnectFailure:
-                        return "no se pudo conectar con el servidor.";
-                    case WebExceptionStatus.Timeout:
-                        return "el servidor tardó demasiado en responder.";
-                    case WebExceptionStatus.ProtocolError:
-                        HttpWebResponse hr = w.Response as HttpWebResponse;
-                        return "el servidor respondió con un error" + (hr != null ? " " + (int)hr.StatusCode + " " + hr.StatusDescription : "") + ".";
-                }
-                if (w.InnerException != null && w.InnerException.Message.IndexOf("certificate", StringComparison.OrdinalIgnoreCase) >= 0)
-                    return "el certificado de seguridad del servidor no es válido.";
-            }
-            return "error. " + ex.Message;
-        }
-
         private void Ciclo()
         {
             int intento = 0;
@@ -305,15 +366,50 @@ namespace OLProducciones.Broadcast
             }
         }
 
+        /// <summary>Convierte un error de red en un mensaje claro en español (certificado, TLS, DNS, HTTP).</summary>
+        public static string Explicar(Exception ex)
+        {
+            WebException w = ex as WebException;
+            if (w != null)
+            {
+                switch (w.Status)
+                {
+                    case WebExceptionStatus.TrustFailure:
+                        return "el certificado de seguridad del servidor no es de confianza o está vencido. Revisa la dirección o prueba con http si la emisora lo ofrece.";
+                    case WebExceptionStatus.SecureChannelFailure:
+                        return "no se pudo abrir la conexión segura con el servidor. Puede usar una versión de seguridad que este equipo no admite.";
+                    case WebExceptionStatus.NameResolutionFailure:
+                        return "no se encontró el servidor. Revisa la dirección y tu conexión a internet.";
+                    case WebExceptionStatus.ConnectFailure:
+                        return "no se pudo conectar con el servidor.";
+                    case WebExceptionStatus.Timeout:
+                        return "el servidor tardó demasiado en responder.";
+                    case WebExceptionStatus.ProtocolError:
+                        HttpWebResponse hr = w.Response as HttpWebResponse;
+                        return "el servidor respondió con un error" + (hr != null ? " " + (int)hr.StatusCode + " " + hr.StatusDescription : "") + ".";
+                }
+                if (w.InnerException != null && w.InnerException.Message.IndexOf("certificate", StringComparison.OrdinalIgnoreCase) >= 0)
+                    return "el certificado de seguridad del servidor no es válido.";
+            }
+            return "error. " + ex.Message;
+        }
+
+        /// <summary>Fuerza TLS 1.2 (y TLS 1.3 si el sistema lo tiene) además de lo que ya hubiera. Nunca quita protocolos ni acepta certificados inválidos.</summary>
+        private static void ActivarTls()
+        {
+            try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)(3072 | 12288); return; } catch { }
+            try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }
+        }
+
         // Devuelve true si llegó a entregar audio durante la sesión.
         private bool Sesion()
         {
             bool audio = false;
-            try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)(3072 | 12288); } catch { try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { } }
+            ActivarTls();
             HttpWebRequest req = (HttpWebRequest)WebRequest.Create(_url);
             req.UserAgent = "OLProduccionesBroadcast/1.0";
             req.Accept = "audio/mpeg, */*";
-            req.Headers["Icy-MetaData"] = "0";
+            req.Headers["Icy-MetaData"] = "1";
             req.Timeout = 15000;
             req.ReadWriteTimeout = 15000;
             req.AllowAutoRedirect = true;
@@ -333,8 +429,17 @@ namespace OLProducciones.Broadcast
                     string tipo = resp.ContentType ?? "";
                     if (tipo.StartsWith("text/", StringComparison.OrdinalIgnoreCase))
                         throw new IOException("La dirección no entrega un flujo de audio MP3.");
-                    using (Stream st = new FlujoAdelante(resp.GetResponseStream()))
+                    Stream crudo = resp.GetResponseStream();
+                    int metaint;
+                    if (int.TryParse(resp.Headers["icy-metaint"], NumberStyles.None, CultureInfo.InvariantCulture, out metaint) && metaint > 0)
                     {
+                        FlujoIcy fi = new FlujoIcy(crudo, metaint);
+                        fi.Titulo += PonerTitulo;
+                        crudo = fi;
+                    }
+                    using (Stream st = new FlujoAdelante(crudo))
+                    {
+                        _titulo = "";
                         _conectado = true;
                         _conv.Reiniciar();
                         Avisar("Retransmisión " + Nombre + ": conectada.");
