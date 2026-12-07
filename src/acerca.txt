@@ -1,0 +1,16 @@
+Ol Producciones Broadcast
+
+Programa de automatización de radio para Windows, hecho para usarse con lector de pantalla.
+
+Todos los derechos reservados.
+Titulares: Osvaldo Luis Ortiz Martínez y Ana Lucía Núñez Iza, en nombre de Ol Producciones.
+
+Qué hace esta versión: reproductor principal y auxiliar con fundidos, jingles y cuñas, programación de eventos y hora automática, micrófono con bajada de música, cuatro salidas de audio, grabación en MP3 o WAV, transmisión a Icecast o Shoutcast con reconexión automática, aviso de silencio e identificación de la emisora.
+
+Privacidad: el programa no envía datos a nadie. Solo se conecta a internet para buscar actualizaciones en el repositorio público de Ol Producciones y para la transmisión que tú configures. La contraseña de la transmisión se guarda cifrada en tu usuario de Windows.
+
+Actualizaciones: se instalan solas, y nunca durante una transmisión o grabación.
+
+Componentes de terceros: NAudio (licencia MIT) y codificador MP3 LAME (licencia LGPL) mediante NAudio.Lame.
+
+Este programa se ofrece tal como está, sin garantía.
