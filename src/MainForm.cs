@@ -18,7 +18,7 @@ namespace OLProducciones.Broadcast
         TabControl tabs;
         TextBox log, nowMain, nowAux;
         ListBox lbMain, lbAux, lbJingle, lbEvents;
-        NumericUpDown[] outVol = new NumericUpDown[4]; ComboBox[] outDev = new ComboBox[4]; CheckBox[] outMute = new CheckBox[4];
+        NumericUpDown[] outVol = new NumericUpDown[4]; ComboBox[] outDev = new ComboBox[4]; CheckBox[] outMute = new CheckBox[4]; CheckBox[] outOn = new CheckBox[4];
         NumericUpDown mainOv, auxOv, voiceDb, master, mainVol, auxVol, mainFi, mainFo, auxFi, auxFo, duckPct, recSplit, stPort, stKbps, silDb, silSecs, idEvery;
         CheckBox voiceChk, mainRep, auxRep, duckMic, duckJin, hourChk, halfChk, recMp3, stSsl, stAuto, silOn;
         ComboBox[] micDevs = new ComboBox[4]; CheckBox[] micOpens = new CheckBox[4]; NumericUpDown[] micGains = new NumericUpDown[4]; ComboBox stKind, evKind, recFmt, recCal; CheckBox recDiv;
@@ -46,7 +46,7 @@ namespace OLProducciones.Broadcast
             var ms = new MenuStrip { AccessibleName = "Menú principal", Dock = DockStyle.Top };
             ConstruirMenus(ms); Controls.Add(ms); MainMenuStrip = ms;
 
-            for (int i = 0; i < 4; i++) { outVol[i] = new NumericUpDown(); outDev[i] = new ComboBox(); outMute[i] = new CheckBox(); }
+            for (int i = 0; i < 4; i++) { outVol[i] = new NumericUpDown(); outDev[i] = new ComboBox(); outMute[i] = new CheckBox(); outOn[i] = new CheckBox(); }
             RefreshDevices();
             tabs.TabPages.Add(DeckPage("Principal", eng.Main, cfg.MainList, out lbMain, out nowMain, out mainVol, out mainFi, out mainFo, out mainRep));
             tabs.TabPages.Add(JinglePage());
@@ -189,40 +189,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         FlowLayoutPanel ctlPlanOpc;
         TabPage SchedPage()
         {
-            var p = Page("Opciones del planificador de eventos"); var f = Col(p);
-            f.Controls.Add(L("Eventos programados, por tipo y ordenadas por hora. Elige la pestaña con las flechas."));
-            schedTabs = new PestanasTab { Width = 800, Height = 190, AccessibleName = "Eventos por tipo", Multiline = true };
-            schedLists = new ListBox[TipoNombres.Length];
-            for (int i = 0; i < TipoNombres.Length; i++)
-            {
-                var tp = new TabPage(TipoNombres[i] == "Todas" ? "Todas los eventos" : TipoNombres[i]) { AccessibleName = "Eventos de tipo " + TipoNombres[i] };
-                var lb = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, AccessibleName = "Lista de eventos, " + TipoNombres[i] }; int k = i;
-                lb.SelectedIndexChanged += (o, e) => { int s = lb.SelectedIndex; if (s >= 0 && s < schedRows[k].Count) LoadRule(schedRows[k][s]); };
-                lb.KeyDown += (o, e) => { if (e.KeyCode == Keys.Delete && lb.SelectedIndex >= 0) { RemoveRule(schedRows[k][lb.SelectedIndex]); e.Handled = true; } };
-                tp.Controls.Add(lb); schedTabs.TabPages.Add(tp); schedLists[i] = lb; schedRows.Add(new List<ReglaProgramacion>());
-            }
-            f.Controls.Add(schedTabs);
-            f.Controls.Add(L("Hora del evento, formato 24 horas, por ejemplo 09:30")); evTime = T("Hora del evento, formato HH:mm", "09:00", 120); f.Controls.Add(evTime);
-            var rd = Row(); string[] dn = { "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" };
-            for (int i = 0; i < 7; i++) { evDay[i] = C(dn[i], true, (o, e) => { }); rd.Controls.Add(evDay[i]); }
-            f.Controls.Add(L("Días de la semana")); f.Controls.Add(rd);
-            f.Controls.Add(L("Tipo de evento")); evKind = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300, AccessibleName = "Tipo de evento" };
-            evKind.Items.AddRange(new object[] { "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque" }); evKind.SelectedIndex = 0; f.Controls.Add(evKind);
-            f.Controls.Add(L("Archivo de audio (no hace falta para Hora ni Bloque)")); var rf = Row(); evFile = T("Archivo del evento", "", 520); rf.Controls.Add(evFile);
-            rf.Controls.Add(B("E&xaminar", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) evFile.Text = dlg.FileName; })); f.Controls.Add(rf);
-            f.Controls.Add(L("Archivos del bloque, en orden (solo para Bloque)")); evBlock = new ListBox { Width = 700, Height = 90, IntegralHeight = false, AccessibleName = "Archivos del bloque" }; f.Controls.Add(evBlock);
-            var rbk = Row();
-            rbk.Controls.Add(B("Agregar archivo al &bloque", (o, e) => { using (var dlg = new OpenFileDialog { Multiselect = true, Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) foreach (var x in dlg.FileNames) evBlock.Items.Add(x); }));
-            rbk.Controls.Add(B("Quitar archivo del blo&que", (o, e) => { if (evBlock.SelectedIndex >= 0) evBlock.Items.RemoveAt(evBlock.SelectedIndex); }));
-            f.Controls.Add(rbk);
-            f.Controls.Add(L("Prioridad (un número mayor va primero)")); evPrio = N("Prioridad del evento", 0, 100, 0); evPrio.ValueChanged -= null; f.Controls.Add(evPrio);
-            evExacta = C("Exacta: suena justo a la hora, sin esperar", true, (o, e) => { }); evHab = C("Evento habilitado", true, (o, e) => { });
-            f.Controls.Add(evExacta); f.Controls.Add(evHab);
-            var rb = Row();
-            rb.Controls.Add(B("A&gregar como evento nuevo", (o, e) => SaveRule(false)));
-            rb.Controls.Add(B("&Guardar cambios de la evento elegido", (o, e) => SaveRule(true)));
-            rb.Controls.Add(B("&Quitar evento elegido", (o, e) => { if (editing != null) RemoveRule(editing); else Aviso("Elige primero un evento de la lista.", false); }));
-            f.Controls.Add(rb);
+            var p = new TabPage("Planificador de eventos"); var f = new FlowLayoutPanel();
             ctlPlanOpc = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AccessibleName = "Opciones del planificador" };
             hourChk = C("Decir la hora cada hora en punto", false); halfChk = C("Decir la hora también y media", false);
             ctlPlanOpc.Controls.Add(hourChk); ctlPlanOpc.Controls.Add(halfChk);
@@ -280,42 +247,8 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             catch (Exception ex) { Aviso("No se pudo iniciar la retransmisión del evento: " + ex.Message, true); }
         }
 
-        void ReloadRules()
-        {
-            var all = plan.Reglas.OrderBy(r => r.Hora).ToArray();
-            for (int i = 0; i < TipoNombres.Length; i++)
-            {
-                schedRows[i].Clear(); schedLists[i].Items.Clear();
-                foreach (var r in all) if (i == 0 || Planificador.NormalizarTipo(r.Tipo) == TipoNombres[i]) { schedRows[i].Add(r); schedLists[i].Items.Add(r.Hora + ", " + Planificador.Describir(r) + (r.Habilitada ? "" : " (deshabilitada)")); }
-            }
-        }
+        void ReloadRules() { }
         void SavePlan() { try { Directory.CreateDirectory(Ajustes.Dir); plan.GuardarArchivo(PlanRuta); } catch (Exception ex) { Aviso("No se pudo guardar la programación: " + ex.Message, false); } }
-
-        void LoadRule(ReglaProgramacion r)
-        {
-            editing = r; evTime.Text = r.Hora; int d = r.Dias == 0 ? 127 : r.Dias;
-            for (int i = 0; i < 7; i++) evDay[i].Checked = (d & (1 << i)) != 0;
-            string t = Planificador.NormalizarTipo(r.Tipo); int ix = evKind.Items.IndexOf(t); if (ix >= 0) evKind.SelectedIndex = ix;
-            evFile.Text = r.Archivo ?? ""; evBlock.Items.Clear(); if (r.Archivos != null) foreach (var x in r.Archivos) evBlock.Items.Add(x);
-            evPrio.Value = Math.Max(0, Math.Min(100, r.Prioridad)); evExacta.Checked = r.Exacta; evHab.Checked = r.Habilitada;
-        }
-        void SaveRule(bool replace)
-        {
-            TimeSpan ts; if (!TimeSpan.TryParse(evTime.Text.Trim(), out ts) || ts.TotalHours >= 24) { Aviso("La hora no es válida. Escríbela así: 09:30.", false); return; }
-            int mask = 0; for (int i = 0; i < 7; i++) if (evDay[i].Checked) mask |= 1 << i;
-            if (mask == 0) { Aviso("Marca al menos un día.", false); return; }
-            if (replace && editing == null) { Aviso("Elige primero un evento de la lista.", false); return; }
-            var r = new ReglaProgramacion { Hora = ts.ToString(@"hh\:mm"), Dias = mask, Tipo = Convert.ToString(evKind.SelectedItem), Archivo = evFile.Text.Trim(), Prioridad = (int)evPrio.Value, Exacta = evExacta.Checked, Habilitada = evHab.Checked };
-            foreach (var x in evBlock.Items) r.Archivos.Add(Convert.ToString(x));
-            try
-            {
-                plan.Agregar(r);
-                if (replace) plan.Quitar(editing);
-                editing = r; SavePlan(); ReloadRules(); Aviso(replace ? "Evento guardado." : "Evento agregado.", true);
-            }
-            catch (Exception ex) { Aviso("No se pudo guardar el evento: " + ex.Message, true); }
-        }
-        void RemoveRule(ReglaProgramacion r) { plan.Quitar(r); if (editing == r) editing = null; SavePlan(); ReloadRules(); Aviso("Evento quitado.", true); }
 
         TabPage MicPage()
         {
@@ -437,21 +370,22 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             lbSrc.SelectedIndexChanged += (o, e) => { var s = SelSrc(); if (s != null) { srcOpen.CheckedChanged -= null; srcOpen.Checked = s.Abierta; } };
             f.Controls.Add(B("&Estado de las fuentes", (o, e) => { Aviso(eng.Sources.DescribirEstado(), false); }));
             srcState = RO("Estado de las fuentes", 70); f.Controls.Add(srcState);
-            f.Controls.Add(L("Tonos DTMF: cada tecla que llegue por una fuente puede disparar un jingle"));
-            lbTone = new ListBox { Width = 760, Height = 90, AccessibleName = "Teclas DTMF asignadas", IntegralHeight = false }; f.Controls.Add(lbTone);
+            tonosCtl.Add(L("Tonos DTMF: cada tecla que llegue por una fuente puede disparar un jingle"));
+            lbTone = new ListBox { Width = 760, Height = 90, AccessibleName = "Teclas DTMF asignadas", IntegralHeight = false }; tonosCtl.Add(lbTone);
             toneKey = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100, AccessibleName = "Tecla DTMF" }; foreach (char c in DetectorDtmf.TeclasValidas) toneKey.Items.Add(c.ToString()); toneKey.SelectedIndex = 0;
-            f.Controls.Add(L("Tecla")); f.Controls.Add(toneKey);
-            f.Controls.Add(L("Archivo del jingle de esa tecla")); var rt = Row(); toneFile = T("Archivo del jingle de la tecla", "", 520); rt.Controls.Add(toneFile);
-            rt.Controls.Add(B("Examina&r jingle", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) toneFile.Text = dlg.FileName; })); f.Controls.Add(rt);
+            tonosCtl.Add(L("Tecla")); tonosCtl.Add(toneKey);
+            tonosCtl.Add(L("Archivo del jingle de esa tecla")); var rt = Row(); toneFile = T("Archivo del jingle de la tecla", "", 520); rt.Controls.Add(toneFile);
+            rt.Controls.Add(B("Examina&r jingle", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) toneFile.Text = dlg.FileName; })); tonosCtl.Add(rt);
             var rb = Row();
             rb.Controls.Add(B("Asignar &tecla", (o, e) => { if (!File.Exists(toneFile.Text)) { Aviso("Elige un archivo que exista.", false); return; } char c = Convert.ToString(toneKey.SelectedItem)[0]; eng.Disparador.Asignar(c, toneFile.Text); SaveTones(); Aviso("Tecla " + c + " asignada.", false); }));
             rb.Controls.Add(B("Quitar tec&la", (o, e) => { char c = Convert.ToString(toneKey.SelectedItem)[0]; eng.Disparador.Quitar(c); SaveTones(); Aviso("Tecla " + c + " quitada.", false); }));
-            f.Controls.Add(rb);
+            tonosCtl.Add(rb);
             foreach (var t in cfg.Tonos) { var x = t.Split(new[] { '|' }, 2); if (x.Length == 2 && x[0].Length == 1) try { eng.Disparador.Asignar(x[0][0], x[1]); } catch { } }
             ReloadTones();
             foreach (var s in cfg.Fuentes) { var x = s.Split('|'); if (x.Length >= 4) AddSource(x[0] == "R" ? 0 : 1, x[1], x[2], x[3] == "1", false); }
             return p;
         }
+        public readonly List<Control> tonosCtl = new List<Control>();
         Retransmision RelayTarget() { var s = SelSrc() as Retransmision; if (s != null) return s; foreach (var x in eng.Sources.Fuentes) { var r = x as Retransmision; if (r != null) return r; } return null; }
         void StartRelay()
         {
@@ -460,8 +394,12 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         }
         void StopRelay()
         {
-            var r = RelayTarget(); if (r == null) { Aviso("No hay ninguna retransmisión.", true); return; }
-            r.Detener(); Aviso("Retransmisión " + r.Nombre + " detenida.", true);
+            var sel = SelSrc() as Retransmision; var todas = eng.Sources.Fuentes.OfType<Retransmision>().ToList();
+            var obj = sel != null ? new List<Retransmision> { sel } : todas;
+            if (obj.Count == 0) { Aviso("No hay ninguna retransmisión en curso.", true); return; }
+            foreach (var r in obj) { try { r.Detener(); } catch { } if (r.Nombre.StartsWith("Evento ")) { try { eng.Sources.Quitar(r); } catch { } } }
+            try { RefreshSrcList(); } catch { }
+            Aviso(obj.Count == 1 ? "Retransmisión " + obj[0].Nombre + " detenida." : "Retransmisiones detenidas: " + obj.Count + ".", true);
         }
         IFuenteAudio SelSrc() { int i = lbSrc == null ? -1 : lbSrc.SelectedIndex; var a = eng.Sources.Fuentes; return i >= 0 && i < a.Length ? a[i] : null; }
         void ReloadTones() { lbTone.Items.Clear(); foreach (char c in DetectorDtmf.TeclasValidas) { var a = eng.Disparador.Obtener(c); if (a != null) lbTone.Items.Add("Tecla " + c + ": " + Path.GetFileName(a)); } }
@@ -505,19 +443,25 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         TabPage OutPage()
         {
             var p = Page("Salidas de audio"); var f = Col(p);
-            f.Controls.Add(L("Volumen general de la emisión (0 a 100)")); master = N("Volumen general, de 0 a 100", 0, 100, 100); f.Controls.Add(master);
+            master = N("Volumen general, de 0 a 100", 0, 100, 100);
+            string[] nom = { "Master 1", "Master 2", "Monitor 1", "Monitor 2" };
             for (int i = 0; i < 4; i++)
             {
-                int k = i;
-                f.Controls.Add(L("Salida " + (i + 1) + ": dispositivo"));
-                outDev[i] = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 520, AccessibleName = "Dispositivo de la salida " + (i + 1) };
-                foreach (var n in devNames) outDev[i].Items.Add(n); f.Controls.Add(outDev[i]);
-                var r = Row(); outVol[i] = N("Volumen de la salida " + (i + 1) + ", de 0 a 100", 0, 100, 100);
-                r.Controls.Add(L("Volumen (0 a 100)")); r.Controls.Add(outVol[i]);
-                outMute[i] = C("Silenciar esta salida cuando el micrófono esté al aire", i > 0); r.Controls.Add(outMute[i]); f.Controls.Add(r);
+                outOn[i] = C("Activar " + nom[i], i == 0);
+                outDev[i] = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 520, AccessibleName = "Dispositivo de " + nom[i] };
+                foreach (var n in devNames) outDev[i].Items.Add(n);
+                outVol[i] = N("Volumen de " + nom[i] + ", porcentaje", 0, 100, 100);
+                outMute[i] = C("Silenciar al abrir el micrófono", i > 0);
             }
-            f.Controls.Add(B("A&plicar salidas", (o, e) => { ApplyAll(); ApplyOutputs(); }));
             return p;
+        }
+        void AplicarSalidas() { ApplyAll(); ApplyOutputs(); }
+        void ActualizarDispositivos()
+        {
+            devNames.Clear(); devNames.Add("(Ninguna)"); devNames.Add("(Predeterminada de Windows)");
+            for (int i = 0; i < WaveOut.DeviceCount; i++) devNames.Add(WaveOut.GetCapabilities(i).ProductName);
+            for (int i = 0; i < 4; i++) { string sel = Convert.ToString(outDev[i].SelectedItem); outDev[i].Items.Clear(); foreach (var n in devNames) outDev[i].Items.Add(n); int ix = outDev[i].Items.IndexOf(sel); outDev[i].SelectedIndex = ix >= 0 ? ix : 0; }
+            Aviso("Dispositivos de salida encontrados: " + (devNames.Count - 2) + ".", true);
         }
 
         TabPage RecPage()
@@ -842,7 +786,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (name == "Botones R1 a R10") { btnR[0].Focus(); Aviso("Botones R1 a R10, F2 asigna el botón elegido.", true); return; }
         }
 
-        string KeysText() { return "Atajos de teclado, valen en cualquier parte del programa.\r\n\r\nControl más 1, 2 y 3: ir a Principal, Sintonías o Auxiliar. Lo demás está en Configuración, Control más O.\r\nTab y Mayúsculas más Tab: cambiar de pestaña (las flechas no cambian de pestaña). Con la lista enfocada, Tab también cambia de pestaña; F6 pasa a los botones de la pestaña. En la tira de pestañas, Flecha abajo o Enter entran en el contenido. En Configuración las pestañas van de izquierda a derecha con las flechas, y dentro de cada pestaña Tab recorre los controles de arriba abajo.\r\nControl más M: micrófono al aire o cerrado.\r\nControl más P: pausa o continuar del reproductor principal.\r\nControl más Flecha derecha: siguiente tema.\r\nControl más S: detener el principal.\r\nControl más Mayúsculas más 1 a 4: abrir o cerrar los micrófonos 1 a 4.\r\nControl más Mayúsculas más 5 a 8: abrir o cerrar las líneas 1 a 4, que son las primeras cuatro fuentes de Entradas remotas.\r\nTecla M sola: activar o apagar a mano el atenuador por voz. Se activa solo al abrir un micrófono y se apaga solo al cerrar el último. Baja la música cuando alguien habla en un micrófono abierto (umbral en la sección Micrófonos).\r\nControl más K: abrir los pisadores y efectos de sonido (son lo mismo: 8 páginas de 10 números, cada uno con nombre y volumen; dentro, teclas 1 a 0 los reproducen, R toca uno al azar de la página, Re Pág y Av Pág cambian de página, Insertar añade, F2 edita, Suprimir elimina, Espacio detiene).\r\nControl más L: ir a Intros automáticos (Insertar añade un intro, F2 la edita, Suprimir la elimina).\r\nN: pasar a la pista siguiente de Principal o, si estás en Auxiliar, de Auxiliar.\r\nW: preescuchar la pista elegida en Principal o Auxiliar por el dispositivo de preescucha, y W otra vez detiene.\r\nQ: marcar el punto de cue en la posición actual de la pista que suena. Mayúsculas más Q: volver a ese punto.\r\nControl más Mayúsculas más Flecha derecha: adelantar 10 segundos. Control más Mayúsculas más Flecha izquierda: atrasar 10 segundos.\r\nEn una lista de reproducción: Control más A selecciona toda la lista; Suprimir quita las pistas seleccionadas; Control más Suprimir vacía la lista, con una pregunta que se lee y se contesta con Sí o No. Dentro de esas listas, N y Q mandan sobre la búsqueda por letra.\r\nControl más I: iniciar la retransmisión elegida (o la primera).\r\nControl más D: detener la retransmisión elegida (o la primera).\r\nControl más Mayúsculas más E: también abre el Planificador de eventos. Control más Mayúsculas más P: reproducir eventos pendientes. Control más Mayúsculas más D: activar o desactivar el planificador (pausa y reanuda todos los eventos).\r\nControl más Mayúsculas más V: dice la versión.\r\nControl más F1 a F10: ejecutar los botones R1 a R10. Control más Mayúsculas más R: asignarlos.\r\nControl más H: abrir esta lista de atajos. Menú Ayuda: atajos, buscar actualizaciones y acerca de (Alt más Y).\r\nControl más E: abre el Planificador de eventos, una ventana aparte.\r\nControl más O: abrir la configuración.\r\nLa tecla O sola (en una lista o en la tira de pestañas) o Control más Mayúsculas más A: añadir archivos a la pestaña actual. También puedes arrastrar archivos o carpetas de audio a la lista.\r\nControl más Flecha arriba y abajo: volumen del principal.\r\nControl más Mayúsculas más Re Pág y Av Pág: volumen master (general de la emisión), de 5 en 5. También está en Configuración, Salidas de audio, Volumen y dispositivos.\r\nControl más Mayúsculas más Flecha arriba y abajo: volumen general de los pisadores, de 5 en 5 (también está en la cartuchera). Dentro de Control más K, Control más Flecha arriba y abajo hace lo mismo. El volumen de cada pisador se ajusta con F2 sobre su número en Control más K.\r\nTecla R sola, o Control más R: iniciar o detener la grabación (también con el foco en una lista; no actúa mientras escribes en un cuadro; dentro de Pisadores, R toca una pista al azar). Alterna: la primera vez graba y la segunda detiene.\r\nControl más T: conectar o desconectar todos los encoders.\r\nControl más J: detener el jingle.\r\nMayúsculas más F1 a F10: reproducir los diez primeros de la lista Jingles y cuñas, que está en la pestaña Sintonías. (La cartuchera de pisadores y efectos es otra cosa: está en Configuración y se abre con Control más K; ahí las teclas 1 a 0 reproducen cada número.)\r\nF1: abrir el menú Ayuda (tutorial, atajos, versión, buscar actualizaciones y acerca de). También Alt más Y.\r\nF11: decir qué suena ahora.\r\nF12 o la tecla H sola: reproducir la locución horaria de la hora actual (archivo hHHmMM de la carpeta de locuciones, y si no existe lo anuncia el lector de pantalla). Control más H: esta lista de atajos.\r\n\r\nCada botón también tiene una letra subrayada: se usa con Alt más esa letra.\r\nEn las listas de Principal, Sintonías y Auxiliar: P o Enter reproducen la pista elegida, S detiene, Espacio marca o desmarca la pista elegida, O añade archivos y Suprimir quita."; }
+        string KeysText() { return "Atajos de teclado, valen en cualquier parte del programa.\r\n\r\nControl más 1, 2 y 3: ir a Principal, Sintonías o Auxiliar. Lo demás está en Configuración, Control más O.\r\nTab y Mayúsculas más Tab: cambiar de pestaña (las flechas no cambian de pestaña). Con la lista enfocada, Tab también cambia de pestaña; F6 pasa a los botones de la pestaña. En la tira de pestañas, Flecha abajo o Enter entran en el contenido. En Configuración las pestañas van de izquierda a derecha con las flechas, y dentro de cada pestaña Tab recorre los controles de arriba abajo.\r\nControl más M: micrófono al aire o cerrado.\r\nControl más P: pausa o continuar del reproductor principal.\r\nControl más Flecha derecha: siguiente tema.\r\nControl más S: detener el principal.\r\nControl más Mayúsculas más 1 a 4: abrir o cerrar los micrófonos 1 a 4.\r\nControl más Mayúsculas más 5 a 8: abrir o cerrar las líneas 1 a 4, que son las primeras cuatro fuentes de Entradas remotas.\r\nTecla M sola: activar o apagar a mano el atenuador por voz. Se activa solo al abrir un micrófono y se apaga solo al cerrar el último. Baja la música cuando alguien habla en un micrófono abierto (umbral en la sección Micrófonos).\r\nControl más K: abrir los pisadores y efectos de sonido (son lo mismo: 8 páginas de 10 números, cada uno con nombre y volumen; dentro, teclas 1 a 0 los reproducen, R toca uno al azar de la página, Re Pág y Av Pág cambian de página, Insertar añade, F2 edita, Suprimir elimina, Espacio detiene).\r\nControl más L: ir a Intros automáticos (Insertar añade un intro, F2 la edita, Suprimir la elimina).\r\nN: pasar a la pista siguiente de Principal o, si estás en Auxiliar, de Auxiliar.\r\nW: preescuchar la pista elegida en Principal o Auxiliar por el dispositivo de preescucha, y W otra vez detiene.\r\nQ: marcar el punto de cue en la posición actual de la pista que suena. Mayúsculas más Q: volver a ese punto.\r\nControl más Mayúsculas más Flecha derecha: adelantar 10 segundos. Control más Mayúsculas más Flecha izquierda: atrasar 10 segundos.\r\nEn una lista de reproducción: Control más A selecciona toda la lista; Suprimir quita las pistas seleccionadas; Control más Suprimir vacía la lista, con una pregunta que se lee y se contesta con Sí o No. Dentro de esas listas, N y Q mandan sobre la búsqueda por letra.\r\nControl más I: iniciar la retransmisión elegida (o la primera).\r\nControl más D: detener la retransmisión elegida (o la primera).\r\nControl más Mayúsculas más E: también abre el Planificador de eventos. Control más Mayúsculas más P: reproducir eventos pendientes. Control más Mayúsculas más D: activar o desactivar el planificador (pausa y reanuda todos los eventos).\r\nControl más Mayúsculas más V: dice la versión.\r\nControl más F1 a F10: ejecutar los botones R1 a R10. Control más Mayúsculas más R: asignarlos.\r\nControl más H: abrir esta lista de atajos. Menú Ayuda: atajos, buscar actualizaciones y acerca de (Alt más Y).\r\nControl más E: abre el Planificador de eventos, una ventana aparte.\r\nControl más O: abrir la configuración.\r\nLa tecla O sola (en una lista o en la tira de pestañas) o Control más Mayúsculas más A: añadir archivos a la pestaña actual. También puedes arrastrar archivos o carpetas de audio a la lista.\r\nControl más Flecha arriba y abajo: volumen del principal.\r\nControl más Mayúsculas más Re Pág y Av Pág: volumen master (general de la emisión), de 5 en 5. También está en Configuración, Salidas de audio, Dispositivos.\r\nControl más Mayúsculas más Flecha arriba y abajo: volumen general de los pisadores, de 5 en 5 (también está en la cartuchera). Dentro de Control más K, Control más Flecha arriba y abajo hace lo mismo. El volumen de cada pisador se ajusta con F2 sobre su número en Control más K.\r\nTecla R sola, o Control más R: iniciar o detener la grabación (también con el foco en una lista; no actúa mientras escribes en un cuadro; dentro de Pisadores, R toca una pista al azar). Alterna: la primera vez graba y la segunda detiene.\r\nControl más T: conectar o desconectar todos los encoders.\r\nControl más J: detener el jingle.\r\nMayúsculas más F1 a F10: reproducir los diez primeros de la lista Jingles y cuñas, que está en la pestaña Sintonías. (La cartuchera de pisadores y efectos es otra cosa: está en Configuración y se abre con Control más K; ahí las teclas 1 a 0 reproducen cada número.)\r\nF1: abrir el menú Ayuda (tutorial, atajos, versión, buscar actualizaciones y acerca de). También Alt más Y.\r\nF11: decir qué suena ahora.\r\nF12 o la tecla H sola: reproducir la locución horaria de la hora actual (archivo hHHmMM de la carpeta de locuciones, y si no existe lo anuncia el lector de pantalla). Control más H: esta lista de atajos.\r\n\r\nCada botón también tiene una letra subrayada: se usa con Alt más esa letra.\r\nEn las listas de Principal, Sintonías y Auxiliar: P o Enter reproducen la pista elegida, S detiene, Espacio marca o desmarca la pista elegida, O añade archivos y Suprimir quita."; }
         string AboutText()
         {
             try { using (var r = new StreamReader(System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("acerca.txt"), Encoding.UTF8)) return "Versión " + Actualizador.Texto() + "\r\n\r\n" + r.ReadToEnd().Replace("\r\n", "\n").Replace("\n", "\r\n"); }
@@ -902,7 +846,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             mainRep.Checked = cfg.MainRepeat; auxRep.Checked = cfg.AuxRepeat; duckJin.Checked = cfg.DuckJingle; duckMic.Checked = cfg.DuckMic;
             for (int q = 0; q < 4; q++) { micDevs[q].SelectedIndex = pick(micDevs[q], cfg.MicDevs[q]); micGains[q].Value = Clamp(cfg.MicGains[q], 0, 300); } duckPct.Value = Clamp(cfg.DuckPct, 0, 100); voiceChk.Checked = cfg.VoiceDuck; voiceDb.Value = Clamp(cfg.VoiceDb, -70, -10);
             master.Value = Clamp(cfg.MasterVol, 0, 100);
-            for (int i = 0; i < 4; i++) { outDev[i].SelectedIndex = pick(outDev[i], cfg.OutDev[i] == "" ? "(Predeterminada de Windows)" : cfg.OutDev[i]); outVol[i].Value = Clamp(cfg.OutVol[i], 0, 100); outMute[i].Checked = cfg.OutMute[i]; }
+            for (int i = 0; i < 4; i++) { outDev[i].SelectedIndex = pick(outDev[i], cfg.OutDev[i] == "" ? "(Predeterminada de Windows)" : cfg.OutDev[i]); outVol[i].Value = Clamp(cfg.OutVol[i], 0, 100); outMute[i].Checked = cfg.OutMute[i]; outOn[i].Checked = cfg.OutOn[i]; }
             recFmt.SelectedIndex = Math.Max(0, Array.IndexOf(Recorder.Formatos, cfg.RecFmt)); { int bi = 0; for (int qi = 0; qi < Recorder.Calidades.Length; qi++) if (Math.Abs(Recorder.Calidades[qi] - cfg.RecKbps) < Math.Abs(Recorder.Calidades[bi] - cfg.RecKbps)) bi = qi; recCal.SelectedIndex = bi; } recDiv.Checked = cfg.RecSplit > 0; if (cfg.RecSplit > 0) recSplit.Value = Clamp(cfg.RecSplit, 1, 600); recSplit.Enabled = recDiv.Checked; recFolder.Text = cfg.RecFolder;
             stKind.SelectedIndex = pick(stKind, cfg.StKind); stHost.Text = cfg.StHost; stPort.Value = Clamp(cfg.StPort, 1, 65535); stMount.Text = cfg.StMount; stUser.Text = cfg.StUser; stPass.Text = cfg.Clave; stSsl.Checked = cfg.StSsl;
             stName.Text = cfg.StName; stGenre.Text = cfg.StGenre; stUrl.Text = cfg.StUrl; stKbps.Value = Clamp(cfg.StKbps, 64, 320); stAuto.Checked = cfg.StAuto;
@@ -917,7 +861,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             cfg.MainVol = (int)mainVol.Value; cfg.AuxVol = (int)auxVol.Value; cfg.MainFi = (double)mainFi.Value; cfg.MainFo = (double)mainFo.Value; cfg.AuxFi = (double)auxFi.Value; cfg.AuxFo = (double)auxFo.Value; cfg.MainOv = (double)mainOv.Value; cfg.AuxOv = (double)auxOv.Value;
             cfg.MainRepeat = mainRep.Checked; cfg.AuxRepeat = auxRep.Checked; cfg.DuckJingle = duckJin.Checked; cfg.DuckMic = duckMic.Checked;
             for (int q = 0; q < 4; q++) { cfg.MicDevs[q] = Convert.ToString(micDevs[q].SelectedItem); cfg.MicGains[q] = (int)micGains[q].Value; } cfg.DuckPct = (int)duckPct.Value; cfg.VoiceDuck = voiceChk.Checked; cfg.VoiceDb = (int)voiceDb.Value; cfg.MasterVol = (int)master.Value;
-            for (int i = 0; i < 4; i++) { cfg.OutDev[i] = Convert.ToString(outDev[i].SelectedItem); cfg.OutVol[i] = (int)outVol[i].Value; cfg.OutMute[i] = outMute[i].Checked; }
+            for (int i = 0; i < 4; i++) { cfg.OutDev[i] = Convert.ToString(outDev[i].SelectedItem); cfg.OutVol[i] = (int)outVol[i].Value; cfg.OutMute[i] = outMute[i].Checked; cfg.OutOn[i] = outOn[i].Checked; }
             cfg.RecFmt = Recorder.Formatos[Math.Max(0, recFmt.SelectedIndex)]; cfg.RecMp3 = cfg.RecFmt == "MP3"; cfg.RecKbps = Recorder.Calidades[Math.Max(0, recCal.SelectedIndex)]; recCal.Enabled = !Recorder.EsSinPerdida(cfg.RecFmt); cfg.RecSplit = recDiv.Checked ? (int)recSplit.Value : 0; cfg.RecFolder = recFolder.Text;
             cfg.StKind = Convert.ToString(stKind.SelectedItem); cfg.StHost = stHost.Text.Trim(); cfg.StPort = (int)stPort.Value; cfg.StMount = stMount.Text.Trim(); cfg.StUser = stUser.Text.Trim(); cfg.Clave = stPass.Text; cfg.StSsl = stSsl.Checked;
             cfg.StName = stName.Text; cfg.StGenre = stGenre.Text; cfg.StUrl = stUrl.Text; cfg.StKbps = (int)stKbps.Value; cfg.StAuto = stAuto.Checked;
@@ -937,7 +881,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         void ApplyOutputs()
         {
             var l = new List<Tuple<int, float, bool>>();
-            for (int i = 0; i < 4; i++) l.Add(Tuple.Create(DevNumber(cfg.OutDev[i]), cfg.OutVol[i] / 100f, cfg.OutMute[i]));
+            for (int i = 0; i < 4; i++) l.Add(Tuple.Create(cfg.OutOn[i] ? DevNumber(cfg.OutDev[i]) : -2, cfg.OutVol[i] / 100f, cfg.OutMute[i]));
             eng.SetOutputs(l);
         }
         void ApplyMic()
