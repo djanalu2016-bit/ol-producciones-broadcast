@@ -115,7 +115,7 @@ namespace OLProducciones.Broadcast
                 var r2 = Row(); r2.Controls.Add(B("Duplicar", (o, e) => dup())); r2.Controls.Add(B("Activar o desactivar", (o, e) => alt())); r2.Controls.Add(B("Copiar", (o, e) => copiar())); r2.Controls.Add(B("Cortar", (o, e) => cortar())); r2.Controls.Add(B("Pegar", (o, e) => pegar())); p.Controls.Add(r2);
                 if (ctlPlan != null) { ctlPlan.Parent?.Controls.Remove(ctlPlan); p.Controls.Add(ctlPlan); RefrescarPlanBtn(); }
                 var cer = B("&Cerrar", (o, e) => f.Close()); p.Controls.Add(cer); f.CancelButton = cer;
-                cargarCats(null); f.Shown += (o, e) => cb.Focus(); f.ShowDialog(this);
+                cargarCats(null); f.Shown += (o, e) => { if (lb.Items.Count > 0) lb.Focus(); else cb.Focus(); }; f.ShowDialog(this);
                 if (ctlPlan != null) p.Controls.Remove(ctlPlan);
             }
         }
