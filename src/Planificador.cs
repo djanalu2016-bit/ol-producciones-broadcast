@@ -9,7 +9,6 @@ namespace OLProducciones.Broadcast
 {
     partial class MainForm
     {
-        List<ReglaProgramacion> evPortapapeles = new List<ReglaProgramacion>();
         List<string> Categorias()
         {
             var l = G("evCats", "General").Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0).Distinct().ToList();
@@ -39,27 +38,30 @@ namespace OLProducciones.Broadcast
                 Action<string> lab = t => p.Controls.Add(new Label { Text = t, AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
                 var hb = new CheckBox { Text = "Evento habilitado", AutoSize = true, Checked = r.Hora == null || r.Habilitada, Margin = new Padding(3, 8, 3, 3), AccessibleName = "Evento habilitado" }; p.Controls.Add(hb);
                 lab("&Tipo de evento"); var tipo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300, AccessibleName = "Tipo de evento" }; tipo.Items.AddRange(new object[] { "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque", "Retransmisión" }); int ti = tipo.Items.IndexOf(Planificador.NormalizarTipo(r.Tipo ?? "Cuña")); tipo.SelectedIndex = ti < 0 ? 0 : ti; p.Controls.Add(tipo);
+                var gr = new Dictionary<string, List<Control>>(); int sc = 0; Action<string> mk = nn => { gr[nn] = p.Controls.Cast<Control>().Skip(sc).ToList(); sc = p.Controls.Count; }; mk("cab");
                 TimeSpan t0; if (!TimeSpan.TryParse(r.Hora ?? "09:00", out t0)) t0 = new TimeSpan(9, 0, 0);
                 lab("&Hora, de 00 a 23"); var hh = new NumericUpDown { Minimum = 0, Maximum = 23, Value = t0.Hours, Width = 90, AccessibleName = "Hora, de 00 a 23", TextAlign = HorizontalAlignment.Right }; p.Controls.Add(hh);
                 lab("&Minuto, de 00 a 59"); var mm = new NumericUpDown { Minimum = 0, Maximum = 59, Value = t0.Minutes, Width = 90, AccessibleName = "Minuto, de 00 a 59", TextAlign = HorizontalAlignment.Right }; p.Controls.Add(mm);
-                lab("Días de la semana"); string[] dn = { "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" }; var dc = new CheckBox[7]; int d0 = r.Dias == 0 ? 127 : r.Dias;
+                mk("hm"); lab("Días de la semana"); string[] dn = { "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" }; var dc = new CheckBox[7]; int d0 = r.Dias == 0 ? 127 : r.Dias;
                 for (int i = 0; i < 7; i++) { dc[i] = new CheckBox { Text = dn[i], AutoSize = true, Checked = (d0 & (1 << i)) != 0, AccessibleName = dn[i] }; p.Controls.Add(dc[i]); }
-                lab("Archivos del evento (en un Bloque suenan en este orden; en los demás tipos suena el primero; Hora no necesita archivos)"); var lb = new ListBox { Width = 600, Height = 100, IntegralHeight = false, AccessibleName = "Archivos del evento" };
+                mk("dias"); lab("Archivos del evento (en un Bloque suenan en este orden; en los demás tipos suena el primero; Hora no necesita archivos)"); var lb = new ListBox { Width = 600, Height = 100, IntegralHeight = false, AccessibleName = "Archivos del evento" };
                 var ini = new List<string>(); if (!string.IsNullOrEmpty(r.Archivo)) ini.Add(r.Archivo); foreach (var x in r.Archivos ?? new List<string>()) if (!ini.Contains(x)) ini.Add(x);
                 foreach (var x in ini) lb.Items.Add(x); p.Controls.Add(lb);
                 var rb = Row();
                 rb.Controls.Add(B("&Añadir archivo", (o, e) => { using (var d = new OpenFileDialog { Multiselect = true, Filter = Filtro }) if (d.ShowDialog(f) == DialogResult.OK) foreach (var x in d.FileNames) lb.Items.Add(x); Aviso(lb.Items.Count + " archivos en el evento.", true); }));
                 rb.Controls.Add(B("Añadir &carpeta", (o, e) => { using (var d = new FolderBrowserDialog()) if (d.ShowDialog(f) == DialogResult.OK) { int n = 0; var ext = new[] { ".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".wma" }; var fs = Directory.GetFiles(d.SelectedPath).Where(x => ext.Contains(Path.GetExtension(x).ToLowerInvariant())).OrderBy(x => x, StringComparer.OrdinalIgnoreCase); foreach (var x in fs) { lb.Items.Add(x); n++; } Aviso(n + " archivos añadidos de la carpeta.", true); } }));
                 rb.Controls.Add(B("&Quitar archivo", (o, e) => { if (lb.SelectedIndex >= 0) { int i = lb.SelectedIndex; lb.Items.RemoveAt(i); if (lb.Items.Count > 0) lb.SelectedIndex = Math.Min(i, lb.Items.Count - 1); } })); p.Controls.Add(rb);
-                lab("&Dirección de la retransmisión, http o https (solo para el tipo Retransmisión)"); var url = new TextBox { Width = 600, Text = Planificador.NormalizarTipo(r.Tipo ?? "") == "Retransmision" ? (r.Archivo ?? "") : "", AccessibleName = "Dirección de la retransmisión" }; p.Controls.Add(url);
-                lab("Du&ración de la retransmisión, en minutos, de 1 a 720"); var dur = new NumericUpDown { Minimum = 1, Maximum = 720, Value = Math.Max(1, Math.Min(720, r.DuracionMin <= 0 ? 60 : r.DuracionMin)), Width = 100, AccessibleName = "Duración de la retransmisión en minutos" }; p.Controls.Add(dur);
-                Action ajusta = () => { bool rt = Convert.ToString(tipo.SelectedItem) == "Retransmisión"; url.Enabled = rt; dur.Enabled = rt; lb.Enabled = !rt; };
-                tipo.SelectedIndexChanged += (o, e) => ajusta(); ajusta();
+                mk("arch"); lab("&Dirección de la retransmisión, http o https"); var url = new TextBox { Width = 600, Text = Planificador.NormalizarTipo(r.Tipo ?? "") == "Retransmision" ? (r.Archivo ?? "") : "", AccessibleName = "Dirección de la retransmisión" }; p.Controls.Add(url);
+                mk("url"); lab("Du&ración de la retransmisión, en minutos, de 1 a 720"); var dur = new NumericUpDown { Minimum = 1, Maximum = 720, Value = Math.Max(1, Math.Min(720, r.DuracionMin <= 0 ? 60 : r.DuracionMin)), Width = 100, AccessibleName = "Duración de la retransmisión en minutos" }; p.Controls.Add(dur);
+                mk("dur");
                 lab("&Prioridad (si dos eventos coinciden, suena primero el de prioridad más alta)"); var pri = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Prioridad" }; pri.Items.AddRange(new object[] { "Baja", "Normal", "Alta" }); pri.SelectedIndex = r.Prioridad >= 67 ? 2 : r.Prioridad >= 34 ? 1 : 0; p.Controls.Add(pri);
-                var ex = new CheckBox { Text = "Sonar justo a la hora (si no se marca, espera a que termine lo que suena)", AutoSize = true, Checked = r.Exacta || r.Hora == null, Margin = new Padding(3, 8, 3, 3), AccessibleName = "Sonar justo a la hora; si no se marca, espera a que termine lo que suena" }; p.Controls.Add(ex);
+                mk("pri"); var ex = new CheckBox { Text = "Sonar justo a la hora (si no se marca, espera a que termine lo que suena)", AutoSize = true, Checked = r.Exacta || r.Hora == null, Margin = new Padding(3, 8, 3, 3), AccessibleName = "Sonar justo a la hora; si no se marca, espera a que termine lo que suena" }; p.Controls.Add(ex);
                 
-var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Width = 140, Height = 40, AccessibleName = "Aceptar" }; var no = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Width = 140, Height = 40, AccessibleName = "Cancelar" }; var rw = Row(); rw.Controls.Add(ok); rw.Controls.Add(no); p.Controls.Add(rw); f.AcceptButton = ok; f.CancelButton = no;
-                f.Shown += (o, e) => hb.Focus();
+mk("ex"); var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Width = 140, Height = 40, AccessibleName = "Aceptar" }; var no = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Width = 140, Height = 40, AccessibleName = "Cancelar" }; var rw = Row(); rw.Controls.Add(ok); rw.Controls.Add(no); p.Controls.Add(rw); f.AcceptButton = ok; f.CancelButton = no;
+                mk("fin");
+                Action ajusta = () => { bool rt = Convert.ToString(tipo.SelectedItem) == "Retransmisión"; var orden = rt ? new[] { "cab", "url", "dur", "hm", "dias", "pri", "ex", "fin" } : new[] { "cab", "hm", "dias", "arch", "pri", "ex", "fin" }; foreach (var kv in gr) foreach (var c in kv.Value) c.Visible = orden.Contains(kv.Key); int ix2 = 0; foreach (var nn in orden) foreach (var c in gr[nn]) p.Controls.SetChildIndex(c, ix2++); };
+                tipo.SelectedIndexChanged += (o, e) => ajusta(); ajusta();
+                f.Shown += (o, e) => { if (Convert.ToString(tipo.SelectedItem) == "Retransmisión") url.Focus(); else hb.Focus(); };
                 while (f.ShowDialog(owner) == DialogResult.OK)
                 {
                     TimeSpan ts = new TimeSpan((int)hh.Value, (int)mm.Value, 0);
@@ -109,10 +111,6 @@ var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Width = 
                 Action edit = () => { var s = sels(); if (s.Count != 1) { Aviso("Elige un solo evento para editarlo.", true); return; } var viejo = s[0]; var copia = Clonar(viejo); if (EventoDlg(f, "Editar evento", copia)) { try { plan.Agregar(copia); plan.Quitar(viejo); SavePlan(); ReloadRules(); refr(copia); Aviso("Evento guardado.", true); } catch (Exception ex) { Aviso("No se pudo guardar: " + ex.Message, true); } } };
                 Action ahora = () => { var s = sels(); if (s.Count == 0) { Aviso("Elige un evento.", true); return; } foreach (var r in s) { var fl = Planificador.NormalizarTipo(r.Tipo) == "Bloque" ? new List<string>(r.Archivos ?? new List<string>()) : new List<string> { r.Archivo }; FireRule(r, fl); } Aviso(s.Count == 1 ? "Evento ejecutado." : s.Count + " eventos ejecutados.", true); };
                 Action del = () => { var s = sels(); if (s.Count == 0) return; if (MessageBox.Show(f, s.Count == 1 ? "¿Eliminar el evento elegido?" : "¿Eliminar los " + s.Count + " eventos elegidos?", "Eliminar evento", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return; int ix = lb.SelectedIndex; foreach (var r in s) plan.Quitar(r); SavePlan(); ReloadRules(); refr(null); if (lb.Items.Count > 0) { lb.ClearSelected(); lb.SelectedIndex = Math.Min(ix, lb.Items.Count - 1); } Aviso("Eventos eliminados.", true); };
-                Action copiar = () => { var s = sels(); if (s.Count == 0) { Aviso("Elige eventos para copiar.", true); return; } evPortapapeles = s.Select(Clonar).ToList(); Aviso(s.Count + " eventos copiados.", true); };
-                Action cortar = () => { var s = sels(); if (s.Count == 0) { Aviso("Elige eventos para cortar.", true); return; } evPortapapeles = s.Select(Clonar).ToList(); foreach (var r in s) plan.Quitar(r); SavePlan(); ReloadRules(); refr(null); Aviso(s.Count + " eventos cortados.", true); };
-                Action pegar = () => { if (evPortapapeles.Count == 0) { Aviso("No hay eventos copiados.", true); return; } int n = 0; ReglaProgramacion ult = null; foreach (var r in evPortapapeles) { var c = Clonar(r); c.Categoria = cat() == "General" ? "" : cat(); try { plan.Agregar(c); ult = c; n++; } catch { } } SavePlan(); ReloadRules(); refr(ult); Aviso(n + " eventos pegados en " + cat() + ".", true); };
-                Action dup = () => { var s0 = sels(); if (s0.Count == 0) return; ReglaProgramacion u = null; foreach (var r in s0) { var c = Clonar(r); try { plan.Agregar(c); u = c; } catch { } } SavePlan(); ReloadRules(); refr(u); Aviso("Duplicado.", true); };
                 Action alt = () => { var s0 = sels(); if (s0.Count == 0) return; foreach (var r in s0) r.Habilitada = !r.Habilitada; SavePlan(); ReloadRules(); refr(null); Aviso(s0[0].Habilitada ? "Evento activado." : "Evento desactivado.", true); };
                 lb.KeyDown += (o, e) =>
                 {
