@@ -379,7 +379,6 @@ namespace OLProducciones.Broadcast
                 p.Controls.Add(B("&Buscar actualización ahora", (o, e) => UpdateDialog()));
                 p.Controls.Add(B("Crear copia de &seguridad", (o, e) => CopiaSeg(dlg, true))); p.Controls.Add(B("&Restaurar copia de seguridad", (o, e) => CopiaSeg(dlg, false)));
                 p.Controls.Add(B("Abrir la carpeta de &configuración", (o, e) => { try { Directory.CreateDirectory(Ajustes.Dir); System.Diagnostics.Process.Start(Ajustes.Dir); } catch { } }));
-                p = SubP(t, "Reproductores"); ONota(p, "El volumen, los fundidos y la repetición de cada reproductor están en sus secciones, Principal y Auxiliar."); OIr(p, dlg, "Ir a Principal", "Principal"); OIr(p, dlg, "Ir a Auxiliar", "Auxiliar"); OIr(p, dlg, "Ir a Sintonías", "Sintonías");
                 traer(t, "Registro de avisos", aj("Registro").Controls.Cast<Control>().ToArray(), false, false);
                 
                 var cerrar = new Panel { Dock = DockStyle.Bottom, Height = 56 }; var bc = B("&Cerrar configuración", (o, e) => dlg.Close()); bc.Left = 8; bc.Top = 8; cerrar.Controls.Add(bc);
