@@ -370,7 +370,6 @@ namespace OLProducciones.Broadcast
                 nueva("Cartuchera de pisadores", new[] { ctlCart });
                 nueva("Grabar", new Control[] { btnGrabar });
                 nueva("Micrófonos y líneas abiertos", new[] { ctlMicLin });
-                nueva("Planificador de eventos", new[] { ctlPlan });
                 foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); tc.TabPages.Add(tp); }
                 var orden = tc.TabPages.Cast<TabPage>().OrderBy(x => x.Text, StringComparer.CurrentCultureIgnoreCase).ToList();
                 tc.TabPages.Clear(); foreach (var tp in orden) tc.TabPages.Add(tp);
