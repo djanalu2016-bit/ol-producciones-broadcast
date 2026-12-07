@@ -315,8 +315,11 @@ namespace OLProducciones.Broadcast
         readonly ConcurrentQueue<byte[]> q = new ConcurrentQueue<byte[]>();
         Thread th; protected volatile bool run;
         public Action<string> Status;
-        public void Push(byte[] pcm) { if (!run) return; q.Enqueue(pcm); byte[] d; while (q.Count > 600) q.TryDequeue(out d); }
-        protected bool Pop(out byte[] d) { return q.TryDequeue(out d); }
+        readonly System.Threading.AutoResetEvent hay = new System.Threading.AutoResetEvent(false);
+        // Cola corta: bloques de 20 ms, como mucho 1 segundo de retraso acumulado si la red se atasca.
+        public void Push(byte[] pcm) { if (!run) return; q.Enqueue(pcm); byte[] d; while (q.Count > 50) q.TryDequeue(out d); try { hay.Set(); } catch { } }
+        // Espera a que llegue audio en vez de dormir 10 ms: el bloque sale en cuanto existe.
+        protected bool Pop(out byte[] d) { if (q.TryDequeue(out d)) return true; try { hay.WaitOne(5); } catch { } return q.TryDequeue(out d); }
         protected void ClearQ() { byte[] d; while (q.TryDequeue(out d)) { } }
         protected void Say(string s) { var h = Status; if (h != null) { try { h(s); } catch { } } }
         public void Begin() { if (run) return; run = true; th = new Thread(Loop) { IsBackground = true, Name = GetType().Name }; th.Start(); }
@@ -347,7 +350,7 @@ namespace OLProducciones.Broadcast
                         Say("Grabando en " + path);
                     }
                     byte[] blk;
-                    if (Pop(out blk)) write(blk); else { if (!run) break; Thread.Sleep(10); }
+                    if (Pop(out blk)) write(blk); else { if (!run) break; }
                     if (SplitMin > 0 && (DateTime.Now - started).TotalMinutes >= SplitMin) { try { w.Dispose(); } catch { } w = null; fs = null; }
                 }
             }
@@ -380,7 +383,7 @@ namespace OLProducciones.Broadcast
 
         void LoopV2()
         {
-            int wait = 2;
+            int waitMs = 250;
             while (run)
             {
                 ShoutcastV2 sc = null; NAudio.Lame.LameMP3FileWriter enc = null;
@@ -390,24 +393,24 @@ namespace OLProducciones.Broadcast
                     sc = new ShoutcastV2(Host, Port, User, Pass) { BitrateKbps = Kbps, NombreEmisora = Name };
                     sc.Conectar();
                     enc = new NAudio.Lame.LameMP3FileWriter(new V2Stream(sc), new WaveFormat(44100, 16, Mono ? 1 : 2), Kbps);
-                    ClearQ(); sentSong = ""; wait = 2;
+                    ClearQ(); sentSong = ""; waitMs = 250;
                     Say("Transmitiendo en vivo.");
                     while (run)
                     {
                         byte[] blk;
-                        if (Pop(out blk)) enc.Write(blk, 0, blk.Length); else Thread.Sleep(10);
+                        if (!Pop(out blk)) blk = null; if (blk != null) enc.Write(blk, 0, blk.Length);
                         string sg = Meta ? Song : "";
                         if (sg != sentSong) { sentSong = sg; try { sc.Metadatos(sg); } catch { } }
                     }
                 }
-                catch (Exception ex) { if (run) Say("Se perdió la conexión: " + ex.Message + " Reintentando en " + wait + " segundos."); }
+                catch (Exception ex) { if (run) Say("Se perdió la conexión: " + ex.Message + " Reintentando en " + (waitMs < 1000 ? "menos de un segundo" : (waitMs / 1000) + " segundos") + "."); }
                 finally
                 {
                     try { if (enc != null) enc.Dispose(); } catch { }
                     try { if (sc != null) sc.Cerrar(); } catch { }
                 }
-                for (int i = 0; i < wait * 10 && run; i++) Thread.Sleep(100);
-                wait = Math.Min(30, wait * 2);
+                for (int i = 0; i < waitMs / 50 && run; i++) Thread.Sleep(50);
+                waitMs = Math.Min(8000, waitMs * 2);
             }
             Say("Transmisión desconectada.");
         }
@@ -443,9 +446,9 @@ namespace OLProducciones.Broadcast
             int port = Kind == "Shoutcast" ? Port + 1 : Port;
             tcp = new System.Net.Sockets.TcpClient();
             var ar = tcp.BeginConnect(Host, port, null, null);
-            if (!ar.AsyncWaitHandle.WaitOne(10000)) { tcp.Close(); throw new IOException("No hubo respuesta del servidor en 10 segundos."); }
+            if (!ar.AsyncWaitHandle.WaitOne(5000)) { tcp.Close(); throw new IOException("No hubo respuesta del servidor en 5 segundos."); }
             tcp.EndConnect(ar);
-            tcp.NoDelay = true; tcp.SendTimeout = 8000; tcp.ReceiveTimeout = 8000;
+            tcp.NoDelay = true; tcp.SendBufferSize = 16384; tcp.SendTimeout = 8000; tcp.ReceiveTimeout = 8000;
             Stream s = tcp.GetStream();
             if (Ssl && Kind != "Shoutcast") { var ss = new System.Net.Security.SslStream(s); ss.AuthenticateAsClient(Host); s = ss; }
             var enc = System.Text.Encoding.UTF8;
@@ -502,7 +505,7 @@ namespace OLProducciones.Broadcast
         protected override void Loop()
         {
             if (Kind == "Shoutcast v2") { LoopV2(); return; }
-            int wait = 2;
+            int waitMs = 250;
             while (run)
             {
                 System.Net.Sockets.TcpClient tcp = null; Stream s = null; NAudio.Lame.LameMP3FileWriter enc = null;
@@ -511,27 +514,27 @@ namespace OLProducciones.Broadcast
                     Say("Conectando con " + Host + ":" + Port + "...");
                     s = Connect(out tcp);
                     enc = new NAudio.Lame.LameMP3FileWriter(new OutStream(s), new WaveFormat(44100, 16, Mono ? 1 : 2), Kbps);
-                    ClearQ(); sentSong = ""; wait = 2;
+                    ClearQ(); sentSong = ""; waitMs = 250;
                     Say("Transmitiendo en vivo.");
                     DateTime lastOk = DateTime.Now;
                     while (run)
                     {
                         byte[] blk;
                         if (Pop(out blk)) { enc.Write(blk, 0, blk.Length); lastOk = DateTime.Now; }
-                        else Thread.Sleep(10);
+                        
                         string sg = Meta ? Song : "";
                         if (sg != sentSong) { sentSong = sg; var t = sg; ThreadPool.QueueUserWorkItem(_ => SendSong(t)); }
                     }
                 }
-                catch (Exception ex) { if (run) Say("Se perdió la conexión: " + ex.Message + " Reintentando en " + wait + " segundos."); }
+                catch (Exception ex) { if (run) Say("Se perdió la conexión: " + ex.Message + " Reintentando en " + (waitMs < 1000 ? "menos de un segundo" : (waitMs / 1000) + " segundos") + "."); }
                 finally
                 {
                     try { if (enc != null) enc.Dispose(); } catch { }
                     try { if (s != null) s.Close(); } catch { }
                     try { if (tcp != null) tcp.Close(); } catch { }
                 }
-                for (int i = 0; i < wait * 10 && run; i++) Thread.Sleep(100);
-                wait = Math.Min(30, wait * 2);
+                for (int i = 0; i < waitMs / 50 && run; i++) Thread.Sleep(50);
+                waitMs = Math.Min(8000, waitMs * 2);
             }
             Say("Transmisión desconectada.");
         }
