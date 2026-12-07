@@ -325,9 +325,7 @@ namespace OLProducciones.Broadcast
                     int qq = q; p.Controls.Add(B("Ajustar &compuerta del micrófono " + q, (o, e) => EfectoDlg(dlg, "Compuerta del micrófono " + qq, "mic" + qq + "Gate", 0))); p.Controls.Add(B("Ajustar &delay del micrófono " + q, (o, e) => EfectoDlg(dlg, "Delay del micrófono " + qq, "mic" + qq + "Del", 1))); p.Controls.Add(B("Ajustar &reverb del micrófono " + q, (o, e) => EfectoDlg(dlg, "Reverb del micrófono " + qq, "mic" + qq + "Rev", 2)));
                     p.Controls.Add(B("Ajustar c&oro del micrófono " + q, (o, e) => EfectoDlg(dlg, "Coro del micrófono " + qq, "mic" + qq + "Cho", 3))); p.Controls.Add(B("Ajustar &flanger del micrófono " + q, (o, e) => EfectoDlg(dlg, "Flanger del micrófono " + qq, "mic" + qq + "Fla", 4))); }
                 // Preescucha
-                var tPl = Sub(Top(tc, "Plugins"), "Plugins"); p = SubP(tPl, "Plugins"); ONota(p, "Aquí irán los complementos de audio. En esta primera versión el programa no carga plugins VST: llegarán en una actualización.");
-                p = SubP(tPl, "Puente VST"); ONota(p, "El puente VST permitirá usar plugins de 32 bits dentro del programa. Todavía no está disponible; llegará en una actualización.");
-                p = SubP(tPl, "Monitor de picos"); ONota(p, "Vigila el nivel de la mezcla principal. Los picos se leen con tu lector de pantalla y puedes activar una protección que baja el nivel para que no pase del umbral.");
+                var tPl = Sub(Top(tc, "Picos"), "Picos"); p = SubP(tPl, "Monitor de picos"); ONota(p, "Vigila el nivel de la mezcla principal. Los picos se leen con tu lector de pantalla y puedes activar una protección que baja el nivel para que no pase del umbral.");
                 OChk(p, "pkAv", "Avisar de picos con el lector de pantalla", false);
                 OCmb(p, "pkUmb", "Umbral de aviso", new[] { "-6 dBFS", "-3 dBFS", "-2 dBFS", "-1 dBFS", "-0,5 dBFS" }, "-1 dBFS");
                 OChk(p, "pkLim", "Protección automática: limitar la salida al umbral", false);
