@@ -12,7 +12,7 @@ namespace OLProducciones.Broadcast
 {
     partial class MainForm
     {
-        static readonly string[] TiposEnc = { "Servidor integrado", "Icecast", "Shoutcast 1", "Shoutcast 2" };
+        static readonly string[] TiposEnc = { "Servidor integrado", "Icecast", "Shoutcast" };
 
         // ---------- ejecucion ----------
         void EncSong(string name) { foreach (var x in eng.EncList()) { if (x.S != null) x.S.Song = name; if (x.V != null) x.V.Song = name; } }
@@ -32,25 +32,25 @@ namespace OLProducciones.Broadcast
             else
             {
                 var s = x.S ?? new Streamer(); x.S = s; x.V = null; x.Sink = s;
-                s.Kind = c.Tipo == "Icecast" ? "Icecast" : (c.Tipo == "Shoutcast 2" ? "Shoutcast v2" : "Shoutcast"); s.Host = c.Host; s.Port = c.Puerto; s.Mount = c.Monte; s.User = c.Usuario; s.Pass = Ajustes.Desprot(c.ClaveProt); s.Name = c.Nombre; s.Genre = c.Genero; s.Url = c.Url; s.Kbps = c.Kbps; s.Ssl = c.Ssl; s.Mono = c.Canales == "Mono"; s.Meta = c.Meta; s.Version = Actualizador.Texto();
+                s.Kind = c.Tipo == "Icecast" ? "Icecast" : (c.ShoutVer == "2" ? "Shoutcast v2" : "Shoutcast"); s.Host = c.Host; s.Port = c.Puerto; s.Mount = c.Monte; s.User = c.Usuario; s.Pass = Ajustes.Desprot(c.ClaveProt); s.Name = c.Nombre; s.Genre = c.Genero; s.Url = c.Url; s.Kbps = c.Kbps; s.Ssl = c.Ssl; s.Mono = c.Canales == "Mono"; s.Meta = c.Meta; s.Version = Actualizador.Texto();
                 if (s.Host.Length == 0) { Aviso("[" + n + "] Falta el servidor del encoder.", true); return; }
                 s.Status = t => Aviso("[" + n + "] " + t, false);
             }
             eng.EncSet(c.Id, x); x.Sink.Begin();
         }
-        void EncStop(EncoderCfg c) { var x = eng.EncGet(c.Id); if (x != null && x.Running) { x.Sink.End(); Aviso("Encoder " + c.Nombre + " detenido.", true); } }
+        void EncStop(EncoderCfg c) { var x = eng.EncGet(c.Id); if (x != null && x.Running) { x.Sink.End(); Aviso("Encoder " + c.Nombre + " desconectado.", true); } }
         void EncAll(bool start)
         {
             if (cfg.Encoders.Count == 0) { Aviso("No hay encoders. Añade uno en Configuración, pestaña Encoders.", true); return; }
             foreach (var c in cfg.Encoders) { if (start) EncStart(c); else EncStop(c); }
-            Aviso(start ? "Encoders iniciados." : "Encoders detenidos.", true);
+            Aviso(start ? "Encoders conectados." : "Encoders desconectados.", true);
         }
         string EncUrl(EncoderCfg c) { return (c.Ssl ? "https" : "http") + "://" + (c.Tipo == "Servidor integrado" ? LocalIp() : c.Host) + ":" + c.Puerto + (c.Tipo == "Servidor integrado" && c.Estilo != "Icecast" ? "/" : (c.Monte.StartsWith("/") ? c.Monte : "/" + c.Monte)); }
         static string LocalIp() { try { foreach (var a in System.Net.Dns.GetHostEntry(System.Net.Dns.GetHostName()).AddressList) if (a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork) return a.ToString(); } catch { } return "127.0.0.1"; }
         string EncDesc(EncoderCfg c)
         {
-            string lugar = c.Tipo == "Servidor integrado" ? "Servidor integrado :" + c.Puerto + (c.Estilo == "Icecast" ? c.Monte : "") + " | Máx: " + c.Max + " | " + (c.Publico ? "Pública" : "Privada") + (c.ExigirAuth ? " | Con usuario" : "") : c.Tipo + " " + c.Host + ":" + c.Puerto;
-            return "[" + (EncOnline(c) ? "EN LÍNEA" : "DETENIDO") + "]" + (c.Auto ? " [Autoconectar]" : "") + " " + c.Nombre + " - MP3 " + c.Kbps + " kbps, " + c.Canales + " (" + lugar + ")";
+            string lugar = c.Tipo == "Servidor integrado" ? "Servidor integrado :" + c.Puerto + (c.Estilo == "Icecast" ? c.Monte : "") + " | Máx: " + c.Max + " | " + (c.Publico ? "Pública" : "Privada") + (c.ExigirAuth ? " | Con usuario" : "") : c.Tipo + (c.Tipo == "Shoutcast" ? " versión " + (c.ShoutVer == "2" ? "2" : "1") : "") + " " + c.Host + ":" + c.Puerto;
+            return "[" + (EncOnline(c) ? "EN LÍNEA" : "DESCONECTADO") + "]" + (c.Auto ? " [Autoconectar]" : "") + " " + c.Nombre + " - MP3 " + c.Kbps + " kbps, " + c.Canales + " (" + lugar + ")";
         }
 
         // ---------- usuarios de oyentes ----------
@@ -69,18 +69,20 @@ namespace OLProducciones.Broadcast
         // ---------- pestaña Encoders de Ajustes ----------
         void EncodersTab(TabPage host, Form dlg)
         {
-            var p = Pan(host); ONota(p, "Cada encoder envía la emisión a un servidor: el servidor integrado de este programa, Icecast, Shoutcast 1 o Shoutcast 2. Puedes tener varios a la vez.");
-            var lb = new ListBox { Width = 780, Height = 220, IntegralHeight = false, AccessibleName = "Lista de encoders. Insertar añade, F2 edita, Suprimir elimina, Espacio conecta o detiene" }; p.Controls.Add(lb);
+            var p = Pan(host); ONota(p, "Cada encoder envía la emisión a un servidor: el servidor integrado de este programa, Icecast o Shoutcast (versión 1 o 2, se elige en el mismo encoder). Puedes tener varios a la vez.");
+            var lb = new ListBox { Width = 780, Height = 220, IntegralHeight = false, AccessibleName = "Lista de encoders. Insertar añade, F2 edita, Suprimir elimina, Espacio conecta o desconecta" }; p.Controls.Add(lb);
             Action fill = () => { int s = lb.SelectedIndex; lb.Items.Clear(); foreach (var c in cfg.Encoders) lb.Items.Add(EncDesc(c)); if (lb.Items.Count > 0) lb.SelectedIndex = Math.Max(0, Math.Min(s, lb.Items.Count - 1)); };
             Func<EncoderCfg> sel = () => lb.SelectedIndex >= 0 && lb.SelectedIndex < cfg.Encoders.Count ? cfg.Encoders[lb.SelectedIndex] : null;
             Action añadir = () => { var c = new EncoderCfg(); if (EncoderDlg(dlg, "Configurar encoder", c)) { cfg.Encoders.Add(c); cfg.Guardar(); fill(); lb.SelectedIndex = cfg.Encoders.Count - 1; Aviso("Encoder añadido.", true); } };
-            Action editar = () => { var c = sel(); if (c == null) { Aviso("No hay encoders. Usa Añadir encoder.", true); return; } bool on = EncOnline(c); if (on) { Aviso("Detén el encoder antes de editarlo.", true); return; } if (EncoderDlg(dlg, "Configurar encoder", c)) { cfg.Guardar(); fill(); Aviso("Encoder guardado.", true); } };
+            Action editar = () => { var c = sel(); if (c == null) { Aviso("No hay encoders. Usa Añadir encoder.", true); return; } bool on = EncOnline(c); if (on) { Aviso("Desconecta el encoder antes de editarlo.", true); return; } if (EncoderDlg(dlg, "Configurar encoder", c)) { cfg.Guardar(); fill(); Aviso("Encoder guardado.", true); } };
             Action eliminar = () => { var c = sel(); if (c == null) return; if (MessageBox.Show(dlg, "¿Eliminar el encoder " + c.Nombre + "?", "Eliminar encoder", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return; EncStop(c); cfg.Encoders.Remove(c); cfg.Guardar(); fill(); Aviso("Encoder eliminado.", true); };
-            Action alternar = () => { var c = sel(); if (c == null) return; if (EncOnline(c)) EncStop(c); else { EncStart(c); Aviso("Conectando " + c.Nombre + ".", true); } };
+            Button btnAlt = null; Action etiqueta = () => { var c = sel(); if (btnAlt != null) btnAlt.Text = c != null && EncOnline(c) ? "&Desconectar" : "&Conectar"; };
+            Action alternar = () => { var c = sel(); if (c == null) return; if (EncOnline(c)) { EncStop(c); if (btnAlt != null) btnAlt.Text = "&Conectar"; } else { EncStart(c); Aviso("Conectando " + c.Nombre + ".", true); if (btnAlt != null) btnAlt.Text = "&Desconectar"; } };
+            lb.SelectedIndexChanged += (o, e) => etiqueta();
             lb.KeyDown += (o, e) => { if (e.KeyCode == Keys.Insert) { añadir(); e.SuppressKeyPress = true; } else if (e.KeyCode == Keys.F2) { editar(); e.SuppressKeyPress = true; } else if (e.KeyCode == Keys.Delete) { eliminar(); e.SuppressKeyPress = true; } else if (e.KeyCode == Keys.Space) { alternar(); e.SuppressKeyPress = true; } };
-            var r = Row(); r.Controls.Add(B("&Añadir encoder", (o, e) => añadir())); r.Controls.Add(B("&Editar", (o, e) => editar())); r.Controls.Add(B("E&liminar", (o, e) => eliminar())); r.Controls.Add(B("&Conectar o detener", (o, e) => alternar()));
+            var r = Row(); r.Controls.Add(B("&Añadir encoder", (o, e) => añadir())); r.Controls.Add(B("&Editar", (o, e) => editar())); r.Controls.Add(B("E&liminar", (o, e) => eliminar())); btnAlt = B("&Conectar", (o, e) => alternar()); r.Controls.Add(btnAlt); etiqueta();
             p.Controls.Add(r);
-            ONota(p, "Control más T conecta o detiene todos los encoders desde cualquier parte.");
+            ONota(p, "Control más T conecta o desconecta todos los encoders desde cualquier parte.");
             var tm = new System.Windows.Forms.Timer { Interval = 1500 }; tm.Tick += (o, e) => { if (lb.IsDisposed) { tm.Stop(); return; } int s = lb.SelectedIndex; var nuevo = cfg.Encoders.Select(EncDesc).ToList(); if (!nuevo.SequenceEqual(lb.Items.Cast<string>())) { lb.Items.Clear(); foreach (var t in nuevo) lb.Items.Add(t); if (lb.Items.Count > 0) lb.SelectedIndex = Math.Max(0, Math.Min(s, lb.Items.Count - 1)); } }; tm.Start();
             fill(); ServidoresEn(p, dlg);
         }
@@ -95,6 +97,7 @@ namespace OLProducciones.Broadcast
                 Action<string> lab = t => p.Controls.Add(new Label { Text = t, AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
                 lab("&Nombre del encoder"); var nom = txt("Nombre del encoder"); nom.Text = c.Nombre; p.Controls.Add(nom);
                 lab("&Tipo de servidor"); var tipo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300, AccessibleName = "Tipo de servidor" }; tipo.Items.AddRange(TiposEnc); tipo.SelectedIndex = Math.Max(0, Array.IndexOf(TiposEnc, c.Tipo)); p.Controls.Add(tipo);
+                lab("&Versión de Shoutcast (solo cuenta si el tipo es Shoutcast)"); var ver = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300, AccessibleName = "Versión de Shoutcast" }; ver.Items.AddRange(new object[] { "Versión 1", "Versión 2" }); ver.SelectedIndex = c.ShoutVer == "2" ? 1 : 0; p.Controls.Add(ver);
                 var ext = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false };
                 ext.Controls.Add(new Label { Text = "Servidor (dirección)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var host = txt("Servidor, dirección"); host.Text = c.Host; ext.Controls.Add(host);
                 ext.Controls.Add(new Label { Text = "Usuario del servidor (normalmente source)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var usu = txt("Usuario del servidor"); usu.Text = c.Usuario; ext.Controls.Add(usu);
@@ -108,7 +111,6 @@ namespace OLProducciones.Broadcast
                 Func<string, bool, CheckBox> chk = (t, v) => { var k = new CheckBox { Text = t, AutoSize = true, Checked = v, AccessibleName = t, Margin = new Padding(3, 8, 3, 3) }; p.Controls.Add(k); return k; };
                 var auto = chk("Autoconectar al iniciar el programa y reconectar si se desconecta", c.Auto);
                 var dsp = chk("Aplicar el procesado de emisión (respetar qué micrófonos y líneas van a los encoders)", c.Dsp);
-                lab("&Volumen independiente, de 0 a 200 por ciento (100 es normal)"); var vol = new NumericUpDown { Minimum = 0, Maximum = 200, Value = Math.Max(0, Math.Min(200, c.Vol)), Width = 120, AccessibleName = "Volumen independiente, de 0 a 200" }; p.Controls.Add(vol);
                 var meta = chk("Enviar metadatos de emisión (título de la canción)", c.Meta);
                 var pub = chk("Emisora pública", c.Publico);
                 var grp = new GroupBox { Text = "Opciones del servidor integrado", AutoSize = true, AccessibleName = "Opciones del servidor integrado", Width = 640 }; var g = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(6) }; grp.Controls.Add(g);
@@ -125,7 +127,7 @@ namespace OLProducciones.Broadcast
                 string certRuta = c.CertRuta, certClave = c.CertClaveProt; bool ssl = c.Ssl;
                 g.Controls.Add(B("Configurar SSL o TLS (&HTTPS)", (o, e) => SslDlg(f, ref ssl, ref certRuta, ref certClave, nom.Text)));
                 p.Controls.Add(grp);
-                Action vis = () => { bool integ = tipo.SelectedIndex == 0; ext.Visible = !integ; grp.Enabled = integ; est.Enabled = integ; if (integ && mon.Text.Length == 0) mon.Text = "/live"; };
+                Action vis = () => { ver.Enabled = tipo.SelectedIndex == 2; bool integ = tipo.SelectedIndex == 0; ext.Visible = !integ; grp.Enabled = integ; est.Enabled = integ; if (integ && mon.Text.Length == 0) mon.Text = "/live"; };
                 tipo.SelectedIndexChanged += (o, e) => vis(); vis();
                 var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Width = 140, Height = 40, AccessibleName = "Aceptar" }; var no = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Width = 140, Height = 40, AccessibleName = "Cancelar" };
                 var rb = Row(); rb.Controls.Add(ok); rb.Controls.Add(no); p.Controls.Add(rb); f.AcceptButton = ok; f.CancelButton = no;
@@ -137,9 +139,9 @@ namespace OLProducciones.Broadcast
                     if (tipo.SelectedIndex > 0 && host.Text.Trim().Length == 0) { Aviso("Falta la dirección del servidor.", true); continue; }
                     if (tipo.SelectedIndex == 0 && exi.Checked && usuarios.Count == 0) { Aviso("Para exigir usuario y contraseña, añade al menos un usuario.", true); continue; }
                     if (tipo.SelectedIndex == 0 && ssl && !File.Exists(certRuta)) { Aviso("HTTPS está activado pero falta el certificado. Configura SSL o TLS.", true); continue; }
-                    c.Nombre = nom.Text.Trim(); c.Tipo = TiposEnc[tipo.SelectedIndex]; c.Host = host.Text.Trim(); c.Usuario = usu.Text.Trim(); if (cla.Text.Length > 0) c.ClaveProt = Ajustes.Prot(cla.Text);
+                    c.Nombre = nom.Text.Trim(); c.Tipo = TiposEnc[tipo.SelectedIndex]; c.ShoutVer = ver.SelectedIndex == 1 ? "2" : "1"; c.Host = host.Text.Trim(); c.Usuario = usu.Text.Trim(); if (cla.Text.Length > 0) c.ClaveProt = Ajustes.Prot(cla.Text);
                     c.Puerto = (int)pto.Value; c.Monte = mon.Text.Trim().Length == 0 ? "/live" : (mon.Text.Trim().StartsWith("/") ? mon.Text.Trim() : "/" + mon.Text.Trim()); c.Kbps = brs[br.SelectedIndex]; c.Canales = can.SelectedIndex == 1 ? "Mono" : "Estéreo";
-                    c.Auto = auto.Checked; c.Dsp = dsp.Checked; c.Vol = (int)vol.Value; c.Meta = meta.Checked; c.Publico = pub.Checked; c.Estilo = est.SelectedIndex == 1 ? "Shoutcast" : "Icecast"; c.Max = (int)max.Value; c.ExigirAuth = exi.Checked; c.Usuarios = usuarios;
+                    c.Auto = auto.Checked; c.Dsp = dsp.Checked; c.Meta = meta.Checked; c.Publico = pub.Checked; c.Estilo = est.SelectedIndex == 1 ? "Shoutcast" : "Icecast"; c.Max = (int)max.Value; c.ExigirAuth = exi.Checked; c.Usuarios = usuarios;
                     c.Ssl = tipo.SelectedIndex == 0 ? ssl : (tipo.SelectedIndex == 1 && c.Ssl); c.CertRuta = certRuta; c.CertClaveProt = certClave; return true;
                 }
             }
@@ -210,7 +212,7 @@ namespace OLProducciones.Broadcast
                 Func<string, string> acorta = s => s;
                 Action refrescar = () =>
                 {
-                    var l = integ(); var textos = l.Select(c => { var x = eng.EncGet(c.Id); int n = x != null && x.V != null ? x.V.Cuantos : 0; return "[" + (EncOnline(c) ? "EN LÍNEA" : "DETENIDO") + "] " + EncUrl(c) + " | " + (c.Ssl ? "HTTPS activado" : "HTTPS desactivado") + " | " + c.Nombre + " | " + (EncOnline(c) ? "Emitiendo" : "Sin emitir") + " | Oyentes: " + n + "/" + c.Max + " | " + (c.Publico ? "Pública" : "Privada") + (c.ExigirAuth ? " | Con usuario" : ""); }).ToList();
+                    var l = integ(); var textos = l.Select(c => { var x = eng.EncGet(c.Id); int n = x != null && x.V != null ? x.V.Cuantos : 0; return "[" + (EncOnline(c) ? "EN LÍNEA" : "DESCONECTADO") + "] " + EncUrl(c) + " | " + (c.Ssl ? "HTTPS activado" : "HTTPS desactivado") + " | " + c.Nombre + " | " + (EncOnline(c) ? "Emitiendo" : "Sin emitir") + " | Oyentes: " + n + "/" + c.Max + " | " + (c.Publico ? "Pública" : "Privada") + (c.ExigirAuth ? " | Con usuario" : ""); }).ToList();
                     int s = lb.SelectedIndex; if (!textos.SequenceEqual(lb.Items.Cast<string>())) { lb.Items.Clear(); foreach (var t in textos) lb.Items.Add(t); if (lb.Items.Count > 0) lb.SelectedIndex = Math.Max(0, Math.Min(s, lb.Items.Count - 1)); }
                     var cs = s >= 0 && s < l.Count ? eng.EncGet(l[s].Id) : null; var ol = cs != null && cs.V != null ? cs.V.Lista() : new List<string>(); if (!ol.SequenceEqual(lo.Items.Cast<string>())) { int q = lo.SelectedIndex; lo.Items.Clear(); foreach (var t in ol) lo.Items.Add(t); if (lo.Items.Count > 0) lo.SelectedIndex = Math.Max(0, Math.Min(q, lo.Items.Count - 1)); }
                 };
@@ -218,13 +220,13 @@ namespace OLProducciones.Broadcast
                 lo.KeyDown += (o, e) => { if (e.KeyCode == Keys.Delete) { var l = integ(); int s = lb.SelectedIndex; if (s >= 0 && s < l.Count) { var x = eng.EncGet(l[s].Id); if (x != null && x.V != null && lo.SelectedIndex >= 0) { x.V.Expulsar(lo.SelectedIndex); Aviso("Oyente expulsado.", true); } } e.SuppressKeyPress = true; } };
                 var r = Row();
                 r.Controls.Add(B("&Iniciar todos según encoders", (o, e) => { foreach (var c in integ()) EncStart(c); refrescar(); }));
-                r.Controls.Add(B("&Detener todos", (o, e) => { foreach (var c in integ()) EncStop(c); refrescar(); }));
+                r.Controls.Add(B("&Desconectar todos", (o, e) => { foreach (var c in integ()) EncStop(c); refrescar(); }));
                 r.Controls.Add(B("&Copiar URL seleccionada", (o, e) => { var l = integ(); int s = lb.SelectedIndex; if (s >= 0 && s < l.Count) { try { Clipboard.SetText(EncUrl(l[s])); Aviso("Dirección copiada: " + EncUrl(l[s]), true); } catch { Aviso("No se pudo copiar. La dirección es " + EncUrl(l[s]), true); } } }));
                 r.Controls.Add(B("&Expulsar al oyente elegido", (o, e) => { var l = integ(); int s = lb.SelectedIndex; if (s >= 0 && s < l.Count && lo.SelectedIndex >= 0) { var x = eng.EncGet(l[s].Id); if (x != null && x.V != null) { x.V.Expulsar(lo.SelectedIndex); Aviso("Oyente expulsado.", true); } } }));
                 p.Controls.Add(r);
                 p.Controls.Add(B("Configurar distribución mediante &puente", (o, e) =>
                 {
-                    Aviso("Un puente lleva tu emisión a otro servidor para repartir oyentes. Se crea como un encoder externo: elige Icecast, Shoutcast 1 o Shoutcast 2 y escribe los datos del servidor de destino.", true);
+                    Aviso("Un puente lleva tu emisión a otro servidor para repartir oyentes. Se crea como un encoder externo: elige Icecast o Shoutcast (con su versión) y escribe los datos del servidor de destino.", true);
                     var c = new EncoderCfg { Nombre = "Puente", Tipo = "Icecast" }; if (EncoderDlg(f, "Configurar encoder de puente", c)) { cfg.Encoders.Add(c); cfg.Guardar(); Aviso("Encoder de puente añadido en la pestaña Encoders.", true); }
                 }));
                 var tm = new System.Windows.Forms.Timer { Interval = 1000 }; tm.Tick += (o, e) => { if (p.IsDisposed || f.IsDisposed) { tm.Stop(); return; } refrescar(); }; tm.Start();
