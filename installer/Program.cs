@@ -10,7 +10,7 @@ using Microsoft.Win32;
 static class Instalador
 {
     const string Nombre = "Ol Producciones Broadcast";
-    const string Version = "1.0.4";
+    const string Version = "1.0.5";
     const string Clave = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\OLProduccionesBroadcast";
     const string Exe = "OlProduccionesBroadcast.exe";
     static bool silencio;
@@ -69,7 +69,7 @@ static class Instalador
         {
             if (!nombre.StartsWith("p/", StringComparison.Ordinal)) continue;
             using (Stream r = asm.GetManifestResourceStream(nombre))
-            using (FileStream f = File.Create(Path.Combine(dest, nombre.Substring(2)))) r.CopyTo(f);
+            { string ruta = Path.Combine(dest, nombre.Substring(2).Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(ruta)); using (FileStream f = File.Create(ruta)) r.CopyTo(f); }
         }
         string des = Path.Combine(dest, "Desinstalar.exe");
         File.Copy(Application.ExecutablePath, des, true);
