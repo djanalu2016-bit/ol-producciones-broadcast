@@ -32,7 +32,7 @@ namespace OLProducciones.Broadcast
         public MainForm()
         {
             cfg = Ajustes.Cargar(); Actualizador.Desarrollo = cfg.CanalDesarrollo;
-            Text = "Ol Producciones Broadcast " + Actualizador.Texto(); AccessibleName = "Ol Producciones Broadcast, versión " + Actualizador.Texto();
+            Text = "Ol Producciones Broadcast " + Actualizador.Texto() + " - Perfil: " + PerfilActivo(); AccessibleName = "Ol Producciones Broadcast, versión " + Actualizador.Texto() + ", perfil " + PerfilActivo();
             StartPosition = FormStartPosition.CenterScreen; Size = new Size(1280, 900); MinimumSize = new Size(900, 640);
             Font = new Font("Segoe UI", 12f); BackColor = SystemColors.Window; ForeColor = SystemColors.WindowText; KeyPreview = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
