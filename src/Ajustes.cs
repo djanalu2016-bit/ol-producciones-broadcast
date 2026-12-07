@@ -43,6 +43,7 @@ namespace OLProducciones.Broadcast
         public bool SilOn = true; public int SilDb = -55, SilSecs = 15; public string SilFile = "";
 
         public static string Dir { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Ol Producciones Broadcast"); } }
+        public static string RutaAjustes { get { return Ruta; } }
         static string Ruta { get { return Path.Combine(Dir, "ajustes.json"); } }
 
         public static Ajustes Cargar()
