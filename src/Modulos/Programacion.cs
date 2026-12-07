@@ -38,8 +38,8 @@ namespace OLProducciones.Broadcast
     {
         public const int TodosLosDias = 127;
         public const int DiasLaborables = 31;
-        public static readonly string[] TiposValidos = { "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque", "Inmediato", "Retransmision", "DetenerRetransmision" };
-        private static readonly string[] Orden = { "Inmediato", "Hora", "Identificacion", "Cuña", "Jingle", "Bloque", "Auxiliar", "Retransmision", "DetenerRetransmision" };
+        public static readonly string[] TiposValidos = { "Inmediato", "Hora", "Retransmision", "DetenerRetransmision", "Identificacion", "Cuña", "Jingle", "Bloque", "Auxiliar" };
+        private static readonly string[] Orden = TiposValidos;
         private static readonly string[] NombresDias = { "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo" };
 
         private sealed class Item
@@ -112,15 +112,39 @@ namespace OLProducciones.Broadcast
             }
         }
 
+        private static string Clave(string t)
+        {
+            StringBuilder sb = new StringBuilder();
+            foreach (char c in t.Normalize(NormalizationForm.FormD))
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
+                if (char.IsWhiteSpace(c) || c == '_' || c == '-') continue;
+                sb.Append(char.ToLowerInvariant(c));
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Tipos que se disparan en su segundo exacto: Inmediato, Hora, Retransmision y DetenerRetransmision.</summary>
+        public static bool EsExacta(string tipo)
+        {
+            string t = NormalizarTipo(tipo);
+            return t == "Inmediato" || t == "Hora" || t == "Retransmision" || t == "DetenerRetransmision";
+        }
+
+        /// <summary>Verdadero si la regla debe interrumpir lo que suena (tipo Inmediato).</summary>
+        public static bool Interrumpe(ReglaProgramacion regla)
+        {
+            return regla != null && NormalizarTipo(regla.Tipo) == "Inmediato";
+        }
+
         /// <summary>Normaliza el tipo (ignora mayúsculas, acepta Cuna) o devuelve null si no es válido.</summary>
         public static string NormalizarTipo(string tipo)
         {
             if (tipo == null) return null;
-            string t = tipo.Trim();
-            if (t.Equals("Cuna", StringComparison.OrdinalIgnoreCase)) return "Cuña";
-            if (t.Equals("Retransmisión", StringComparison.OrdinalIgnoreCase)) return "Retransmision";
-            if (t.Equals("Detener retransmisión", StringComparison.OrdinalIgnoreCase) || t.Equals("Detener retransmision", StringComparison.OrdinalIgnoreCase)) return "DetenerRetransmision";
-            foreach (string v in TiposValidos) if (v.Equals(t, StringComparison.OrdinalIgnoreCase)) return v;
+            string k = Clave(tipo.Trim());
+            if (k.Length == 0) return null;
+            if (k == "cuna") return "Cuña";
+            foreach (string v in TiposValidos) if (Clave(v) == k) return v;
             return null;
         }
 
