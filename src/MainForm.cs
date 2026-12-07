@@ -54,7 +54,7 @@ namespace OLProducciones.Broadcast
             // La ventana principal sólo lleva las tres listas. Lo demás vive en la ventana de secciones, que se abre desde los menús y los atajos.
             tabsX = new TabControl { Dock = DockStyle.Fill, AccessibleName = "Secciones", Multiline = true, Padding = new Point(14, 8) };
             tabsX.TabPages.Add(SchedPage()); tabsX.TabPages.Add(MicPage());
-            tabsX.TabPages.Add(RemotePage()); tabsX.TabPages.Add(OutPage()); tabsX.TabPages.Add(RecPage()); StreamPage(); tabsX.TabPages.Add(MonitorPage()); tabsX.TabPages.Add(IntroPage());
+            tabsX.TabPages.Add(RemotePage()); tabsX.TabPages.Add(OutPage()); tabsX.TabPages.Add(RecPage()); StreamPage(); tabsX.TabPages.Add(MonitorPage()); tabsX.TabPages.Add(monP2); tabsX.TabPages.Add(IntroPage());
             foreach (TabPage tp0 in tabs.TabPages.Cast<TabPage>().Reverse().ToList()) { tabs.TabPages.Remove(tp0); tabsX.TabPages.Insert(0, tp0); }
             Controls.Remove(tabs); tabs = ConstruirPrincipal(); Controls.Add(tabs); tabs.BringToFront();
             var tpL = Page("Registro"); bottom.Dock = DockStyle.Fill; tpL.Controls.Add(bottom); tabsX.TabPages.Add(tpL);
@@ -545,15 +545,16 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             eng.Strm.Begin();
         }
 
+        TabPage monP2;
         TabPage MonitorPage()
         {
-            var p = Page("Monitor y silencio"); var f = Col(p);
+            var p = Page("Monitor de niveles"); var f = Col(p); monP2 = Page("Detector de silencio"); var f2 = Col(monP2);
             levels = RO("Niveles de la emisión", 90); f.Controls.Add(L("Niveles de la emisión (se actualizan cada medio segundo)")); f.Controls.Add(levels);
-            silOn = C("Avisar si hay silencio en la emisión", true); f.Controls.Add(silOn);
-            f.Controls.Add(L("Se considera silencio por debajo de estos decibeles (por ejemplo -55)")); silDb = N("Umbral de silencio en decibeles", -90, -10, -55); f.Controls.Add(silDb);
-            f.Controls.Add(L("Avisar después de cuántos segundos de silencio")); silSecs = N("Segundos de silencio antes de avisar", 3, 600, 15); f.Controls.Add(silSecs);
-            f.Controls.Add(L("Archivo de emergencia que suena solo si hay silencio (opcional)")); var r = Row(); silFile = T("Archivo de emergencia", "", 520); r.Controls.Add(silFile);
-            r.Controls.Add(B("Elegir archivo de &emergencia", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) silFile.Text = dlg.FileName; })); f.Controls.Add(r);
+            silOn = C("Avisar si hay silencio en la emisión", true); f2.Controls.Add(silOn);
+            f2.Controls.Add(L("Se considera silencio por debajo de estos decibeles (por ejemplo -55)")); silDb = N("Umbral de silencio en decibeles", -90, -10, -55); f2.Controls.Add(silDb);
+            f2.Controls.Add(L("Avisar después de cuántos segundos de silencio")); silSecs = N("Segundos de silencio antes de avisar", 3, 600, 15); f2.Controls.Add(silSecs);
+            f2.Controls.Add(L("Archivo de emergencia que suena solo si hay silencio (opcional)")); var r = Row(); silFile = T("Archivo de emergencia", "", 520); r.Controls.Add(silFile);
+            r.Controls.Add(B("Elegir archivo de &emergencia", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) silFile.Text = dlg.FileName; })); f2.Controls.Add(r);
             f.Controls.Add(L("Las entradas remotas y el detector de tonos DTMF todavía no están en esta primera versión."));
             return p;
         }
@@ -856,10 +857,10 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                     try
                     {
                         var d = Actualizador.Buscar();
-                        if (d == null) { say("No hay una versión nueva. Tienes la última, o no se pudo consultar. Si no hay internet, intenta de nuevo más tarde."); return; }
+                        if (d == null) { say(Actualizador.Fallo ? Actualizador.Estado + " Si no hay internet, intenta de nuevo más tarde." : "Tienes la última versión."); return; }
                         say("Hay una versión nueva: " + d.Nombre + ". Descargando y comprobando que sea oficial...");
                         string r = Actualizador.Descargar(d);
-                        if (r == null) { say("No se pudo descargar la versión " + d.Nombre + ", o no pasó la comprobación. No se instaló nada."); return; }
+                        if (r == null) { say(Actualizador.Estado); return; }
                         BeginInvoke((Action)(() => { updPend = d; updPath = r; }));
                         say("La versión " + d.Nombre + " está lista. Cierra esta ventana. Se instalará cuando no estés transmitiendo ni grabando, y el programa se abrirá solo.");
                         BeginInvoke((Action)(() => { updTimer.Interval = 5000; }));
@@ -1070,6 +1071,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (cfg.UpdMin <= 0) { updTimer.Interval = 3600000; return; }
             updTimer.Interval = updPend != null ? 300000 : Math.Max(60000, cfg.UpdMin * 60000);
         }
+        bool updPrimero = true, updAvisoFallo = false;
         void CheckUpdate()
         {
             if (updBusy) return;
@@ -1079,11 +1081,19 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             {
                 try
                 {
-                    var d = Actualizador.Buscar(); if (d == null) { updBusy = false; return; }
-                    string r = Actualizador.Descargar(d); if (r == null) { updBusy = false; return; }
-                    BeginInvoke((Action)(() => { updPend = d; updPath = r; updBusy = false; TryInstall(); }));
+                    var d = Actualizador.Buscar();
+                    if (d == null)
+                    {
+                        string m = Actualizador.Fallo ? Actualizador.Estado : (updPrimero ? "Actualizaciones: tienes la última versión, " + Actualizador.Texto() + "." : null);
+                        bool fb = Actualizador.Fallo; bool dec = m != null && (updPrimero || !updAvisoFallo);
+                        BeginInvoke((Action)(() => { if (dec) { Aviso(m, fb || updPrimero); if (fb) updAvisoFallo = true; } updPrimero = false; updBusy = false; }));
+                        return;
+                    }
+                    string r = Actualizador.Descargar(d);
+                    if (r == null) { string m = Actualizador.Estado; BeginInvoke((Action)(() => { if (!updAvisoFallo) { Aviso("Actualizaciones: " + m, true); updAvisoFallo = true; } updPrimero = false; updBusy = false; })); return; }
+                    BeginInvoke((Action)(() => { updPend = d; updPath = r; updBusy = false; updPrimero = false; updAvisoFallo = false; Aviso("Hay una versión nueva, " + d.Nombre + ". Ya se descargó y se comprobó.", true); TryInstall(); }));
                 }
-                catch { updBusy = false; }
+                catch (Exception ex) { try { BeginInvoke((Action)(() => { if (!updAvisoFallo) { Aviso("Actualizaciones: no se pudo comprobar. " + ex.Message, true); updAvisoFallo = true; } updBusy = false; })); } catch { updBusy = false; } }
             });
         }
         void TryInstall()
