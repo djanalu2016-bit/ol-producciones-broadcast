@@ -54,7 +54,7 @@ namespace OLProducciones.Broadcast
             var herr = new ToolStripMenuItem("&Herramientas") { AccessibleName = "Herramientas" };
             herr.DropDownItems.Add(Mi("&Grabar o detener la grabación", AlternarGrabacion, "Control más R"));
             herr.DropDownItems.Add(Mi("Conectar o desconectar todos los &encoders", () => EncAll(!eng.AnyEnc()), "Control más T"));
-            herr.DropDownItems.Add(Mi("Registro de avisos", () => GoTab("Registro")));
+            herr.DropDownItems.Add(Mi("Registro de avisos", () => GoTab("Sistema")));
             herr.DropDownItems.Add(Mi("&Servidores y oyentes", () => GoTab("Encoders"))); herr.DropDownItems.Add(Sep());
             herr.DropDownItems.Add(Mi("Reproducir eventos &pendientes", EventosPendientes, "Control más Mayúsculas más P"));
             herr.DropDownItems.Add(Mi("&Activar o desactivar el planificador", AlternarPlanificador, "Control más Mayúsculas más D")); herr.DropDownItems.Add(Sep());
