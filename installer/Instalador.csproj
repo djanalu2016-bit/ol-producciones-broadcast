@@ -5,7 +5,7 @@
     <LangVersion>10.0</LangVersion>
     <AssemblyName>Instalar-Ol-Producciones-Broadcast</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.4</Version>
+    <Version>1.0.5</Version>
     <Product>Ol Producciones Broadcast</Product>
     <Company>Ol Producciones</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="payload\*" LogicalName="p/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="payload-loc\*" LogicalName="p/Locuciones/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
