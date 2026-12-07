@@ -20,6 +20,7 @@ namespace OLProducciones.Broadcast
         }
         void AlternarGrabacion() { ApplyAll(); if (eng.Rec.Running) { eng.Rec.End(); Aviso("Grabación detenida.", true); } else eng.Rec.Begin(); }
         string Tutorial() { try { using (var r = new StreamReader(System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("tutorial.txt"), System.Text.Encoding.UTF8)) return r.ReadToEnd(); } catch { return "No se pudo abrir el tutorial."; } }
+        ToolStripMenuItem ayudaMenu;
         void ConstruirMenus(MenuStrip ms)
         {
             // Lista: todo lo que se hace con las listas de reproducción
@@ -64,8 +65,8 @@ namespace OLProducciones.Broadcast
             herr.DropDownItems.Add(Mi("Decir la &hora", () => Aviso("Son las " + DateTime.Now.ToString("HH:mm"), true), "F12"));
             herr.DropDownItems.Add(Mi("Detener &pisador y jingles", () => { eng.Overlay.Stop(); eng.Jingle.Stop(); Aviso("Pisador y jingles detenidos.", true); }, "Control más J"));
             // Ayuda
-            var ayu = new ToolStripMenuItem("A&yuda") { AccessibleName = "Ayuda" };
-            ayu.DropDownItems.Add(Mi("&Tutorial", () => ShowText("Tutorial de Ol Producciones Broadcast", Tutorial())));
+            var ayu = new ToolStripMenuItem("A&yuda") { AccessibleName = "Ayuda" }; ayudaMenu = ayu;
+            ayu.DropDownItems.Add(Mi("&Tutorial", () => ShowText("Tutorial de Ol Producciones Broadcast", Tutorial()), "F1 abre este menú"));
             ayu.DropDownItems.Add(Mi("&Atajos de teclado", () => ShowText("Atajos de teclado", KeysText()), "Control más H"));
             ayu.DropDownItems.Add(Mi("Decir la &versión", () => Aviso("Ol Producciones Broadcast, versión " + Actualizador.Texto() + ".", true), "Control más Mayúsculas más V"));
             ayu.DropDownItems.Add(Mi("&Buscar actualizaciones", UpdateDialog));
