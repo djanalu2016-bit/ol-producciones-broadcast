@@ -147,8 +147,8 @@ namespace OLProducciones.Broadcast
             tc.Controls.Add(c2); gc.Dock = DockStyle.Top; ctlCart = gc;
             // planificador
             var gp = Grupo("Planificador de eventos"); var fp = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true }; gp.Controls.Add(fp);
-            fp.Controls.Add(Bt("&Abrir planificador", PlanificadorDlg)); fp.Controls.Add(Bt("Reproducir eventos &pendientes", EventosPendientes)); btnPlanOn = Bt("Desactivar planificador", AlternarPlanificador); fp.Controls.Add(btnPlanOn);
-            gp.Dock = DockStyle.Top; ctlPlan = gp;
+            fp.Controls.Add(Bt("Reproducir eventos &pendientes", EventosPendientes)); btnPlanOn = Bt("Desactivar planificador", AlternarPlanificador); fp.Controls.Add(btnPlanOn);
+            gp.Dock = DockStyle.None; gp.AutoSize = true; ctlPlan = gp;
             btnGrabar = Bt("&Grabar", AlternarGrabacion); btnGrabar.Dock = DockStyle.Top; btnGrabar.AutoSize = false; btnGrabar.Height = 56;
             RefrescarR(); RefrescarPlanBtn(); RefrescarMicLin(); RefrescarCart();
             SoltarEn(lbMain, f => AnadirDeck(eng.Main, lbMain, f)); SoltarEn(lbAux, f => AnadirDeck(eng.Aux, lbAux, f)); SoltarEn(lbJingle, AnadirJingles);
