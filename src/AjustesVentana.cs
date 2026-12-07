@@ -113,12 +113,12 @@ namespace OLProducciones.Broadcast
                 string k = now.ToString("yyyyMMddHHmm");
                 if (k != lastLoc)
                 {
-                    foreach (var s in G("locMin", "0").Split(',')) { int mn; if (int.TryParse(s.Trim(), out mn) && mn == now.Minute) { lastLoc = k; int h = G("locFmt", "24 horas").StartsWith("12") ? (now.Hour % 12 == 0 ? 12 : now.Hour % 12) : now.Hour; string f = Path.Combine(G("locCarpeta", ""), "h" + h.ToString("00") + "m" + now.Minute.ToString("00") + ".mp3"); if (File.Exists(f)) eng.Jingle.Enqueue(f); else Aviso("No se encontró la locución " + Path.GetFileName(f) + ".", true); } }
+                    foreach (var s in G("locMin", "0").Split(',')) { int mn; if (int.TryParse(s.Trim(), out mn) && mn == now.Minute) { lastLoc = k; int h = G("locFmt", "24 horas").StartsWith("12") ? (now.Hour % 12 == 0 ? 12 : now.Hour % 12) : now.Hour; string f = Path.Combine(CarpetaLoc(), "h" + h.ToString("00") + "m" + now.Minute.ToString("00") + ".mp3"); if (File.Exists(f)) { var tk = Toks.Ruta(G("tokHora", "Sin tok")); if (tk != null) eng.Jingle.Enqueue(tk); eng.Jingle.Enqueue(f); } else Aviso("No se encontró la locución " + Path.GetFileName(f) + ".", true); } }
                 }
             }
             if (now.Second >= 55 && now.Second <= 57 && !Excluido(now.AddSeconds(5)) && ((now.Minute == 29 && GB("tok29", false)) || (now.Minute == 59 && GB("tok59", false))))
             {
-                string k = now.ToString("yyyyMMddHHmm"); string f = G("tokFile", ""); if (k != lastTok && File.Exists(f)) { lastTok = k; eng.Overlay.Stop(); eng.Overlay.Volume = GI("tokVol", 100) / 100f; eng.Overlay.Enqueue(f); }
+                string k = now.ToString("yyyyMMddHHmm"); string f = G("tokFile", ""); if (!File.Exists(f)) { string tn = G("tokHora", "Sin tok"); f = Toks.Ruta(tn == "Sin tok" ? "Cinco pitidos" : tn) ?? ""; } if (k != lastTok && File.Exists(f)) { lastTok = k; eng.Overlay.Stop(); eng.Overlay.Volume = GI("tokVol", 100) / 100f; eng.Overlay.Enqueue(f); }
             }
             bool ev = GB("evOn", false), pub = GB("pubOn", false);
             if (pub)
@@ -222,7 +222,7 @@ namespace OLProducciones.Broadcast
         { p.Controls.Add(new Label { Text = t, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var c = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380, AccessibleName = t }; c.Items.AddRange(items); int i = Array.IndexOf(items, G(k, d)); c.SelectedIndex = i < 0 ? 0 : i; c.SelectedIndexChanged += (o, e) => S(k, c.SelectedItem.ToString()); p.Controls.Add(c); }
         void ODir(Control p, string k, string t)
         {
-            p.Controls.Add(new Label { Text = t, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var r = Row(); var tb = new TextBox { Width = 420, Text = G(k, ""), AccessibleName = t }; tb.Leave += (o, e) => S(k, tb.Text.Trim()); r.Controls.Add(tb);
+            p.Controls.Add(new Label { Text = t, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var r = Row(); var tb = new TextBox { Width = 420, Text = G(k, k == "locCarpeta" ? CarpetaLoc() : ""), AccessibleName = t }; tb.Leave += (o, e) => S(k, tb.Text.Trim()); r.Controls.Add(tb);
             r.Controls.Add(B("E&xaminar " + t.ToLower().Replace("&", ""), (o, e) => { using (var d = new FolderBrowserDialog()) if (d.ShowDialog(this) == DialogResult.OK) { tb.Text = d.SelectedPath; S(k, d.SelectedPath); } })); p.Controls.Add(r);
         }
         void OFileSel(Control p, string k, string t)
@@ -297,7 +297,7 @@ namespace OLProducciones.Broadcast
                     p.Controls.Add(B("Configurar detector &DTMF y MF", (o, e) => TonosDlg(dlg))); OIr(p, dlg, "Ir a Entradas remotas (dispositivo, ganancia y DTMF)", "Entradas remotas"); }
                 // Locuciones horarias
                 p = Pan(Top(tc, "Locuciones horarias")); ODir(p, "locCarpeta", "Carpeta de locuciones (hXXmYY.mp3)"); OChk(p, "locOn", "Activar locuciones horarias automáticas", false);
-                OCmb(p, "locFmt", "Formato de locución horaria", new[] { "24 horas", "12 horas" }, "24 horas");
+                OCmb(p, "tokHora", "Tok horario antes de la locución", Toks.Nombres, "Sin tok"); OCmb(p, "locFmt", "Formato de locución horaria", new[] { "24 horas", "12 horas" }, "24 horas");
                 p.Controls.Add(new Label { Text = "Minutos de las locuciones automáticas, separados por comas (por ejemplo 0,30)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
                 var tmn = new TextBox { Width = 200, Text = G("locMin", "0"), AccessibleName = "Minutos de las locuciones automáticas" }; tmn.Leave += (o, e) => S("locMin", tmn.Text.Trim()); p.Controls.Add(tmn);
                 OChk(p, "tok29", "Emitir toks a los 29:55", false); OChk(p, "tok59", "Emitir toks a los 59:55", false); OFileSel(p, "tokFile", "Archivo de toks horarios"); ONum(p, "tokVol", "Volumen de toks, porcentaje", 0, 150, 100);
@@ -343,7 +343,7 @@ namespace OLProducciones.Broadcast
                 }
                 t = Sub(Top(tc, "Sistema"), "Sistema");
                 p = SubP(t, "Opciones de inicio y actualización");
-                var voz = new CheckBox { Text = "Leer los avisos en voz alta", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Leer los avisos en voz alta" }; voz.CheckedChanged += (o, e) => { cfg.SinVoz = !voz.Checked; cfg.Guardar(); }; p.Controls.Add(voz);
+                var voz = new CheckBox { Text = "Anunciar los avisos con el lector de pantalla", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Anunciar los avisos con el lector de pantalla" }; voz.CheckedChanged += (o, e) => { cfg.SinVoz = !voz.Checked; cfg.Guardar(); }; p.Controls.Add(voz);
                 OChk(p, "minBandeja", "Minimizar a la bandeja del sistema", false); OCmb(p, "cierre", "Al cerrar la ventana o pulsar Alt más F4", new[] { "Cerrar el programa", "Minimizar a la bandeja del sistema" }, "Cerrar el programa");
                 var wc = new CheckBox { Text = "Iniciar automáticamente con Windows", AutoSize = true, Checked = GB("conWindows", false), AccessibleName = "Iniciar automáticamente con Windows" };
                 wc.CheckedChanged += (o, e) => { S("conWindows", wc.Checked ? "1" : "0"); try { using (var rk = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { if (wc.Checked) rk.SetValue("OlProduccionesBroadcast", "\"" + Application.ExecutablePath + "\""); else rk.DeleteValue("OlProduccionesBroadcast", false); } } catch { Aviso("No se pudo cambiar el inicio con Windows.", true); } }; p.Controls.Add(wc);
