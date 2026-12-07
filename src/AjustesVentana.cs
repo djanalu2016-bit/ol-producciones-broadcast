@@ -248,6 +248,15 @@ namespace OLProducciones.Broadcast
             using (var dlg = new Form { Text = "Configuración - Ol Producciones Broadcast", AccessibleName = "Configuración", StartPosition = FormStartPosition.CenterParent, Size = new Size(900, 640), Font = Font, KeyPreview = true, ShowInTaskbar = false })
             {
                 var tc = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Secciones de configuración" };
+                var movidos = new List<Tuple<Control, Control, Control>>();
+                Func<string, TabPage> aj = n => tabsX.TabPages.Cast<TabPage>().First(x => x.Text == n);
+                Action<TabControl, string, Control[], bool, bool> traer = (st, nom, cs, primero, envolver) =>
+                {
+                    var np = new TabPage(nom) { AccessibleName = nom, AutoScroll = true }; Control dest = np;
+                    if (envolver) { var fl = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; np.Controls.Add(fl); dest = fl; }
+                    foreach (var c in cs) { movidos.Add(Tuple.Create(c, c.Parent, dest)); dest.Controls.Add(c); }
+                    if (primero) st.TabPages.Insert(0, np); else st.TabPages.Add(np);
+                };
                 string[] modos = { "Lector de pantalla", "Pitidos", "Ambos" };
                 // Accesibilidad
                 var t = Sub(Top(tc, "Accesibilidad"), "Accesibilidad");
@@ -264,8 +273,8 @@ namespace OLProducciones.Broadcast
                 if (nCtl != null) nCtl.ValueChanged += (o, e) => pubVis(); pubVis();
                 ONota(p, "Los avisos se repiten cada intervalo desde el preaviso hasta que empieza la pauta. Sólo se usan las pautas habilitadas según Pautas por hora.");
                 // AutoIntros
-                p = Pan(Top(tc, "AutoIntros")); var ai = new CheckBox { Text = "Activar AutoIntros", Checked = cfg.IntrosOn, AutoSize = true, AccessibleName = "Activar AutoIntros" }; ai.CheckedChanged += (o, e) => { cfg.IntrosOn = ai.Checked; cfg.Guardar(); if (introOn != null) introOn.Checked = ai.Checked; }; p.Controls.Add(ai);
-                p.Controls.Add(B("&Gestionar AutoIntros", (o, e) => { GoTabD(dlg, "Intros automáticos"); if (lbIntro != null) lbIntro.Focus(); }));
+                var tIa = Sub(Top(tc, "Intros automáticos"), "Intros automáticos"); p = SubP(tIa, "Activación"); var ai = new CheckBox { Text = "Activar intros automáticos", Checked = cfg.IntrosOn, AutoSize = true, AccessibleName = "Activar intros automáticos" }; ai.CheckedChanged += (o, e) => { cfg.IntrosOn = ai.Checked; cfg.Guardar(); if (introOn != null) introOn.Checked = ai.Checked; }; p.Controls.Add(ai);
+                traer(tIa, "Lista de intros", aj("Intros automáticos").Controls.Cast<Control>().ToArray(), false, false);
                 // Ducking
                 p = Pan(Top(tc, "Ducking")); ONota(p, "Pulsa M para activar o desactivar el atenuador de voz.");
                 OLink(p, "Nivel de la música con atenuador activo, porcentaje", duckPct, 0, 100);
@@ -276,25 +285,25 @@ namespace OLProducciones.Broadcast
                 // Encoders
                 EncodersTab(Top(tc, "Encoders"), dlg);
                 // Fundidos
-                t = Sub(Top(tc, "Fundidos"), "Fundidos"); p = SubP(t, "Fundidos del reproductor principal");
+                t = Sub(Top(tc, "Fundidos"), "Fundidos"); p = SubP(t, "Reproductor principal");
                 OLink(p, "Fundido de entrada, en segundos", mainFi, 0, 20, 1, 0.5m); OLink(p, "Fundido de salida, en segundos", mainFo, 0, 20, 1, 0.5m); OLink(p, "Solapamiento, en segundos", mainOv, 0, 20, 1, 0.5m);
                 OCmb(p, "curva", "Tipo de curva de fundido", new[] { "Lineal", "Equipotencia", "Logarítmica" }, "Lineal");
                 OChk(p, "omitirSil", "Omitir silencios al principio y al final de las pistas", false); ONum(p, "umbralSil", "Umbral de silencio, en dBFS negativos", 20, 90, 50);
                 ONota(p, "Omitir silencios recorta el silencio del principio y del final de cada pista, buscando en los primeros y últimos 30 segundos. Los fundidos por carpeta valen por el nombre de la carpeta de la pista. El Auxiliar tiene sus fundidos en su sección.");
                 p.Controls.Add(B("Fundidos personalizados por &carpetas", (o, e) => FundidosCarpetas(dlg)));
                 // Grabador
-                t = Sub(Top(tc, "Grabador"), "Grabador"); p = SubP(t, "Archivo y formato");
+                t = Sub(Top(tc, "Grabación"), "Grabación"); traer(t, "Grabar", new Control[] { btnGrabar, recState }, true, true); p = SubP(t, "Archivo y formato");
                 p.Controls.Add(new Label { Text = "Carpeta de grabación", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var rf = Row(); var tf = new TextBox { Width = 420, Text = recFolder.Text, AccessibleName = "Carpeta de grabación" }; tf.TextChanged += (o, e) => recFolder.Text = tf.Text; rf.Controls.Add(tf);
                 rf.Controls.Add(B("E&xaminar carpeta", (o, e) => { using (var d = new FolderBrowserDialog()) if (d.ShowDialog(dlg) == DialogResult.OK) tf.Text = d.SelectedPath; })); p.Controls.Add(rf);
                 p.Controls.Add(new Label { Text = "Formato de grabación", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var cf = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Formato de grabación" }; foreach (var x in recFmt.Items) cf.Items.Add(x); cf.SelectedIndex = Math.Max(0, recFmt.SelectedIndex); cf.SelectedIndexChanged += (o, e) => recFmt.SelectedIndex = cf.SelectedIndex; p.Controls.Add(cf);
                 OLink(p, "Calidad en kilobits por segundo (para MP3)", recKbps, 32, 320);
                 p = SubP(t, "División de archivos"); OLink(p, "Dividir la grabación cada tantos minutos (0 para no dividir)", recSplit, 0, 600);
                 // Líneas de entrada
-                t = Sub(Top(tc, "Líneas de entrada"), "Líneas de entrada");
+                t = Sub(Top(tc, "Entradas remotas"), "Entradas remotas"); traer(t, "Fuentes y retransmisión", aj("Entradas remotas").Controls.Cast<Control>().ToArray(), true, false);
                 for (int q = 1; q <= 4; q++) { p = SubP(t, "Línea " + q); ONota(p, "Línea de entrada " + q + ", Control más Mayúsculas más " + (q + 4) + "."); ONum(p, "lin" + q + "Pre", "Preamplificación, en dB", -20, 40, 0); OChk(p, "lin" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay, reverb, coro y flanger)", false); OChk(p, "lin" + q + "Enc", "Enviar línea " + q + " a los encoders", true);
                     int ll = q; p.Controls.Add(B("Ajustar &compuerta de la línea " + q, (o, e) => EfectoDlg(dlg, "Compuerta de la línea " + ll, "lin" + ll + "Gate", 0))); p.Controls.Add(B("Ajustar &delay de la línea " + q, (o, e) => EfectoDlg(dlg, "Delay de la línea " + ll, "lin" + ll + "Del", 1))); p.Controls.Add(B("Ajustar &reverb de la línea " + q, (o, e) => EfectoDlg(dlg, "Reverb de la línea " + ll, "lin" + ll + "Rev", 2)));
                     p.Controls.Add(B("Ajustar c&oro de la línea " + q, (o, e) => EfectoDlg(dlg, "Coro de la línea " + ll, "lin" + ll + "Cho", 3))); p.Controls.Add(B("Ajustar &flanger de la línea " + q, (o, e) => EfectoDlg(dlg, "Flanger de la línea " + ll, "lin" + ll + "Fla", 4)));
-                    p.Controls.Add(B("Configurar detector &DTMF y MF", (o, e) => TonosDlg(dlg))); OIr(p, dlg, "Ir a Entradas remotas (dispositivo, ganancia y DTMF)", "Entradas remotas"); }
+                    p.Controls.Add(B("Configurar detector &DTMF y MF", (o, e) => TonosDlg(dlg))); }
                 // Locuciones horarias
                 p = Pan(Top(tc, "Locuciones horarias")); ODir(p, "locCarpeta", "Carpeta de locuciones (hXXmYY.mp3)"); OChk(p, "locOn", "Activar locuciones horarias automáticas", false);
                 OCmb(p, "tokHora", "Tok horario antes de la locución", Toks.Nombres, "Sin tok"); OCmb(p, "locFmt", "Formato de locución horaria", new[] { "24 horas", "12 horas" }, "24 horas");
@@ -304,12 +313,12 @@ namespace OLProducciones.Broadcast
                 p.Controls.Add(B("&Gestionar exclusiones", (o, e) => ExclusionesDlg(dlg)));
                 ONota(p, "La locución de las 14:30, por ejemplo, es el archivo h14m30.mp3 de la carpeta. Con formato de 12 horas, las 14:30 usan h02m30.mp3. Suena por el canal de jingles, por encima de la música.");
                 // Micrófonos
-                t = Sub(Top(tc, "Micrófonos"), "Micrófonos");
+                t = Sub(Top(tc, "Micrófonos"), "Micrófonos"); traer(t, "Abrir y cerrar", new Control[] { ctlMicLin }, true, true); traer(t, "Dispositivos", aj("Micrófonos").Controls.Cast<Control>().ToArray(), true, false);
                 for (int q = 1; q <= 4; q++) { p = SubP(t, "Micrófono " + q); ONum(p, "mic" + q + "Pre", "Preamplificación, en dB", -20, 40, 0); OChk(p, "mic" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay, reverb, coro y flanger)", false); OChk(p, "mic" + q + "Enc", "Enviar micrófono " + q + " a los encoders", true);
                     int qq = q; p.Controls.Add(B("Ajustar &compuerta del micrófono " + q, (o, e) => EfectoDlg(dlg, "Compuerta del micrófono " + qq, "mic" + qq + "Gate", 0))); p.Controls.Add(B("Ajustar &delay del micrófono " + q, (o, e) => EfectoDlg(dlg, "Delay del micrófono " + qq, "mic" + qq + "Del", 1))); p.Controls.Add(B("Ajustar &reverb del micrófono " + q, (o, e) => EfectoDlg(dlg, "Reverb del micrófono " + qq, "mic" + qq + "Rev", 2)));
-                    p.Controls.Add(B("Ajustar c&oro del micrófono " + q, (o, e) => EfectoDlg(dlg, "Coro del micrófono " + qq, "mic" + qq + "Cho", 3))); p.Controls.Add(B("Ajustar &flanger del micrófono " + q, (o, e) => EfectoDlg(dlg, "Flanger del micrófono " + qq, "mic" + qq + "Fla", 4))); OIr(p, dlg, "Ir a Micrófonos (dispositivo y ganancia)", "Micrófonos"); }
+                    p.Controls.Add(B("Ajustar c&oro del micrófono " + q, (o, e) => EfectoDlg(dlg, "Coro del micrófono " + qq, "mic" + qq + "Cho", 3))); p.Controls.Add(B("Ajustar &flanger del micrófono " + q, (o, e) => EfectoDlg(dlg, "Flanger del micrófono " + qq, "mic" + qq + "Fla", 4))); }
                 // Preescucha
-                var tPl = Sub(Top(tc, "Plugins"), "Plugins"); p = SubP(tPl, "Plugins"); ONota(p, "Aquí irán los complementos de audio. En esta primera versión el programa no carga plugins VST: llegarán en una actualización.");
+                var tPl = Sub(Top(tc, "Plugins"), "Plugins"); p = SubP(tPl, "Resumen"); ONota(p, "Aquí irán los complementos de audio. En esta primera versión el programa no carga plugins VST: llegarán en una actualización.");
                 p = SubP(tPl, "Puente VST"); ONota(p, "El puente VST permitirá usar plugins de 32 bits dentro del programa. Todavía no está disponible; llegará en una actualización.");
                 p = SubP(tPl, "Monitor de picos"); ONota(p, "Vigila el nivel de la mezcla principal. Los picos se leen con tu lector de pantalla y puedes activar una protección que baja el nivel para que no pase del umbral.");
                 OChk(p, "pkAv", "Avisar de picos con el lector de pantalla", false);
@@ -331,9 +340,9 @@ namespace OLProducciones.Broadcast
                 p = Pan(Top(tc, "Preescucha")); OChk(p, "preOn", "Activar dispositivo de preescucha", true); OCmb(p, "preDev", "Dispositivo de preescucha", Dispositivos(false), "Sin dispositivo"); ONum(p, "preVol", "Volumen de preescucha, porcentaje", 0, 100, 50);
                 ONota(p, "Con una pista elegida en la lista de Principal o Auxiliar, pulsa W para preescucharla por este dispositivo, y W otra vez para detener.");
                 // Sistema
-                t = Sub(Top(tc, "Salidas"), "Salidas"); p = SubP(t, "Dispositivos"); ONota(p, "Master 1, Master 2, Monitor 1 y Monitor 2 son las salidas 1 a 4. Cada una tiene su dispositivo, su volumen y la opción de silenciarse al abrir un micrófono, en la sección Salidas de audio.");
-                OIr(p, dlg, "Ir a Salidas de audio", "Salidas de audio"); p.Controls.Add(B("&Actualizar dispositivos", (o, e) => { Aviso("Dispositivos de salida encontrados: " + (Dispositivos(false).Length - 1) + ". Vuelve a abrir Salidas de audio para ver la lista nueva.", true); }));
-                var rtp = new TabPage("Enrutado") { AccessibleName = "Enrutado" }; t.TabPages.Add(rtp); var rt = Sub(rtp, "Enrutado");
+                t = Sub(Top(tc, "Salidas de audio"), "Salidas de audio"); p = SubP(t, "Resumen"); ONota(p, "Master 1, Master 2, Monitor 1 y Monitor 2 son las salidas 1 a 4. Cada una tiene su dispositivo, su volumen y la opción de silenciarse al abrir un micrófono, en la sección Volumen y dispositivos.");
+                p.Controls.Add(B("&Actualizar dispositivos", (o, e) => { Aviso("Dispositivos de salida encontrados: " + (Dispositivos(false).Length - 1) + ". Vuelve a abrir Salidas de audio para ver la lista nueva.", true); }));
+                traer(t, "Volumen y dispositivos", aj("Salidas de audio").Controls.Cast<Control>().ToArray(), true, false); var rtp = new TabPage("Enrutado") { AccessibleName = "Enrutado" }; t.TabPages.Add(rtp); var rt = Sub(rtp, "Enrutado");
                 string[] sal = { "Master 1", "Master 2", "Monitor 1", "Monitor 2" };
                 for (int q = 0; q < 4; q++)
                 {
@@ -368,13 +377,11 @@ namespace OLProducciones.Broadcast
                 Action<string, Control[]> nueva = (nom, cs) => { var tp = new TabPage(nom) { AccessibleName = nom }; foreach (var c in cs) { tp.Controls.Add(c); } propios.Add(tp); tc.TabPages.Add(tp); };
                 nueva("Botones R1 a R10", new[] { ctlR });
                 nueva("Cartuchera de pisadores", new[] { ctlCart });
-                nueva("Grabar", new Control[] { btnGrabar });
-                nueva("Micrófonos y líneas abiertos", new[] { ctlMicLin });
-                foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); tc.TabPages.Add(tp); }
+                                                foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().Where(x => x.Text != "Intros automáticos" && x.Text != "Entradas remotas" && x.Text != "Micrófonos" && x.Text != "Salidas de audio" && x.Text != "Grabación").ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); tc.TabPages.Add(tp); }
                 var orden = tc.TabPages.Cast<TabPage>().OrderBy(x => x.Text, StringComparer.CurrentCultureIgnoreCase).ToList();
                 tc.TabPages.Clear(); foreach (var tp in orden) tc.TabPages.Add(tp);
                 cfgTc = tc;
-                dlg.FormClosing += (o, e) => { cfgTc = null; foreach (var tp in propios) { tc.TabPages.Remove(tp); tp.Controls.Clear(); } foreach (var tp in ajenas) { tc.TabPages.Remove(tp); tabsX.TabPages.Add(tp); } };
+                dlg.FormClosing += (o, e) => { cfgTc = null; foreach (var m in movidos) { m.Item3.Controls.Remove(m.Item1); if (m.Item2 != null) m.Item2.Controls.Add(m.Item1); } foreach (var tp in propios) { tc.TabPages.Remove(tp); tp.Controls.Clear(); } foreach (var tp in ajenas) { tc.TabPages.Remove(tp); tabsX.TabPages.Add(tp); } };
                 dlg.Controls.Add(tc); dlg.Controls.Add(cerrar);
                 dlg.KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape) dlg.Close(); else if (e.Control && e.KeyCode == Keys.K) { e.SuppressKeyPress = true; OpenPisadores(); } };
                 Aviso("Configuración. Pestañas por orden alfabético, empezando por Accesibilidad.", true);
@@ -444,7 +451,7 @@ namespace OLProducciones.Broadcast
         {
             using (var f = Dlg("Fundidos personalizados por carpetas", 700, 520))
             {
-                var lb = new ListBox { Left = 12, Top = 12, Width = 660, Height = 260, IntegralHeight = false, AccessibleName = "Reglas de fundidos por carpeta. Insertar añade, Suprimir elimina" };
+                var lb = new ListBox { Left = 12, Top = 12, Width = 660, Height = 260, IntegralHeight = false, AccessibleName = "Fundidos por carpeta. Insertar añade, Suprimir elimina" };
                 var rules = new List<string>(G("fundCarp", "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
                 Action fill = () => { int s = lb.SelectedIndex; lb.Items.Clear(); foreach (var r in rules) { var x = r.Split('|'); lb.Items.Add("Carpeta " + x[0] + ": entrada " + x[1] + " s, salida " + x[2] + " s, solapamiento " + x[3] + " s"); } if (lb.Items.Count > 0) lb.SelectedIndex = Math.Max(0, Math.Min(s, lb.Items.Count - 1)); };
                 Action save = () => S("fundCarp", string.Join("\n", rules));
@@ -452,10 +459,10 @@ namespace OLProducciones.Broadcast
                 var nf = new NumericUpDown { Left = 330, Top = 300, Width = 80, Maximum = 20, DecimalPlaces = 1, Increment = 0.5m, AccessibleName = "Fundido de entrada, segundos" };
                 var no = new NumericUpDown { Left = 420, Top = 300, Width = 80, Maximum = 20, DecimalPlaces = 1, Increment = 0.5m, Value = 3, AccessibleName = "Fundido de salida, segundos" };
                 var so = new NumericUpDown { Left = 510, Top = 300, Width = 80, Maximum = 20, DecimalPlaces = 1, Increment = 0.5m, Value = 3, AccessibleName = "Solapamiento, segundos" };
-                var add = new Button { Text = "&Añadir regla", Left = 12, Top = 350, Width = 150, Height = 40, AccessibleName = "Añadir regla" };
-                add.Click += (o, e) => { if (nombre.Text.Trim().Length == 0) { Aviso("Escribe el nombre de la carpeta.", true); return; } rules.Add(nombre.Text.Trim().Replace("|", " ").Replace("\n", " ") + "|" + nf.Value + "|" + no.Value + "|" + so.Value); save(); fill(); Aviso("Regla añadida.", true); };
-                var del = new Button { Text = "&Eliminar regla", Left = 172, Top = 350, Width = 150, Height = 40, AccessibleName = "Eliminar regla" };
-                del.Click += (o, e) => { int s = lb.SelectedIndex; if (s >= 0) { rules.RemoveAt(s); save(); fill(); Aviso("Regla eliminada.", true); } };
+                var add = new Button { Text = "&Añadir carpeta", Left = 12, Top = 350, Width = 150, Height = 40, AccessibleName = "Añadir carpeta" };
+                add.Click += (o, e) => { if (nombre.Text.Trim().Length == 0) { Aviso("Escribe el nombre de la carpeta.", true); return; } rules.Add(nombre.Text.Trim().Replace("|", " ").Replace("\n", " ") + "|" + nf.Value + "|" + no.Value + "|" + so.Value); save(); fill(); Aviso("Carpeta añadida.", true); };
+                var del = new Button { Text = "&Eliminar carpeta", Left = 172, Top = 350, Width = 150, Height = 40, AccessibleName = "Eliminar carpeta" };
+                del.Click += (o, e) => { int s = lb.SelectedIndex; if (s >= 0) { rules.RemoveAt(s); save(); fill(); Aviso("Carpeta eliminada.", true); } };
                 var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Left = 12, Top = 410, Width = 150, Height = 40, AccessibleName = "Aceptar" };
                 f.Controls.AddRange(new Control[] { lb, new Label { Text = "Carpeta, entrada, salida y solapamiento, en segundos", Left = 12, Top = 278, AutoSize = true }, nombre, nf, no, so, add, del, ok }); f.AcceptButton = ok; f.CancelButton = ok;
                 lb.KeyDown += (o, e) => { if (e.KeyCode == Keys.Delete) { del.PerformClick(); e.SuppressKeyPress = true; } };
