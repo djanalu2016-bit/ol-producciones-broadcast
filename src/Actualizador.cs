@@ -33,11 +33,19 @@ namespace OLProducciones.Broadcast
         public static Version Instalada() { try { return System.Reflection.Assembly.GetExecutingAssembly().GetName().Version; } catch { return new Version(0, 0); } }
         public static string Texto() { var v = Instalada(); return v.Major + "." + v.Minor + "." + Math.Max(v.Build, 0); }
 
+        public const string UrlDesarrollo = "https://raw.githubusercontent.com/djanalu2016-bit/ol-producciones-broadcast/main/version-windows-desarrollo.json";
+        public static bool Desarrollo = true;
         public static Datos Buscar()
+        {
+            var a = Leer(UrlVersion);
+            if (Desarrollo) { var b = Leer(UrlDesarrollo); if (b != null && (a == null || b.Version > a.Version)) a = b; }
+            return a;
+        }
+        static Datos Leer(string url)
         {
             try
             {
-                string txt = Encoding.UTF8.GetString(Bajar(UrlVersion + "?t=" + DateTime.UtcNow.Ticks, 1024 * 1024));
+                string txt = Encoding.UTF8.GetString(Bajar(url + "?t=" + DateTime.UtcNow.Ticks, 1024 * 1024));
                 var j = new JavaScriptSerializer().Deserialize<System.Collections.Generic.Dictionary<string, object>>(txt);
                 var d = new Datos();
                 d.Nombre = Convert.ToString(j["versionName"]); d.Version = new Version(d.Nombre);
