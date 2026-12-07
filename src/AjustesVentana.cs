@@ -300,6 +300,13 @@ namespace OLProducciones.Broadcast
                 p = SubP(t, "División de archivos"); OLinkChk(p, "Dividir la grabación en archivos", recDiv); OLink(p, "Minutos de cada archivo, de 1 a 600", recSplit, 1, 600);
                 // Líneas de entrada
                 t = Sub(Top(tc, "Entradas remotas"), "Entradas remotas"); traer(t, "Fuentes y retransmisión", aj("Entradas remotas").Controls.Cast<Control>().ToArray(), true, false);
+                p = SubP(t, "Tonos DTMF");
+                ONota(p, "Los tonos DTMF son las teclas de teléfono. Cuando una tecla llega por una entrada remota, suena el jingle asignado a esa tecla.");
+                OCmb(p, "tonosModo", "Qué tonos detectar", new[] { "DTMF", "MF", "DTMF y MF" }, "DTMF");
+                ONum(p, "tonosUmbral", "Sensibilidad: nivel mínimo del tono, en milésimas (menos es más sensible)", 5, 300, 20);
+                ONum(p, "tonosBloques", "Bloques seguidos para confirmar una tecla (cada bloque son 25 milisegundos)", 1, 10, 2);
+                ONum(p, "tonosDom", "Dominancia mínima, en décimas (más alto rechaza más voz y ruido)", 10, 100, 20);
+                foreach (var c0 in tonosCtl) { movidos.Add(Tuple.Create(c0, c0.Parent, (Control)p)); p.Controls.Add(c0); }
                 for (int q = 1; q <= 4; q++) { p = SubP(t, "Línea " + q); ONota(p, "Línea de entrada " + q + ", Control más Mayúsculas más " + (q + 4) + "."); ONum(p, "lin" + q + "Pre", "Preamplificación, en dB", -20, 40, 0); OChk(p, "lin" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay, reverb, coro y flanger)", false); OChk(p, "lin" + q + "Enc", "Enviar línea " + q + " a los encoders", true);
                     int ll = q; p.Controls.Add(B("Ajustar &compuerta de la línea " + q, (o, e) => EfectoDlg(dlg, "Compuerta de la línea " + ll, "lin" + ll + "Gate", 0))); p.Controls.Add(B("Ajustar &delay de la línea " + q, (o, e) => EfectoDlg(dlg, "Delay de la línea " + ll, "lin" + ll + "Del", 1))); p.Controls.Add(B("Ajustar &reverb de la línea " + q, (o, e) => EfectoDlg(dlg, "Reverb de la línea " + ll, "lin" + ll + "Rev", 2)));
                     p.Controls.Add(B("Ajustar c&oro de la línea " + q, (o, e) => EfectoDlg(dlg, "Coro de la línea " + ll, "lin" + ll + "Cho", 3))); p.Controls.Add(B("Ajustar &flanger de la línea " + q, (o, e) => EfectoDlg(dlg, "Flanger de la línea " + ll, "lin" + ll + "Fla", 4)));
@@ -318,7 +325,7 @@ namespace OLProducciones.Broadcast
                     int qq = q; p.Controls.Add(B("Ajustar &compuerta del micrófono " + q, (o, e) => EfectoDlg(dlg, "Compuerta del micrófono " + qq, "mic" + qq + "Gate", 0))); p.Controls.Add(B("Ajustar &delay del micrófono " + q, (o, e) => EfectoDlg(dlg, "Delay del micrófono " + qq, "mic" + qq + "Del", 1))); p.Controls.Add(B("Ajustar &reverb del micrófono " + q, (o, e) => EfectoDlg(dlg, "Reverb del micrófono " + qq, "mic" + qq + "Rev", 2)));
                     p.Controls.Add(B("Ajustar c&oro del micrófono " + q, (o, e) => EfectoDlg(dlg, "Coro del micrófono " + qq, "mic" + qq + "Cho", 3))); p.Controls.Add(B("Ajustar &flanger del micrófono " + q, (o, e) => EfectoDlg(dlg, "Flanger del micrófono " + qq, "mic" + qq + "Fla", 4))); }
                 // Preescucha
-                var tPl = Sub(Top(tc, "Plugins"), "Plugins"); p = SubP(tPl, "Resumen"); ONota(p, "Aquí irán los complementos de audio. En esta primera versión el programa no carga plugins VST: llegarán en una actualización.");
+                var tPl = Sub(Top(tc, "Plugins"), "Plugins"); p = SubP(tPl, "Plugins"); ONota(p, "Aquí irán los complementos de audio. En esta primera versión el programa no carga plugins VST: llegarán en una actualización.");
                 p = SubP(tPl, "Puente VST"); ONota(p, "El puente VST permitirá usar plugins de 32 bits dentro del programa. Todavía no está disponible; llegará en una actualización.");
                 p = SubP(tPl, "Monitor de picos"); ONota(p, "Vigila el nivel de la mezcla principal. Los picos se leen con tu lector de pantalla y puedes activar una protección que baja el nivel para que no pase del umbral.");
                 OChk(p, "pkAv", "Avisar de picos con el lector de pantalla", false);
@@ -340,9 +347,14 @@ namespace OLProducciones.Broadcast
                 p = Pan(Top(tc, "Preescucha")); OChk(p, "preOn", "Activar dispositivo de preescucha", true); OCmb(p, "preDev", "Dispositivo de preescucha", Dispositivos(false), "Sin dispositivo"); ONum(p, "preVol", "Volumen de preescucha, porcentaje", 0, 100, 50);
                 ONota(p, "Con una pista elegida en la lista de Principal o Auxiliar, pulsa W para preescucharla por este dispositivo, y W otra vez para detener.");
                 // Sistema
-                t = Sub(Top(tc, "Salidas de audio"), "Salidas de audio"); p = SubP(t, "Resumen"); ONota(p, "Master 1, Master 2, Monitor 1 y Monitor 2 son las salidas 1 a 4. Cada una tiene su dispositivo, su volumen y la opción de silenciarse al abrir un micrófono, en la sección Volumen y dispositivos.");
-                p.Controls.Add(B("&Actualizar dispositivos", (o, e) => { Aviso("Dispositivos de salida encontrados: " + (Dispositivos(false).Length - 1) + ". Vuelve a abrir Salidas de audio para ver la lista nueva.", true); }));
-                traer(t, "Volumen y dispositivos", aj("Salidas de audio").Controls.Cast<Control>().ToArray(), true, false); var rtp = new TabPage("Enrutado") { AccessibleName = "Enrutado" }; t.TabPages.Add(rtp); var rt = Sub(rtp, "Enrutado");
+                t = Sub(Top(tc, "Salidas de audio"), "Salidas de audio");
+                { var dp = new TabPage("Dispositivos") { AccessibleName = "Dispositivos" }; t.TabPages.Add(dp); var st = Sub(dp, "Salidas");
+                  var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true }; dp.Controls.Add(top);
+                  top.Controls.Add(new Label { Text = "Volumen general de la emisión, de 0 a 100", AutoSize = true, Margin = new Padding(3, 8, 3, 3) }); movidos.Add(Tuple.Create((Control)master, master.Parent, (Control)top)); top.Controls.Add(master);
+                  top.Controls.Add(B("&Actualizar dispositivos", (o, e) => ActualizarDispositivos()));
+                  string[] nsal = { "Master 1", "Master 2", "Monitor 1", "Monitor 2" };
+                  for (int q = 0; q < 4; q++) traer(st, nsal[q], new Control[] { outOn[q], new Label { Text = "Dispositivo", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outDev[q], new Label { Text = "Volumen (%)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outVol[q], outMute[q] }, false, true); }
+                var rtp = new TabPage("Enrutado") { AccessibleName = "Enrutado" }; t.TabPages.Add(rtp); var rt = Sub(rtp, "Enrutado");
                 string[] sal = { "Master 1", "Master 2", "Monitor 1", "Monitor 2" };
                 for (int q = 0; q < 4; q++)
                 {
@@ -380,7 +392,7 @@ namespace OLProducciones.Broadcast
                 var orden = tc.TabPages.Cast<TabPage>().OrderBy(x => x.Text, StringComparer.CurrentCultureIgnoreCase).ToList();
                 tc.TabPages.Clear(); foreach (var tp in orden) tc.TabPages.Add(tp);
                 cfgTc = tc;
-                dlg.FormClosing += (o, e) => { cfgTc = null; foreach (var m in movidos) { m.Item3.Controls.Remove(m.Item1); if (m.Item2 != null) m.Item2.Controls.Add(m.Item1); } foreach (var tp in propios) { tc.TabPages.Remove(tp); tp.Controls.Clear(); } foreach (var tp in ajenas) { tc.TabPages.Remove(tp); tabsX.TabPages.Add(tp); } };
+                dlg.FormClosing += (o, e) => { AplicarSalidas(); cfgTc = null; foreach (var m in movidos) { m.Item3.Controls.Remove(m.Item1); if (m.Item2 != null) m.Item2.Controls.Add(m.Item1); } foreach (var tp in propios) { tc.TabPages.Remove(tp); tp.Controls.Clear(); } foreach (var tp in ajenas) { tc.TabPages.Remove(tp); tabsX.TabPages.Add(tp); } };
                 dlg.Controls.Add(tc); dlg.Controls.Add(cerrar);
                 dlg.KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape) dlg.Close(); else if (e.Control && e.KeyCode == Keys.K) { e.SuppressKeyPress = true; OpenPisadores(); } };
                 Aviso("Configuración. Pestañas por orden alfabético, empezando por Accesibilidad.", true);
