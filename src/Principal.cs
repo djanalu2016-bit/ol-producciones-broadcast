@@ -48,8 +48,7 @@ namespace OLProducciones.Broadcast
             conf.DropDownItems.Add(Mi("&Líneas y entradas remotas", () => GoTab("Entradas remotas")));
             conf.DropDownItems.Add(Mi("&Salidas de audio", () => GoTab("Salidas de audio")));
             conf.DropDownItems.Add(Mi("&Intros automáticos", () => { GoTab("Intros automáticos"); if (lbIntro != null) lbIntro.Focus(); }, "Control más L"));
-            conf.DropDownItems.Add(Mi("Opciones del planificador de eventos (hora e identificación)", () => { GoTab("Opciones del planificador de eventos"); if (schedTabs != null) schedTabs.Focus(); }));
-            conf.DropDownItems.Add(Mi("Planificador de &eventos", PlanificadorDlg, "Control más E o Control más Mayúsculas más E")); conf.DropDownItems.Add(Sep());
+                        conf.DropDownItems.Add(Mi("Planificador de &eventos", PlanificadorDlg, "Control más E o Control más Mayúsculas más E")); conf.DropDownItems.Add(Sep());
             conf.DropDownItems.Add(Mi("&Encoders y servidor integrado", () => GoTab("Encoders"), "Control más T conecta o desconecta todos"));
             // Herramientas: acciones que se usan durante la emisión
             var herr = new ToolStripMenuItem("&Herramientas") { AccessibleName = "Herramientas" };
