@@ -36,7 +36,7 @@ namespace OLProducciones.Broadcast
         public bool VoiceDuck; public int VoiceDb = -35;
         public List<string> Pisadores = new List<string>();
         public Dictionary<string, string> Opc = new Dictionary<string, string>(); public List<EncoderCfg> Encoders = new List<EncoderCfg>(); public List<string> Intros = new List<string>(); public bool IntrosOn = true;
-        public int UpdMin = 60; public string UpdCanal = "Estable";
+        public int UpdMin = 60; public string UpdCanal = "Estable"; public bool CanalDesarrollo = true;
         public List<VstItem> Vst = new List<VstItem>();
         public double MainOv = 3, AuxOv = 0;
         public bool SinVoz; public string[] MicDevs = new string[] { "", "(Ninguno)", "(Ninguno)", "(Ninguno)" }; public int[] MicGains = new int[] { 100, 100, 100, 100 };
