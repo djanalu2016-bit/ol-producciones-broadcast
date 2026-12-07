@@ -224,6 +224,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             string t = Planificador.NormalizarTipo(r.Tipo);
             if (t == "Hora") { SpeakTime(); return; }
             if (t == "Retransmision") { IniciarRetransmisionEvento(r); return; }
+            if (t == "DetenerRetransmision") { StopRelayTodas(); Aviso("Planificador: detener retransmisión de las " + r.Hora + ".", true); return; }
             foreach (var fl in files)
             {
                 if (t == "Auxiliar") eng.Aux.Enqueue(fl); else eng.Jingle.Enqueue(fl);
@@ -392,6 +393,14 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             var r = RelayTarget(); if (r == null) { Aviso("No hay ninguna retransmisión. Agrega una fuente de tipo retransmisión.", true); return; }
             try { r.Iniciar(); Aviso("Iniciando retransmisión " + r.Nombre + ".", true); } catch (Exception ex) { Aviso("No se pudo iniciar: " + ex.Message, true); }
         }
+        void StopRelayTodas()
+        {
+            var todas = eng.Sources.Fuentes.OfType<Retransmision>().ToList();
+            foreach (var r in todas) { try { r.Detener(); } catch { } if (r.Nombre.StartsWith("Evento ")) { try { eng.Sources.Quitar(r); } catch { } } }
+            try { RefreshSrcList(); } catch { }
+            if (todas.Count == 0) Aviso("No había ninguna retransmisión en curso.", true);
+        }
+
         void StopRelay()
         {
             var sel = SelSrc() as Retransmision; var todas = eng.Sources.Fuentes.OfType<Retransmision>().ToList();
