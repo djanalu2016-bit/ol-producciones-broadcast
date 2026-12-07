@@ -38,8 +38,8 @@ namespace OLProducciones.Broadcast
     {
         public const int TodosLosDias = 127;
         public const int DiasLaborables = 31;
-        public static readonly string[] TiposValidos = { "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque", "Retransmision" };
-        private static readonly string[] Orden = { "Hora", "Identificacion", "Cuña", "Jingle", "Bloque", "Auxiliar", "Retransmision" };
+        public static readonly string[] TiposValidos = { "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque", "Inmediato", "Retransmision" };
+        private static readonly string[] Orden = { "Inmediato", "Hora", "Identificacion", "Cuña", "Jingle", "Bloque", "Auxiliar", "Retransmision" };
         private static readonly string[] NombresDias = { "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo" };
 
         private sealed class Item
@@ -145,9 +145,9 @@ namespace OLProducciones.Broadcast
             TimeSpan t;
             if (!TryHora(r.Hora, out t)) p.Add("La hora \"" + r.Hora + "\" no es válida. Use el formato HH:mm, por ejemplo 08:30.");
             string tipo = NormalizarTipo(r.Tipo);
-            if (tipo == null) p.Add("El tipo \"" + r.Tipo + "\" no es válido. Use Cuña, Jingle, Identificacion, Hora, Auxiliar, Bloque o Retransmision.");
+            if (tipo == null) p.Add("El tipo \"" + r.Tipo + "\" no es válido. Use Cuña, Jingle, Identificacion, Hora, Auxiliar, Bloque, Inmediato o Retransmision.");
             if (r.Dias < 0 || r.Dias > 127) p.Add("Los días deben ser un número de 0 a 127.");
-            if (tipo == "Bloque")
+            if (tipo == "Bloque" || tipo == "Inmediato")
             {
                 if (r.Archivos == null || r.Archivos.Count == 0) p.Add("El bloque no tiene archivos.");
                 else foreach (string a in r.Archivos) if (string.IsNullOrWhiteSpace(a)) { p.Add("El bloque tiene un archivo vacío."); break; }
@@ -168,7 +168,7 @@ namespace OLProducciones.Broadcast
             if (p.Count > 0) throw new ArgumentException(string.Join(" ", p.ToArray()));
             TimeSpan t;
             TryHora(regla.Hora, out t);
-            regla.Tipo = NormalizarTipo(regla.Tipo);
+            regla.Tipo = NormalizarTipo(regla.Tipo); regla.Prioridad = 0; if (regla.Tipo == "Inmediato") regla.Exacta = true;
             lock (_lock)
             {
                 foreach (Item i in _items) if (i.Regla == regla) return;
@@ -244,9 +244,7 @@ namespace OLProducciones.Broadcast
 
         private static int Comparar(Item a, Item b)
         {
-            int c = b.Regla.Prioridad.CompareTo(a.Regla.Prioridad);
-            if (c != 0) return c;
-            c = Rango(a.Tipo).CompareTo(Rango(b.Tipo));
+            int c = Rango(a.Tipo).CompareTo(Rango(b.Tipo));
             if (c != 0) return c;
             return a.Alta.CompareTo(b.Alta);
         }
@@ -341,7 +339,7 @@ namespace OLProducciones.Broadcast
             List<string> lista = new List<string>();
             List<string> faltan = new List<string>();
             if (it.Tipo == "Retransmision") { salir.Add(new Salida { Regla = r, Archivos = new List<string> { r.Archivo }.AsReadOnly() }); return; }
-            IEnumerable<string> fuente = it.Tipo == "Bloque" ? (IEnumerable<string>)r.Archivos : new string[] { r.Archivo };
+            IEnumerable<string> fuente = (it.Tipo == "Bloque" || it.Tipo == "Inmediato") ? (IEnumerable<string>)r.Archivos : new string[] { r.Archivo };
             foreach (string a in fuente)
             {
                 string ruta = Ruta(a);
@@ -381,8 +379,8 @@ namespace OLProducciones.Broadcast
             if (r == null) return "";
             StringBuilder sb = new StringBuilder();
             sb.Append(r.Tipo).Append(" a las ").Append(r.Hora).Append(", ").Append(DescribirDias(r.Dias));
-            sb.Append(", prioridad ").Append(r.Prioridad >= 67 ? "alta" : r.Prioridad >= 34 ? "normal" : "baja").Append(r.Exacta ? ", justo a la hora" : ", espera a que termine lo que suena");
-            if (r.Tipo != null && r.Tipo.Equals("Bloque", StringComparison.OrdinalIgnoreCase))
+            sb.Append(r.Exacta ? ", justo a la hora" : ", espera a que termine lo que suena");
+            if (r.Tipo != null && (r.Tipo.Equals("Bloque", StringComparison.OrdinalIgnoreCase) || r.Tipo.Equals("Inmediato", StringComparison.OrdinalIgnoreCase)))
             {
                 int n = r.Archivos == null ? 0 : r.Archivos.Count;
                 sb.Append(", ").Append(n).Append(n == 1 ? " archivo" : " archivos");
