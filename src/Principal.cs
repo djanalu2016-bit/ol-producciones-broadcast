@@ -58,6 +58,7 @@ namespace OLProducciones.Broadcast
             herr.DropDownItems.Add(Mi("&Servidores y oyentes", () => GoTab("Encoders"))); herr.DropDownItems.Add(Sep());
             herr.DropDownItems.Add(Mi("Reproducir eventos &pendientes", EventosPendientes, "Control más Mayúsculas más P"));
             herr.DropDownItems.Add(Mi("&Activar o desactivar el planificador", AlternarPlanificador, "Control más Mayúsculas más D")); herr.DropDownItems.Add(Sep());
+            herr.DropDownItems.Add(Mi("&Iniciar retransmisión", StartRelay, "Control más I")); herr.DropDownItems.Add(Mi("D&etener retransmisión", StopRelay, "Control más D"));
             herr.DropDownItems.Add(Mi("Detector &DTMF y MF", () => TonosDlg(this)));
             herr.DropDownItems.Add(Mi("&Niveles de los micrófonos", () => Aviso(MicsText().Replace("\r\n", ". "), true)));
             herr.DropDownItems.Add(Mi("Decir qué &suena", () => Aviso("Suena: " + nowMain.Text, true), "F11"));
