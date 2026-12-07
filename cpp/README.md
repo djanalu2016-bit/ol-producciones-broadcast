@@ -30,6 +30,3 @@ Qt Widgets con controles estándar expuestos por UI Automation; PortAudio para d
 - PortAudio: MIT.
 - SDK de VST3 (Steinberg): se usará solo si su licencia vigente lo permite con "todos los derechos reservados"; si no, el host VST3 no se hace. No usar JUCE (AGPL/comercial).
 - Zig, CMake: solo herramientas de compilación, no se distribuyen.
-
-## Motor de efectos olengine (origen y licencia)
-libolp/src/olengine/ contiene olengine.cpp y olengine.h (filtros IIR, compresor, limitador, duck, convolución, reverb). Autor: Osvaldo Luis Ortiz Martínez, compartido por él para este proyecto. Se compila desde el código fuente dentro de libolp (no se usa ningún binario externo). Licencia: Todos los derechos reservados, titulares Osvaldo Luis Ortiz Martínez y Ana Lucía Núñez Iza, a nombre de Ol Producciones. Solo usa la biblioteca estándar de C++. La integración detrás de audio_engine.h está pendiente.
