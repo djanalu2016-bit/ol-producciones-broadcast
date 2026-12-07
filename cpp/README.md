@@ -30,3 +30,7 @@ Qt Widgets con controles estándar expuestos por UI Automation; PortAudio para d
 - PortAudio: MIT.
 - SDK de VST3 (Steinberg): se usará solo si su licencia vigente lo permite con "todos los derechos reservados"; si no, el host VST3 no se hace. No usar JUCE (AGPL/comercial).
 - Zig, CMake: solo herramientas de compilación, no se distribuyen.
+
+
+## Motor de efectos olengine (origen)
+El motor de efectos en C++ (filtros IIR, compresor, limitador, duck, convolución, reverb) es de Osvaldo Luis Ortiz Martínez y se publica en el repo público del Editor de Ol Producciones (v0.7.41, carpeta nativo/). Este repo no lo copia. Se integra solo al compilar el instalador, descargándolo o copiándolo desde ese origen, detrás de audio_engine.h. Integración pendiente.
