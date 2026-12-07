@@ -14,7 +14,7 @@ namespace OLProducciones.Broadcast
     public class EncoderCfg
     {
         public string Id = Guid.NewGuid().ToString("N"), Nombre = "Nuevo Encoder", Tipo = "Servidor integrado", Estilo = "Icecast", Host = "", Monte = "/live", Usuario = "source", ClaveProt = "", Canales = "Estéreo", Genero = "Variado", Url = "https://olproducciones.com";
-        public int Puerto = 8000, Kbps = 128, Vol = 100, Max = 100; public bool Auto, Dsp = true, Meta = true, ExigirAuth, Publico = true, Ssl;
+        public string ShoutVer = "1"; public int Puerto = 8000, Kbps = 128, Max = 100; public bool Auto, Dsp = true, Meta = true, ExigirAuth, Publico = true, Ssl;
         public List<string> Usuarios = new List<string>(); public string CertRuta = "", CertClaveProt = "";
     }
     public class Ajustes
@@ -29,7 +29,7 @@ namespace OLProducciones.Broadcast
         public string MicDev = "(Ninguno)"; public int MicGain = 100; public bool DuckMic = true, DuckJingle = true; public int DuckPct = 25;
         public int MainVol = 100, AuxVol = 100, JingleVol = 100; public double MainFi = 2, MainFo = 3, AuxFi = 1, AuxFo = 2;
         public bool MainRepeat = true, AuxRepeat;
-        public string RecFolder = ""; public bool RecMp3 = true; public int RecKbps = 128, RecSplit = 0;
+        public string RecFolder = ""; public bool RecMp3 = true; public string RecFmt = ""; public int RecKbps = 128, RecSplit = 0;
         public string StKind = "Icecast", StHost = "", StMount = "/stream", StUser = "source", StPassProt = "", StName = "Ol Producciones", StGenre = "Variado", StUrl = "https://olproducciones.com";
         public int StPort = 8000, StKbps = 128; public bool StSsl, StAuto;
         public List<string> Fuentes = new List<string>(), Tonos = new List<string>();
@@ -62,6 +62,8 @@ namespace OLProducciones.Broadcast
                 if (!string.IsNullOrEmpty(StHost)) Encoders.Add(new EncoderCfg { Nombre = StName, Tipo = StKind == "Icecast" ? "Icecast" : (StKind == "Shoutcast v2" ? "Shoutcast 2" : "Shoutcast 1"), Host = StHost, Puerto = StPort, Monte = StMount, Usuario = StUser, ClaveProt = StPassProt, Kbps = StKbps, Auto = StAuto, Ssl = StSsl, Genero = StGenre, Url = StUrl });
                 if (Opc != null && Opc.ContainsKey("srvOn") && Opc["srvOn"] == "1") Encoders.Add(new EncoderCfg { Nombre = "Servidor integrado", Tipo = "Servidor integrado", Auto = true });
             }
+            if (string.IsNullOrEmpty(RecFmt)) RecFmt = RecMp3 ? "MP3" : "WAV";
+            foreach (var ec in Encoders) { if (ec.Tipo == "Shoutcast 1") { ec.Tipo = "Shoutcast"; ec.ShoutVer = "1"; } else if (ec.Tipo == "Shoutcast 2") { ec.Tipo = "Shoutcast"; ec.ShoutVer = "2"; } if (ec.ShoutVer != "2") ec.ShoutVer = "1"; }
             if (Opc == null) Opc = new Dictionary<string, string>(); if (Intros == null) Intros = new List<string>();
             if (Vst == null) Vst = new List<VstItem>();
             if (OutDev == null || OutDev.Length != 4) OutDev = new string[] { "", "(Ninguna)", "(Ninguna)", "(Ninguna)" };
