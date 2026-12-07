@@ -50,11 +50,11 @@ namespace OLProducciones.Broadcast
             conf.DropDownItems.Add(Mi("&Intros automáticos", () => { GoTab("Intros automáticos"); if (lbIntro != null) lbIntro.Focus(); }, "Control más L"));
             conf.DropDownItems.Add(Mi("Opciones del planificador de eventos (hora e identificación)", () => { GoTab("Opciones del planificador de eventos"); if (schedTabs != null) schedTabs.Focus(); }));
             conf.DropDownItems.Add(Mi("Planificador de &eventos", PlanificadorDlg, "Control más E o Control más Mayúsculas más E")); conf.DropDownItems.Add(Sep());
-            conf.DropDownItems.Add(Mi("&Encoders y servidor integrado", () => GoTab("Encoders"), "Control más T conecta o detiene todos"));
+            conf.DropDownItems.Add(Mi("&Encoders y servidor integrado", () => GoTab("Encoders"), "Control más T conecta o desconecta todos"));
             // Herramientas: acciones que se usan durante la emisión
             var herr = new ToolStripMenuItem("&Herramientas") { AccessibleName = "Herramientas" };
             herr.DropDownItems.Add(Mi("&Grabar o detener la grabación", AlternarGrabacion, "Control más R"));
-            herr.DropDownItems.Add(Mi("Conectar o detener todos los &encoders", () => EncAll(!eng.AnyEnc()), "Control más T"));
+            herr.DropDownItems.Add(Mi("Conectar o desconectar todos los &encoders", () => EncAll(!eng.AnyEnc()), "Control más T"));
             herr.DropDownItems.Add(Mi("Registro de avisos", () => GoTab("Registro")));
             herr.DropDownItems.Add(Mi("&Servidores y oyentes", () => GoTab("Encoders"))); herr.DropDownItems.Add(Sep());
             herr.DropDownItems.Add(Mi("Reproducir eventos &pendientes", EventosPendientes, "Control más Mayúsculas más P"));
