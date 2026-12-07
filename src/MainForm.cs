@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
-using System.Speech.Synthesis;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -25,7 +24,6 @@ namespace OLProducciones.Broadcast
         TextBox recFolder, stHost, stMount, stUser, stPass, stName, stGenre, stUrl, silFile, idFile, evTime, evFile, levels, recState, stState;
         CheckBox[] evDay = new CheckBox[7];
         System.Windows.Forms.Timer tick, sched, updTimer;
-        SpeechSynthesizer synth;
         string lastKey = ""; bool loading = true;
         Actualizador.Datos updPend; string updPath; bool updBusy;
         readonly List<string> devNames = new List<string>();
@@ -37,7 +35,6 @@ namespace OLProducciones.Broadcast
             StartPosition = FormStartPosition.CenterScreen; Size = new Size(1280, 900); MinimumSize = new Size(900, 640);
             Font = new Font("Segoe UI", 12f); BackColor = SystemColors.Window; ForeColor = SystemColors.WindowText; KeyPreview = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-            try { synth = new SpeechSynthesizer(); foreach (var v in synth.GetInstalledVoices()) if (v.VoiceInfo.Culture.TwoLetterISOLanguageName == "es") { synth.SelectVoice(v.VoiceInfo.Name); break; } } catch { synth = null; }
 
             tabs = new TabControl { Dock = DockStyle.Fill, AccessibleName = "Secciones", Multiline = true, Padding = new Point(14, 8) };
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 170 };
@@ -75,7 +72,7 @@ namespace OLProducciones.Broadcast
             updTimer = new System.Windows.Forms.Timer { Interval = 20000 };
             bool primera = true; updTimer.Tick += (o, e) => { SetUpdInterval(); if (primera || cfg.UpdMin > 0 || updPend != null) CheckUpdate(); primera = false; };
             updTimer.Start();
-            Shown += (o, e) => { IniciarOpc(); Aviso("Ol Producciones Broadcast " + Actualizador.Texto() + " listo.", false); };
+            Shown += (o, e) => { IniciarOpc(); var tm = new System.Windows.Forms.Timer { Interval = 1500 }; tm.Tick += (o2, e2) => { listo = true; tm.Stop(); }; tm.Start(); Aviso("Ol Producciones Broadcast " + Actualizador.Texto() + " listo.", false); };
             FormClosing += (o, e) => { if (!salir && e.CloseReason == CloseReason.UserClosing && G("cierre", "Cerrar el programa").StartsWith("Minimizar")) { e.Cancel = true; ABandeja(); return; } if (!cfgBloqueada) { ApplyAll(); cfg.Guardar(); } eng.Shutdown(); };
         }
 
@@ -98,7 +95,7 @@ namespace OLProducciones.Broadcast
             {
                 log.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + s + "\r\n");
                 if (log.TextLength > 20000) log.Text = log.Text.Substring(log.TextLength - 12000);
-                if ((voz || s.StartsWith("Micrófono") || s.StartsWith("Transmitiendo") || s.StartsWith("Se perdió") || s.StartsWith("Grabando") || s.StartsWith("Grabación") || s.StartsWith("Fuente") || s.StartsWith("Evento agregado")) && synth != null && !cfg.SinVoz) { try { synth.SpeakAsyncCancelAll(); synth.SpeakAsync(s); } catch { } }
+                if ((voz || s.StartsWith("Micrófono") || s.StartsWith("Transmitiendo") || s.StartsWith("Se perdió") || s.StartsWith("Grabando") || s.StartsWith("Grabación") || s.StartsWith("Fuente") || s.StartsWith("Evento agregado")) && !cfg.SinVoz) Anunciar(s);
                 if (stState != null && s.StartsWith("Conect") || s.StartsWith("Transmit") || s.StartsWith("Se perd") || s.StartsWith("Transmisi")) { if (stState != null) stState.Text = s; }
                 if (recState != null && (s.StartsWith("Grab"))) recState.Text = s;
             };
@@ -781,7 +778,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 var sis = new TabPage("Sistema") { AccessibleName = "Sistema" }; var dis = new TabPage("Dispositivos") { AccessibleName = "Dispositivos" };
                 var fs = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; sis.Controls.Add(fs);
                 var fd = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; dis.Controls.Add(fd);
-                var voz = new CheckBox { Text = "Leer los avisos en voz alta", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Leer los avisos en voz alta" };
+                var voz = new CheckBox { Text = "Anunciar los avisos con el lector de pantalla", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Anunciar los avisos con el lector de pantalla" };
                 voz.CheckedChanged += (o, e) => { cfg.SinVoz = !voz.Checked; cfg.Guardar(); };
                 fs.Controls.Add(voz);
                 fs.Controls.Add(new Label { Text = "Versión instalada: " + Actualizador.Texto(), AutoSize = true, Margin = new Padding(3, 10, 3, 3) });
@@ -848,7 +845,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 var cerrar = new Button { Text = "&Cerrar", Dock = DockStyle.Bottom, Height = 44, DialogResult = DialogResult.Cancel, AccessibleName = "Cerrar", TabIndex = 1 };
                 dlg.Controls.Add(tb); dlg.Controls.Add(cerrar); dlg.CancelButton = cerrar;
                 dlg.KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape) dlg.Close(); };
-                Action<string> say = s => { try { if (!dlg.IsDisposed) dlg.BeginInvoke((Action)(() => { tb.Text = "Versión instalada: " + Actualizador.Texto() + "\r\n" + s; tb.SelectionStart = 0; tb.SelectionLength = 0; if (synth != null && !cfg.SinVoz) { try { synth.SpeakAsyncCancelAll(); synth.SpeakAsync(s); } catch { } } })); } catch { } };
+                Action<string> say = s => { try { if (!dlg.IsDisposed) dlg.BeginInvoke((Action)(() => { tb.Text = "Versión instalada: " + Actualizador.Texto() + "\r\n" + s; tb.SelectionStart = 0; tb.SelectionLength = 0; if (!cfg.SinVoz) Anunciar(s); })); } catch { } };
                 dlg.Shown += (o, e) => tb.Focus();
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
@@ -967,26 +964,25 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (kind == "Auxiliar") eng.Aux.Enqueue(file); else eng.Jingle.Enqueue(file);
             Aviso("Evento: " + kind + " " + Path.GetFileName(file), false);
         }
+        // Anuncio para el lector de pantalla (NVDA, JAWS, Narrador) por notificación UIA: una sola vez, sin voz propia.
+        bool listo;
+        string CarpetaLoc() { string v; return cfg.Opc.TryGetValue("locCarpeta", out v) && v.Length > 0 ? v : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Locuciones"); }
+        void Anunciar(string s)
+        {
+            if (!listo) return;
+            try { AccessibilityObject.RaiseAutomationNotification(System.Windows.Forms.Automation.AutomationNotificationKind.ActionCompleted, System.Windows.Forms.Automation.AutomationNotificationProcessing.ImportantMostRecent, s); } catch { }
+        }
         void SpeakTime()
         {
-            if (synth == null) { Aviso("No hay voz instalada para decir la hora.", false); return; }
-            var n = DateTime.Now; int h = n.Hour % 12; if (h == 0) h = 12;
-            string per = n.Hour < 12 ? "de la mañana" : n.Hour < 19 ? "de la tarde" : "de la noche";
-            string txt = (h == 1 ? "Es la una" : "Son las " + h) + (n.Minute == 0 ? " en punto" : " con " + n.Minute + (n.Minute == 1 ? " minuto" : " minutos")) + " " + per;
-            ThreadPool.QueueUserWorkItem(_ =>
+            var n = DateTime.Now;
+            try
             {
-                try
-                {
-                    string p = Path.Combine(Path.GetTempPath(), "olb-hora-" + Guid.NewGuid().ToString("N") + ".wav");
-                    using (var s2 = new SpeechSynthesizer())
-                    {
-                        foreach (var v in s2.GetInstalledVoices()) if (v.VoiceInfo.Culture.TwoLetterISOLanguageName == "es") { s2.SelectVoice(v.VoiceInfo.Name); break; }
-                        s2.SetOutputToWaveFile(p); s2.Speak(txt); s2.SetOutputToNull();
-                    }
-                    eng.Jingle.Enqueue(p);
-                }
-                catch (Exception ex) { Aviso("No se pudo preparar la hora: " + ex.Message, false); }
-            });
+                string dir = CarpetaLoc();
+                string f = dir.Length > 0 ? Path.Combine(dir, "h" + n.Hour.ToString("00") + "m" + n.Minute.ToString("00") + ".mp3") : "";
+                if (f.Length > 0 && File.Exists(f)) { eng.Jingle.Enqueue(f); return; }
+            }
+            catch { }
+            Aviso("Son las " + n.ToString("HH:mm") + ".", true);
         }
 
         string Tiempo(double s) { int t = (int)Math.Round(s); return (t / 60) + " minutos " + (t % 60) + " segundos"; }
