@@ -376,7 +376,6 @@ namespace OLProducciones.Broadcast
                 var propios = new List<TabPage>(); var ajenas = new List<TabPage>();
                 Action<string, Control[]> nueva = (nom, cs) => { var tp = new TabPage(nom) { AccessibleName = nom }; foreach (var c in cs) { tp.Controls.Add(c); } propios.Add(tp); tc.TabPages.Add(tp); };
                 nueva("Botones R1 a R10", new[] { ctlR });
-                nueva("Cartuchera de pisadores", new[] { ctlCart });
                                                 foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().Where(x => x.Text != "Intros automáticos" && x.Text != "Entradas remotas" && x.Text != "Micrófonos" && x.Text != "Salidas de audio" && x.Text != "Grabación").ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); tc.TabPages.Add(tp); }
                 var orden = tc.TabPages.Cast<TabPage>().OrderBy(x => x.Text, StringComparer.CurrentCultureIgnoreCase).ToList();
                 tc.TabPages.Clear(); foreach (var tp in orden) tc.TabPages.Add(tp);
