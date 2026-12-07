@@ -1,0 +1,1077 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Speech.Synthesis;
+using System.Text;
+using System.Threading;
+using System.Windows.Forms;
+using NAudio.Wave;
+
+namespace OLProducciones.Broadcast
+{
+    partial class MainForm : Form
+    {
+        readonly Engine eng = new Engine();
+        Ajustes cfg;
+        TabControl tabs;
+        TextBox log, nowMain, nowAux;
+        ListBox lbMain, lbAux, lbJingle, lbEvents;
+        NumericUpDown[] outVol = new NumericUpDown[4]; ComboBox[] outDev = new ComboBox[4]; CheckBox[] outMute = new CheckBox[4];
+        NumericUpDown mainOv, auxOv, voiceDb, master, mainVol, auxVol, mainFi, mainFo, auxFi, auxFo, duckPct, recKbps, recSplit, stPort, stKbps, silDb, silSecs, idEvery;
+        CheckBox voiceChk, mainRep, auxRep, duckMic, duckJin, hourChk, halfChk, recMp3, stSsl, stAuto, silOn;
+        ComboBox[] micDevs = new ComboBox[4]; CheckBox[] micOpens = new CheckBox[4]; NumericUpDown[] micGains = new NumericUpDown[4]; ComboBox stKind, evKind, recFmt;
+        TextBox recFolder, stHost, stMount, stUser, stPass, stName, stGenre, stUrl, silFile, idFile, evTime, evFile, levels, recState, stState;
+        CheckBox[] evDay = new CheckBox[7];
+        System.Windows.Forms.Timer tick, sched, updTimer;
+        SpeechSynthesizer synth;
+        string lastKey = ""; bool loading = true;
+        Actualizador.Datos updPend; string updPath; bool updBusy;
+        readonly List<string> devNames = new List<string>();
+
+        public MainForm()
+        {
+            cfg = Ajustes.Cargar();
+            Text = "Ol Producciones Broadcast " + Actualizador.Texto(); AccessibleName = "Ol Producciones Broadcast, versión " + Actualizador.Texto();
+            StartPosition = FormStartPosition.CenterScreen; Size = new Size(1280, 900); MinimumSize = new Size(900, 640);
+            Font = new Font("Segoe UI", 12f); BackColor = SystemColors.Window; ForeColor = SystemColors.WindowText; KeyPreview = true;
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
+            try { synth = new SpeechSynthesizer(); foreach (var v in synth.GetInstalledVoices()) if (v.VoiceInfo.Culture.TwoLetterISOLanguageName == "es") { synth.SelectVoice(v.VoiceInfo.Name); break; } } catch { synth = null; }
+
+            tabs = new TabControl { Dock = DockStyle.Fill, AccessibleName = "Secciones", Multiline = true, Padding = new Point(14, 8) };
+            var bottom = new Panel { Dock = DockStyle.Bottom, Height = 170 };
+            log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, AccessibleName = "Registro de avisos y estado", TabIndex = 0 };
+            var lg = new Label { Text = "Registro de avisos y estado", Dock = DockStyle.Top, AutoSize = true };
+            bottom.Controls.Add(log); bottom.Controls.Add(lg);
+            Controls.Add(tabs);
+            var ms = new MenuStrip { AccessibleName = "Menú principal", Dock = DockStyle.Top };
+            ConstruirMenus(ms); Controls.Add(ms); MainMenuStrip = ms;
+
+            for (int i = 0; i < 4; i++) { outVol[i] = new NumericUpDown(); outDev[i] = new ComboBox(); outMute[i] = new CheckBox(); }
+            RefreshDevices();
+            tabs.TabPages.Add(DeckPage("Principal", eng.Main, cfg.MainList, out lbMain, out nowMain, out mainVol, out mainFi, out mainFo, out mainRep));
+            tabs.TabPages.Add(JinglePage());
+            tabs.TabPages.Add(DeckPage("Auxiliar", eng.Aux, cfg.AuxList, out lbAux, out nowAux, out auxVol, out auxFi, out auxFo, out auxRep));
+            // La ventana principal sólo lleva las tres listas. Lo demás vive en la ventana de secciones, que se abre desde los menús y los atajos.
+            tabsX = new TabControl { Dock = DockStyle.Fill, AccessibleName = "Secciones", Multiline = true, Padding = new Point(14, 8) };
+            tabsX.TabPages.Add(SchedPage()); tabsX.TabPages.Add(MicPage());
+            tabsX.TabPages.Add(RemotePage()); tabsX.TabPages.Add(OutPage()); tabsX.TabPages.Add(RecPage()); StreamPage(); tabsX.TabPages.Add(MonitorPage()); tabsX.TabPages.Add(IntroPage());
+            foreach (TabPage tp0 in tabs.TabPages.Cast<TabPage>().Reverse().ToList()) { tabs.TabPages.Remove(tp0); tabsX.TabPages.Insert(0, tp0); }
+            Controls.Remove(tabs); tabs = ConstruirPrincipal(); Controls.Add(tabs); tabs.BringToFront();
+            var tpL = Page("Registro"); bottom.Dock = DockStyle.Fill; tpL.Controls.Add(bottom); tabsX.TabPages.Add(tpL);
+
+            LoadIntoControls();
+            eng.Alert += s => Aviso(s, true);
+            eng.Main.Changed += OnChanged; eng.Aux.Changed += OnChanged;
+            eng.Main.Problem += s => Aviso(s, false); eng.Aux.Problem += s => Aviso(s, false); eng.Jingle.Problem += s => Aviso(s, false);
+            eng.Rec.Status = s => Aviso(s, false); eng.Strm.Status = s => Aviso(s, false);
+            eng.Strm.Version = Actualizador.Texto();
+            loading = false; ApplyAll(); ApplyOutputs(); ApplyMic();
+            eng.Start(); IniciarLineas();
+
+            tick = new System.Windows.Forms.Timer { Interval = 500 }; tick.Tick += (o, e) => Meters(); tick.Start();
+            sched = new System.Windows.Forms.Timer { Interval = 1000 }; sched.Tick += (o, e) => Schedule(); sched.Start();
+            updTimer = new System.Windows.Forms.Timer { Interval = 20000 };
+            bool primera = true; updTimer.Tick += (o, e) => { SetUpdInterval(); if (primera || cfg.UpdMin > 0 || updPend != null) CheckUpdate(); primera = false; };
+            updTimer.Start();
+            Shown += (o, e) => { IniciarOpc(); Aviso("Ol Producciones Broadcast " + Actualizador.Texto() + " listo.", false); };
+            FormClosing += (o, e) => { if (!salir && e.CloseReason == CloseReason.UserClosing && G("cierre", "Cerrar el programa").StartsWith("Minimizar")) { e.Cancel = true; ABandeja(); return; } if (!cfgBloqueada) { ApplyAll(); cfg.Guardar(); } eng.Shutdown(); };
+        }
+
+        // ---------- ayudas de pantalla ----------
+        Label L(string t) { return new Label { Text = t, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }; }
+        Button B(string t, EventHandler h) { var b = new Button { Text = t, AutoSize = true, MinimumSize = new Size(0, 40), Margin = new Padding(3), AccessibleName = t.Replace("&", "") }; b.Click += h; return b; }
+        CheckBox C(string t, bool v, EventHandler h = null) { var c = new CheckBox { Text = t, AutoSize = true, Checked = v, Margin = new Padding(3, 6, 3, 3), AccessibleName = t.Replace("&", "") }; c.CheckedChanged += h ?? ((o, e) => ApplyAll()); return c; }
+        NumericUpDown N(string name, decimal min, decimal max, decimal val, int dec = 0, decimal step = 1)
+        { var n = new NumericUpDown { Minimum = min, Maximum = max, Value = val, DecimalPlaces = dec, Increment = step, Width = 140, AccessibleName = name, Margin = new Padding(3) }; n.ValueChanged += (o, e) => ApplyAll(); return n; }
+        TextBox T(string name, string v, int w = 460, bool pass = false) { var t = new TextBox { Text = v, Width = w, AccessibleName = name, Margin = new Padding(3), UseSystemPasswordChar = false }; return t; }
+        TextBox RO(string name, int h = 28) { return new TextBox { ReadOnly = true, Width = 600, Multiline = h > 30, Height = h, AccessibleName = name, Margin = new Padding(3) }; }
+        FlowLayoutPanel Row() { return new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true, Margin = new Padding(0) }; }
+        TabPage Page(string name) { var p = new TabPage(name) { AutoScroll = true, AccessibleName = name, Padding = new Padding(8) }; return p; }
+        FlowLayoutPanel Col(TabPage p) { var f = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; p.Controls.Add(f); return f; }
+
+        void Aviso(string s, bool voz)
+        {
+            if (IsDisposed) return;
+            Action a = () =>
+            {
+                log.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + s + "\r\n");
+                if (log.TextLength > 20000) log.Text = log.Text.Substring(log.TextLength - 12000);
+                if ((voz || s.StartsWith("Micrófono") || s.StartsWith("Transmitiendo") || s.StartsWith("Se perdió") || s.StartsWith("Grabando") || s.StartsWith("Grabación") || s.StartsWith("Fuente") || s.StartsWith("Evento agregado")) && synth != null && !cfg.SinVoz) { try { synth.SpeakAsyncCancelAll(); synth.SpeakAsync(s); } catch { } }
+                if (stState != null && s.StartsWith("Conect") || s.StartsWith("Transmit") || s.StartsWith("Se perd") || s.StartsWith("Transmisi")) { if (stState != null) stState.Text = s; }
+                if (recState != null && (s.StartsWith("Grab"))) recState.Text = s;
+            };
+            try { if (InvokeRequired) BeginInvoke(a); else a(); } catch { }
+        }
+
+        void OnChanged(Deck d, string name)
+        {
+            try
+            {
+                BeginInvoke((Action)(() =>
+                {
+                    var tb = d == eng.Main ? nowMain : nowAux; if (tb != null) tb.Text = name.Length > 0 ? name : "Nada suena";
+                    if (name.Length > 0) { TryIntro(d); Aviso(d.Name + ": suena " + name, false); if (d == eng.Main) { eng.Strm.Song = name; eng.Srv.Song = name; EncSong(name); try { Directory.CreateDirectory(Ajustes.Dir); File.WriteAllText(Path.Combine(Ajustes.Dir, "ahora-suena.txt"), name, Encoding.UTF8); } catch { } } }
+                    var lb = d == eng.Main ? lbMain : lbAux; if (lb != null && d.Index >= 0 && d.Index < lb.Items.Count && d.Active) lb.SelectedIndex = d.Index;
+                }));
+            }
+            catch { }
+        }
+
+        // ---------- paginas ----------
+        const string Filtro = "Audio|*.mp3;*.wav;*.aac;*.m4a;*.wma;*.flac;*.ogg|Todos los archivos|*.*";
+
+        TabPage DeckPage(string title, Deck d, List<string> saved, out ListBox lb, out TextBox now, out NumericUpDown vol, out NumericUpDown fi, out NumericUpDown fo, out CheckBox rep)
+        {
+            var p = Page(title); var f = Col(p);
+            var list = new ListBox { Width = 700, Height = 200, AccessibleName = "Lista de " + title + ". Control A selecciona todo. Control Suprimir vacía la lista", IntegralHeight = false, SelectionMode = SelectionMode.MultiExtended };
+            lb = list; foreach (var s in saved) { d.Items.Add(s); list.Items.Add(Path.GetFileName(s)); }
+            f.Controls.Add(L("Lista de reproducción de " + title)); f.Controls.Add(list);
+            Action reload = () => { int i = list.SelectedIndex; list.Items.Clear(); foreach (var s in d.Items) list.Items.Add(Path.GetFileName(s)); if (i >= 0 && i < list.Items.Count) list.SelectedIndex = i; };
+Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.SelectedIndices) idx.Add(q); if (idx.Count == 0) return; idx.Sort(); int first = idx[0]; for (int q = idx.Count - 1; q >= 0; q--) d.Items.RemoveAt(idx[q]); reload(); if (list.Items.Count > 0) list.SelectedIndex = Math.Min(first, list.Items.Count - 1); SaveLists(); Aviso(idx.Count == 1 ? "Pista quitada." : idx.Count + " pistas quitadas.", true); };
+            Action clearAll = () => { if (d.Items.Count == 0) { Aviso("La lista de " + title + " ya está vacía.", true); return; } Aviso("¿Vaciar la lista de " + title + "? Tiene " + d.Items.Count + " pistas. Responde Sí o No.", true); if (MessageBox.Show(this, "¿Vaciar toda la lista de " + title + "? Tiene " + d.Items.Count + " pistas. Las pistas no se borran del disco.", "Vaciar lista", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes) { d.Items.Clear(); reload(); SaveLists(); Aviso("Lista vaciada.", true); } else Aviso("No se vació la lista.", true); };
+            var r1 = Row();
+            r1.Controls.Add(B("&Agregar archivos", (o, e) => { using (var dlg = new OpenFileDialog { Multiselect = true, Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) { foreach (var x in dlg.FileNames) d.Items.Add(x); reload(); SaveLists(); } }));
+            r1.Controls.Add(B("&Quitar las seleccionadas", (o, e) => removeSel()));
+            r1.Controls.Add(B("&Vaciar la lista", (o, e) => clearAll()));
+            r1.Controls.Add(B("Su&bir", (o, e) => { int i = list.SelectedIndex; if (i > 0) { var t = d.Items[i]; d.Items.RemoveAt(i); d.Items.Insert(i - 1, t); reload(); list.SelectedIndex = i - 1; SaveLists(); } }));
+            r1.Controls.Add(B("Ba&jar en la lista", (o, e) => { int i = list.SelectedIndex; if (i >= 0 && i < d.Items.Count - 1) { var t = d.Items[i]; d.Items.RemoveAt(i); d.Items.Insert(i + 1, t); reload(); list.SelectedIndex = i + 1; SaveLists(); } }));
+            f.Controls.Add(r1);
+            var r2 = Row();
+            r2.Controls.Add(B("&Reproducir la seleccionada", (o, e) => { if (list.SelectedIndex >= 0) d.PlayIndex(list.SelectedIndex); else d.PlayOrResume(); }));
+            r2.Controls.Add(B("&Pausa o continuar", (o, e) => { if (d.Active && d.Playing) d.Pause(); else d.PlayOrResume(); }));
+            r2.Controls.Add(B("&Detener", (o, e) => d.Stop()));
+            r2.Controls.Add(B("Si&guiente (N)", (o, e) => d.Next()));
+            r2.Controls.Add(B("Atrasar 1&0 segundos", (o, e) => Buscar(d, -10)));
+            r2.Controls.Add(B("Adelantar 10 &segundos", (o, e) => Buscar(d, 10)));
+            r2.Controls.Add(B("Marcar punto de c&ue (Q)", (o, e) => MarcarCue(d)));
+            r2.Controls.Add(B("Ir al cue (Mayús más Q)", (o, e) => IrCue(d)));
+            f.Controls.Add(r2);
+            list.DoubleClick += (o, e) => { if (list.SelectedIndex >= 0) d.PlayIndex(list.SelectedIndex); };
+            list.KeyDown += (o, e) => { if (e.KeyCode == Keys.O && !e.Control && !e.Alt) { using (var dlg = new OpenFileDialog { Multiselect = true, Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) { foreach (var x in dlg.FileNames) d.Items.Add(x); reload(); SaveLists(); } e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.Delete && e.Control) { clearAll(); e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.A && e.Control) { for (int q = 0; q < list.Items.Count; q++) list.SetSelected(q, true); Aviso("Toda la lista seleccionada, " + list.Items.Count + " pistas.", true); e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.Delete && list.SelectedIndex >= 0) { removeSel(); e.Handled = true; return; } if (e.KeyCode == Keys.Enter && list.SelectedIndex >= 0) { d.PlayIndex(list.SelectedIndex); e.Handled = true; } };
+            now = RO("Ahora suena en " + title); now.Text = "Nada suena";
+            f.Controls.Add(L("Ahora suena")); f.Controls.Add(now);
+            var rv = Row();
+            vol = N("Volumen de " + title + ", de 0 a 100", 0, 100, 100); fi = N("Fundido de entrada de " + title + ", en segundos", 0, 20, 2, 1, 0.5m); fo = N("Fundido de salida de " + title + ", en segundos", 0, 20, 3, 1, 0.5m);
+            rv.Controls.Add(L("Volumen (0 a 100)")); rv.Controls.Add(vol); rv.Controls.Add(L("Fundido de entrada (segundos)")); rv.Controls.Add(fi); rv.Controls.Add(L("Fundido de salida (segundos)")); rv.Controls.Add(fo);
+            f.Controls.Add(rv);
+            var ov = N("Solapamiento entre pistas de " + title + ", en segundos, 0 para fundidos separados", 0, 20, d == eng.Main ? 3 : 0, 1, 0.5m);
+            if (d == eng.Main) mainOv = ov; else auxOv = ov;
+            f.Controls.Add(L("Solapamiento entre pistas, en segundos (fundido cruzado; 0 para que una termine y luego entre la otra)")); f.Controls.Add(ov);
+            rep = C("Repetir la lista al terminar", true); f.Controls.Add(rep);
+            return p;
+        }
+
+        TabPage JinglePage()
+        {
+            var p = Page("Sintonías"); var f = Col(p);
+            lbJingle = new ListBox { Width = 700, Height = 220, AccessibleName = "Lista de jingles y cuñas", IntegralHeight = false };
+            foreach (var s in cfg.Jingles) lbJingle.Items.Add(Path.GetFileName(s));
+            f.Controls.Add(L("Jingles y cuñas. Las teclas F1 a F10 reproducen los diez primeros.")); f.Controls.Add(lbJingle);
+            var r = Row();
+            r.Controls.Add(B("&Agregar archivos", (o, e) => { using (var dlg = new OpenFileDialog { Multiselect = true, Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) { foreach (var x in dlg.FileNames) { cfg.Jingles.Add(x); lbJingle.Items.Add(Path.GetFileName(x)); } cfg.Guardar(); } }));
+            r.Controls.Add(B("&Quitar", (o, e) => { int i = lbJingle.SelectedIndex; if (i >= 0) { cfg.Jingles.RemoveAt(i); lbJingle.Items.RemoveAt(i); cfg.Guardar(); } }));
+            r.Controls.Add(B("Reproducir el &jingle seleccionado", (o, e) => { if (lbJingle.SelectedIndex >= 0) PlayJingle(lbJingle.SelectedIndex); }));
+            r.Controls.Add(B("&Detener jingle", (o, e) => eng.Jingle.Stop()));
+            f.Controls.Add(r);
+            lbJingle.KeyDown += (o, e) => { if (e.KeyCode == Keys.O && !e.Control && !e.Alt) { using (var dlg = new OpenFileDialog { Multiselect = true, Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) { foreach (var x in dlg.FileNames) { cfg.Jingles.Add(x); lbJingle.Items.Add(Path.GetFileName(x)); } cfg.Guardar(); } e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.Delete && lbJingle.SelectedIndex >= 0) { int i0 = lbJingle.SelectedIndex; cfg.Jingles.RemoveAt(i0); lbJingle.Items.RemoveAt(i0); cfg.Guardar(); e.Handled = true; return; } if (e.KeyCode == Keys.Enter && lbJingle.SelectedIndex >= 0) { PlayJingle(lbJingle.SelectedIndex); e.Handled = true; } };
+            duckJin = C("Bajar la música mientras suena un jingle", true); f.Controls.Add(duckJin);
+            return p;
+        }
+        void PlayJingle(int i) { if (i >= 0 && i < cfg.Jingles.Count && File.Exists(cfg.Jingles[i])) eng.Jingle.Enqueue(cfg.Jingles[i]); else Aviso("No se encontró ese jingle.", false); }
+
+        // ---------- programacion (Planificador de Osvaldo) ----------
+        Planificador plan = new Planificador();
+        TabControl schedTabs; ListBox[] schedLists; readonly List<List<ReglaProgramacion>> schedRows = new List<List<ReglaProgramacion>>();
+        NumericUpDown evPrio; CheckBox evExacta, evHab; ListBox evBlock; ReglaProgramacion editing;
+        static readonly string[] TipoNombres = { "Todas", "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque" };
+        static string PlanRuta { get { return Path.Combine(Ajustes.Dir, "programacion.json"); } }
+
+        TabPage SchedPage()
+        {
+            var p = Page("Opciones del planificador de eventos"); var f = Col(p);
+            f.Controls.Add(L("Eventos programados, por tipo y ordenadas por hora. Elige la pestaña con las flechas."));
+            schedTabs = new PestanasTab { Width = 800, Height = 190, AccessibleName = "Eventos por tipo", Multiline = true };
+            schedLists = new ListBox[TipoNombres.Length];
+            for (int i = 0; i < TipoNombres.Length; i++)
+            {
+                var tp = new TabPage(TipoNombres[i] == "Todas" ? "Todas los eventos" : TipoNombres[i]) { AccessibleName = "Eventos de tipo " + TipoNombres[i] };
+                var lb = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, AccessibleName = "Lista de eventos, " + TipoNombres[i] }; int k = i;
+                lb.SelectedIndexChanged += (o, e) => { int s = lb.SelectedIndex; if (s >= 0 && s < schedRows[k].Count) LoadRule(schedRows[k][s]); };
+                lb.KeyDown += (o, e) => { if (e.KeyCode == Keys.Delete && lb.SelectedIndex >= 0) { RemoveRule(schedRows[k][lb.SelectedIndex]); e.Handled = true; } };
+                tp.Controls.Add(lb); schedTabs.TabPages.Add(tp); schedLists[i] = lb; schedRows.Add(new List<ReglaProgramacion>());
+            }
+            f.Controls.Add(schedTabs);
+            f.Controls.Add(L("Hora del evento, formato 24 horas, por ejemplo 09:30")); evTime = T("Hora del evento, formato HH:mm", "09:00", 120); f.Controls.Add(evTime);
+            var rd = Row(); string[] dn = { "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" };
+            for (int i = 0; i < 7; i++) { evDay[i] = C(dn[i], true, (o, e) => { }); rd.Controls.Add(evDay[i]); }
+            f.Controls.Add(L("Días de la semana")); f.Controls.Add(rd);
+            f.Controls.Add(L("Tipo de evento")); evKind = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300, AccessibleName = "Tipo de evento" };
+            evKind.Items.AddRange(new object[] { "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque" }); evKind.SelectedIndex = 0; f.Controls.Add(evKind);
+            f.Controls.Add(L("Archivo de audio (no hace falta para Hora ni Bloque)")); var rf = Row(); evFile = T("Archivo del evento", "", 520); rf.Controls.Add(evFile);
+            rf.Controls.Add(B("E&xaminar", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) evFile.Text = dlg.FileName; })); f.Controls.Add(rf);
+            f.Controls.Add(L("Archivos del bloque, en orden (solo para Bloque)")); evBlock = new ListBox { Width = 700, Height = 90, IntegralHeight = false, AccessibleName = "Archivos del bloque" }; f.Controls.Add(evBlock);
+            var rbk = Row();
+            rbk.Controls.Add(B("Agregar archivo al &bloque", (o, e) => { using (var dlg = new OpenFileDialog { Multiselect = true, Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) foreach (var x in dlg.FileNames) evBlock.Items.Add(x); }));
+            rbk.Controls.Add(B("Quitar archivo del blo&que", (o, e) => { if (evBlock.SelectedIndex >= 0) evBlock.Items.RemoveAt(evBlock.SelectedIndex); }));
+            f.Controls.Add(rbk);
+            f.Controls.Add(L("Prioridad (un número mayor va primero)")); evPrio = N("Prioridad del evento", 0, 100, 0); evPrio.ValueChanged -= null; f.Controls.Add(evPrio);
+            evExacta = C("Exacta: suena justo a la hora, sin esperar", true, (o, e) => { }); evHab = C("Evento habilitado", true, (o, e) => { });
+            f.Controls.Add(evExacta); f.Controls.Add(evHab);
+            var rb = Row();
+            rb.Controls.Add(B("A&gregar como evento nuevo", (o, e) => SaveRule(false)));
+            rb.Controls.Add(B("&Guardar cambios de la evento elegido", (o, e) => SaveRule(true)));
+            rb.Controls.Add(B("&Quitar evento elegido", (o, e) => { if (editing != null) RemoveRule(editing); else Aviso("Elige primero un evento de la lista.", false); }));
+            f.Controls.Add(rb);
+            hourChk = C("Decir la hora cada hora en punto", false); halfChk = C("Decir la hora también y media", false);
+            f.Controls.Add(hourChk); f.Controls.Add(halfChk);
+            f.Controls.Add(L("Identificación de la emisora cada cuántos minutos (0 para apagar)")); idEvery = N("Identificación cada cuántos minutos", 0, 240, 0); f.Controls.Add(idEvery);
+            f.Controls.Add(L("Archivo de la identificación")); var ri = Row(); idFile = T("Archivo de la identificación", "", 520); ri.Controls.Add(idFile);
+            ri.Controls.Add(B("Exa&minar identificación", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) idFile.Text = dlg.FileName; })); f.Controls.Add(ri);
+            InitPlan();
+            return p;
+        }
+
+        void InitPlan()
+        {
+            plan.EstaLibre = () => !eng.Jingle.Active;
+            plan.Aviso += s => Aviso(s, false);
+            plan.Disparar += (r, files) => { var fl = new List<string>(files); try { BeginInvoke((Action)(() => FireRule(r, fl))); } catch { } };
+            try
+            {
+                if (File.Exists(PlanRuta)) { foreach (var pr in plan.CargarArchivo(PlanRuta)) Aviso("Planificador: " + pr, false); }
+                else
+                {
+                    foreach (var x in cfg.Events) try { plan.Agregar(new ReglaProgramacion { Hora = x.Time, Dias = x.Days, Tipo = x.Kind == "Identificación" ? "Identificacion" : x.Kind, Archivo = x.File, Exacta = true }); } catch { }
+                    cfg.Events.Clear();
+                }
+            }
+            catch (Exception ex) { Aviso("No se pudo leer la programación: " + ex.Message, false); }
+            ReloadRules(); if (PlanActivo()) plan.Iniciar();
+        }
+
+        void FireRule(ReglaProgramacion r, List<string> files)
+        {
+            disparados.Add(ClaveDisp(r));
+            string t = Planificador.NormalizarTipo(r.Tipo);
+            if (t == "Hora") { SpeakTime(); return; }
+            foreach (var fl in files)
+            {
+                if (t == "Auxiliar") eng.Aux.Enqueue(fl); else eng.Jingle.Enqueue(fl);
+            }
+            Aviso("Planificador: " + Planificador.Describir(r), false);
+        }
+
+        void ReloadRules()
+        {
+            var all = plan.Reglas.OrderBy(r => r.Hora).ToArray();
+            for (int i = 0; i < TipoNombres.Length; i++)
+            {
+                schedRows[i].Clear(); schedLists[i].Items.Clear();
+                foreach (var r in all) if (i == 0 || Planificador.NormalizarTipo(r.Tipo) == TipoNombres[i]) { schedRows[i].Add(r); schedLists[i].Items.Add(r.Hora + ", " + Planificador.Describir(r) + (r.Habilitada ? "" : " (deshabilitada)")); }
+            }
+        }
+        void SavePlan() { try { Directory.CreateDirectory(Ajustes.Dir); plan.GuardarArchivo(PlanRuta); } catch (Exception ex) { Aviso("No se pudo guardar la programación: " + ex.Message, false); } }
+
+        void LoadRule(ReglaProgramacion r)
+        {
+            editing = r; evTime.Text = r.Hora; int d = r.Dias == 0 ? 127 : r.Dias;
+            for (int i = 0; i < 7; i++) evDay[i].Checked = (d & (1 << i)) != 0;
+            string t = Planificador.NormalizarTipo(r.Tipo); int ix = evKind.Items.IndexOf(t); if (ix >= 0) evKind.SelectedIndex = ix;
+            evFile.Text = r.Archivo ?? ""; evBlock.Items.Clear(); if (r.Archivos != null) foreach (var x in r.Archivos) evBlock.Items.Add(x);
+            evPrio.Value = Math.Max(0, Math.Min(100, r.Prioridad)); evExacta.Checked = r.Exacta; evHab.Checked = r.Habilitada;
+        }
+        void SaveRule(bool replace)
+        {
+            TimeSpan ts; if (!TimeSpan.TryParse(evTime.Text.Trim(), out ts) || ts.TotalHours >= 24) { Aviso("La hora no es válida. Escríbela así: 09:30.", false); return; }
+            int mask = 0; for (int i = 0; i < 7; i++) if (evDay[i].Checked) mask |= 1 << i;
+            if (mask == 0) { Aviso("Marca al menos un día.", false); return; }
+            if (replace && editing == null) { Aviso("Elige primero un evento de la lista.", false); return; }
+            var r = new ReglaProgramacion { Hora = ts.ToString(@"hh\:mm"), Dias = mask, Tipo = Convert.ToString(evKind.SelectedItem), Archivo = evFile.Text.Trim(), Prioridad = (int)evPrio.Value, Exacta = evExacta.Checked, Habilitada = evHab.Checked };
+            foreach (var x in evBlock.Items) r.Archivos.Add(Convert.ToString(x));
+            try
+            {
+                plan.Agregar(r);
+                if (replace) plan.Quitar(editing);
+                editing = r; SavePlan(); ReloadRules(); Aviso(replace ? "Evento guardado." : "Evento agregado.", true);
+            }
+            catch (Exception ex) { Aviso("No se pudo guardar el evento: " + ex.Message, true); }
+        }
+        void RemoveRule(ReglaProgramacion r) { plan.Quitar(r); if (editing == r) editing = null; SavePlan(); ReloadRules(); Aviso("Evento quitado.", true); }
+
+        TabPage MicPage()
+        {
+            var p = Page("Micrófonos"); var f = Col(p);
+            for (int q = 0; q < 4; q++)
+            {
+                int k = q; string nm = "Micrófono " + (q + 1);
+                f.Controls.Add(L(nm + ": dispositivo")); var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 520, AccessibleName = "Dispositivo del " + nm.ToLower() };
+                cb.Items.Add("(Ninguno)"); cb.Items.Add("(Predeterminado de Windows)");
+                for (int i = 0; i < WaveInEvent.DeviceCount; i++) cb.Items.Add(WaveInEvent.GetCapabilities(i).ProductName);
+                micDevs[q] = cb; f.Controls.Add(cb);
+                var r = Row();
+                var op = C(nm + " al &aire (Control, Mayúsculas y " + (q + 1) + ")", false, (o, e) => { eng.Mics[k].Open = micOpens[k].Checked; if (!loading) { if (micOpens[k].Checked) voiceChk.Checked = true; else if (!eng.MicAnyOpen) voiceChk.Checked = false; } Aviso(nm + (micOpens[k].Checked ? " al aire." : " cerrado."), false); });
+                op.AccessibleName = nm + " al aire"; micOpens[q] = op; r.Controls.Add(op);
+                r.Controls.Add(L("Ganancia (0 a 300)")); micGains[q] = N("Ganancia del " + nm.ToLower() + ", de 0 a 300", 0, 300, 100); r.Controls.Add(micGains[q]);
+                f.Controls.Add(r);
+            }
+            voiceChk = C("Atenuador por &voz (tecla M): baja la música cuando alguien habla en un micrófono abierto", false, (o, e) => { ApplyAll(); Aviso(voiceChk.Checked ? "Atenuador por voz activado." : "Atenuador por voz apagado.", true); });
+            f.Controls.Add(voiceChk);
+            f.Controls.Add(L("Umbral de voz en decibeles, de -70 (muy sensible) a -10 (solo voz fuerte)")); voiceDb = N("Umbral del atenuador por voz en decibeles", -70, -10, -35); f.Controls.Add(voiceDb);
+            voiceChk = C("Atenuador por &voz (tecla M): baja la música solo cuando alguien habla", false, (o, e) => { ApplyAll(); Aviso(voiceChk.Checked ? "Atenuador por voz activado." : "Atenuador por voz apagado.", true); });
+            f.Controls.Add(voiceChk);
+            f.Controls.Add(L("Umbral de voz en decibeles, de -70 (muy sensible) a -10 (solo voz fuerte)")); voiceDb = N("Umbral del atenuador por voz en decibeles", -70, -10, -35); f.Controls.Add(voiceDb);
+            f.Controls.Add(B("&Aplicar dispositivos de micrófono", (o, e) => { ApplyAll(); ApplyMic(); }));
+            duckMic = C("Bajar la música mientras el micrófono está al aire", true); f.Controls.Add(duckMic);
+            f.Controls.Add(L("Nivel al que baja la música, en porcentaje (0 a 100)")); duckPct = N("Nivel de la música al bajar, porcentaje", 0, 100, 25); f.Controls.Add(duckPct);
+            return p;
+        }
+
+        void RefreshDevices()
+        {
+            devNames.Clear(); devNames.Add("(Ninguna)"); devNames.Add("(Predeterminada de Windows)");
+            for (int i = 0; i < WaveOut.DeviceCount; i++) devNames.Add(WaveOut.GetCapabilities(i).ProductName);
+        }
+        int DevNumber(string name)
+        {
+            if (name == "(Ninguna)" || string.IsNullOrEmpty(name)) return -2;
+            if (name.StartsWith("(Predeterminada")) return -1;
+            for (int i = 0; i < WaveOut.DeviceCount; i++) if (WaveOut.GetCapabilities(i).ProductName == name) return i;
+            return -2;
+        }
+
+        // ---------- efectos VST (cadenas por micrófono y principal) ----------
+        ComboBox vstChain; ListBox lbVst; TextBox vstState;
+        static readonly string[] CadIds = { "mic1", "mic2", "mic3", "mic4", "master" };
+        static readonly string[] CadNom = { "Micrófono 1", "Micrófono 2", "Micrófono 3", "Micrófono 4", "Salida principal" };
+        TabPage VstPage()
+        {
+            var p = Page("Plugins"); var f = Col(p);
+            f.Controls.Add(L("Cadena de efectos"));
+            vstChain = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 320, AccessibleName = "Cadena de efectos" }; vstChain.Items.AddRange(CadNom); vstChain.SelectedIndex = 4;
+            vstChain.SelectedIndexChanged += (o, e) => ReloadVst(); f.Controls.Add(vstChain);
+            f.Controls.Add(L("Plugins de la cadena, en orden de proceso")); lbVst = new ListBox { Width = 760, Height = 170, IntegralHeight = false, AccessibleName = "Plugins de la cadena" }; f.Controls.Add(lbVst);
+            lbVst.KeyDown += (o, e) => { if (e.KeyCode == Keys.Delete) { VstRemove(); e.Handled = true; } else if (e.KeyCode == Keys.O && !e.Control) { VstAdd(); e.SuppressKeyPress = true; } };
+            var r = Row();
+            r.Controls.Add(B("&Agregar plugin", (o, e) => VstAdd()));
+            r.Controls.Add(B("&Quitar plugin", (o, e) => VstRemove()));
+            r.Controls.Add(B("Su&bir en la cadena", (o, e) => VstMove(-1)));
+            r.Controls.Add(B("Ba&jar en la cadena", (o, e) => VstMove(1)));
+            r.Controls.Add(B("&Bypass del plugin elegido", (o, e) => VstBypass()));
+            r.Controls.Add(B("Abrir &ventana del plugin", (o, e) => Aviso("Todavía no se puede abrir la ventana del plugin: el anfitrión de plugins aún no está instalado en esta versión.", true)));
+            f.Controls.Add(r);
+            vstState = RO("Estado de los plugins", 90);
+            vstState.Text = "Esta versión guarda las cadenas pero todavía no procesa audio con plugins. Solo se aceptan plugins VST2 (.dll). Los plugins VST3 todavía no son compatibles. Un plugin que falle nunca debe cortar la emisión.";
+            f.Controls.Add(L("Estado")); f.Controls.Add(vstState);
+            ReloadVst();
+            return p;
+        }
+        string VstId { get { return CadIds[Math.Max(0, vstChain.SelectedIndex)]; } }
+        List<VstItem> VstCur() { return cfg.Vst.Where(x => x.Cadena == VstId).ToList(); }
+        void ReloadVst()
+        {
+            int s = lbVst.SelectedIndex; lbVst.Items.Clear();
+            foreach (var x in VstCur()) lbVst.Items.Add(Path.GetFileNameWithoutExtension(x.Ruta) + (x.Bypass ? ", en bypass" : ", activo") + ", sin procesar todavía");
+            if (lbVst.Items.Count > 0) lbVst.SelectedIndex = Math.Max(0, Math.Min(s, lbVst.Items.Count - 1));
+        }
+        void VstAdd()
+        {
+            using (var dlg = new OpenFileDialog { Filter = "Plugins VST2|*.dll|Todos los archivos|*.*", Title = "Elegir plugin VST2" })
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                if (!dlg.FileName.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)) { Aviso("Solo se aceptan plugins VST2, archivos .dll. Los VST3 todavía no son compatibles.", true); return; }
+                cfg.Vst.Add(new VstItem { Cadena = VstId, Ruta = dlg.FileName }); cfg.Guardar(); ReloadVst(); lbVst.SelectedIndex = lbVst.Items.Count - 1; Aviso("Plugin agregado a " + CadNom[vstChain.SelectedIndex] + ". Todavía no procesa audio.", true);
+            }
+        }
+        VstItem VstSel() { var l = VstCur(); int i = lbVst.SelectedIndex; return i >= 0 && i < l.Count ? l[i] : null; }
+        void VstRemove() { var x = VstSel(); if (x == null) { Aviso("Elige primero un plugin.", true); return; } cfg.Vst.Remove(x); cfg.Guardar(); ReloadVst(); Aviso("Plugin quitado.", true); }
+        void VstBypass() { var x = VstSel(); if (x == null) { Aviso("Elige primero un plugin.", true); return; } x.Bypass = !x.Bypass; cfg.Guardar(); ReloadVst(); Aviso(x.Bypass ? "Bypass activado." : "Bypass desactivado.", true); }
+        void VstMove(int d)
+        {
+            var l = VstCur(); int i = lbVst.SelectedIndex; int j = i + d; if (i < 0 || j < 0 || j >= l.Count) return;
+            int a = cfg.Vst.IndexOf(l[i]), b = cfg.Vst.IndexOf(l[j]); var t = cfg.Vst[a]; cfg.Vst[a] = cfg.Vst[b]; cfg.Vst[b] = t;
+            cfg.Guardar(); ReloadVst(); lbVst.SelectedIndex = j; Aviso("Plugin movido a la posición " + (j + 1) + ".", true);
+        }
+
+        // ---------- entradas remotas, retransmision y DTMF ----------
+        ListBox lbSrc, lbTone; ComboBox srcKind, srcDev, toneKey; TextBox srcName, srcUrl, toneFile, srcState; CheckBox srcDuck, srcOpen;
+        readonly Dictionary<IFuenteAudio, WaveInEvent> caps = new Dictionary<IFuenteAudio, WaveInEvent>();
+
+        TabPage RemotePage()
+        {
+            var p = Page("Entradas remotas"); var f = Col(p);
+            f.Controls.Add(L("Fuentes activas (hasta 10, entre entradas y retransmisiones)")); lbSrc = new ListBox { Width = 760, Height = 130, AccessibleName = "Fuentes activas", IntegralHeight = false }; f.Controls.Add(lbSrc);
+            f.Controls.Add(L("Tipo de fuente")); srcKind = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 420, AccessibleName = "Tipo de fuente" };
+            srcKind.Items.AddRange(new object[] { "Retransmisión de una emisora por internet", "Entrada de audio de un dispositivo" }); srcKind.SelectedIndex = 0; f.Controls.Add(srcKind);
+            f.Controls.Add(L("Nombre de la fuente")); srcName = T("Nombre de la fuente", "Fuente 1", 300); f.Controls.Add(srcName);
+            f.Controls.Add(L("Dirección de la emisora, empieza con http o https (solo para retransmisión)")); srcUrl = T("Dirección de la emisora a retransmitir", "https://", 520); f.Controls.Add(srcUrl);
+            f.Controls.Add(L("Dispositivo de entrada (solo para entrada de audio)")); srcDev = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 520, AccessibleName = "Dispositivo de entrada de la fuente" };
+            srcDev.Items.Add("(Predeterminado de Windows)"); for (int i = 0; i < WaveInEvent.DeviceCount; i++) srcDev.Items.Add(WaveInEvent.GetCapabilities(i).ProductName); srcDev.SelectedIndex = 0; f.Controls.Add(srcDev);
+            srcDuck = C("Bajar la música mientras esta fuente suena", false, (o, e) => { }); f.Controls.Add(srcDuck);
+            var r = Row();
+            r.Controls.Add(B("A&gregar fuente", (o, e) => AddSource(srcKind.SelectedIndex, srcName.Text.Trim(), srcKind.SelectedIndex == 0 ? srcUrl.Text.Trim() : Convert.ToString(srcDev.SelectedItem), srcDuck.Checked, true)));
+            r.Controls.Add(B("&Quitar fuente", (o, e) => RemoveSource()));
+            r.Controls.Add(B("&Iniciar retransmisión", (o, e) => StartRelay()));
+            r.Controls.Add(B("&Detener retransmisión", (o, e) => StopRelay()));
+            f.Controls.Add(r);
+            srcOpen = C("La fuente seleccionada está al &aire", false, (o, e) => { var s = SelSrc(); if (s != null) { s.Abierta = srcOpen.Checked; Aviso(s.Nombre + (s.Abierta ? " al aire." : " cerrada."), false); } });
+            f.Controls.Add(srcOpen);
+            lbSrc.SelectedIndexChanged += (o, e) => { var s = SelSrc(); if (s != null) { srcOpen.CheckedChanged -= null; srcOpen.Checked = s.Abierta; } };
+            f.Controls.Add(B("&Estado de las fuentes", (o, e) => { Aviso(eng.Sources.DescribirEstado(), false); }));
+            srcState = RO("Estado de las fuentes", 70); f.Controls.Add(srcState);
+            f.Controls.Add(L("Tonos DTMF: cada tecla que llegue por una fuente puede disparar un jingle"));
+            lbTone = new ListBox { Width = 760, Height = 90, AccessibleName = "Teclas DTMF asignadas", IntegralHeight = false }; f.Controls.Add(lbTone);
+            toneKey = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 100, AccessibleName = "Tecla DTMF" }; foreach (char c in DetectorDtmf.TeclasValidas) toneKey.Items.Add(c.ToString()); toneKey.SelectedIndex = 0;
+            f.Controls.Add(L("Tecla")); f.Controls.Add(toneKey);
+            f.Controls.Add(L("Archivo del jingle de esa tecla")); var rt = Row(); toneFile = T("Archivo del jingle de la tecla", "", 520); rt.Controls.Add(toneFile);
+            rt.Controls.Add(B("Examina&r jingle", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) toneFile.Text = dlg.FileName; })); f.Controls.Add(rt);
+            var rb = Row();
+            rb.Controls.Add(B("Asignar &tecla", (o, e) => { if (!File.Exists(toneFile.Text)) { Aviso("Elige un archivo que exista.", false); return; } char c = Convert.ToString(toneKey.SelectedItem)[0]; eng.Disparador.Asignar(c, toneFile.Text); SaveTones(); Aviso("Tecla " + c + " asignada.", false); }));
+            rb.Controls.Add(B("Quitar tec&la", (o, e) => { char c = Convert.ToString(toneKey.SelectedItem)[0]; eng.Disparador.Quitar(c); SaveTones(); Aviso("Tecla " + c + " quitada.", false); }));
+            f.Controls.Add(rb);
+            foreach (var t in cfg.Tonos) { var x = t.Split(new[] { '|' }, 2); if (x.Length == 2 && x[0].Length == 1) try { eng.Disparador.Asignar(x[0][0], x[1]); } catch { } }
+            ReloadTones();
+            foreach (var s in cfg.Fuentes) { var x = s.Split('|'); if (x.Length >= 4) AddSource(x[0] == "R" ? 0 : 1, x[1], x[2], x[3] == "1", false); }
+            return p;
+        }
+        Retransmision RelayTarget() { var s = SelSrc() as Retransmision; if (s != null) return s; foreach (var x in eng.Sources.Fuentes) { var r = x as Retransmision; if (r != null) return r; } return null; }
+        void StartRelay()
+        {
+            var r = RelayTarget(); if (r == null) { Aviso("No hay ninguna retransmisión. Agrega una fuente de tipo retransmisión.", true); return; }
+            try { r.Iniciar(); Aviso("Iniciando retransmisión " + r.Nombre + ".", true); } catch (Exception ex) { Aviso("No se pudo iniciar: " + ex.Message, true); }
+        }
+        void StopRelay()
+        {
+            var r = RelayTarget(); if (r == null) { Aviso("No hay ninguna retransmisión.", true); return; }
+            r.Detener(); Aviso("Retransmisión " + r.Nombre + " detenida.", true);
+        }
+        IFuenteAudio SelSrc() { int i = lbSrc == null ? -1 : lbSrc.SelectedIndex; var a = eng.Sources.Fuentes; return i >= 0 && i < a.Length ? a[i] : null; }
+        void ReloadTones() { lbTone.Items.Clear(); foreach (char c in DetectorDtmf.TeclasValidas) { var a = eng.Disparador.Obtener(c); if (a != null) lbTone.Items.Add("Tecla " + c + ": " + Path.GetFileName(a)); } }
+        void SaveTones() { cfg.Tonos.Clear(); foreach (char c in DetectorDtmf.TeclasValidas) { var a = eng.Disparador.Obtener(c); if (a != null) cfg.Tonos.Add(c + "|" + a); } cfg.Guardar(); ReloadTones(); }
+        void SaveSources() { cfg.Fuentes.Clear(); foreach (var s in eng.Sources.Fuentes) { var r = s as Retransmision; var m = s as IMarcaDucking; string d = m != null && m.Ducking ? "1" : "0"; if (r != null) cfg.Fuentes.Add("R|" + r.Nombre + "|" + r.Url + "|" + d); else if (srcDevOf.ContainsKey(s)) cfg.Fuentes.Add("E|" + s.Nombre + "|" + srcDevOf[s] + "|" + d); } cfg.Guardar(); }
+        readonly Dictionary<IFuenteAudio, string> srcDevOf = new Dictionary<IFuenteAudio, string>();
+        void RefreshSrcList() { lbSrc.Items.Clear(); foreach (var s in eng.Sources.Fuentes) lbSrc.Items.Add(s.Nombre + (s.Abierta ? ", al aire" : ", cerrada") + (s.Activa ? ", recibiendo audio" : ", sin audio")); }
+        void AddSource(int kind, string name, string target, bool duck, bool save)
+        {
+            try
+            {
+                if (name.Length == 0) { Aviso("Escribe un nombre para la fuente.", false); return; }
+                if (eng.Sources.Cantidad >= MezcladorEntradas.MaximoFuentes) { Aviso("Ya hay 10 fuentes.", false); return; }
+                if (kind == 0)
+                {
+                    if (target.IndexOf("://", StringComparison.Ordinal) < 0) target = "http://" + target;
+                    if (!target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !target.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) { Aviso("La dirección debe empezar con http:// o https://", false); return; }
+                    var r = new Retransmision(name, target) { Reconectar = true, Ducking = duck, Abierta = false }; r.Aviso += s => Aviso(name + ": " + s, true);
+                    eng.Sources.Agregar(r);
+                }
+                else
+                {
+                    var en = new EntradaRemota(name) { Ducking = duck, Abierta = false }; en.Aviso += s => Aviso(name + ": " + s, false);
+                    int dev = -1; if (!target.StartsWith("(Predeterminado")) for (int i = 0; i < WaveInEvent.DeviceCount; i++) if (WaveInEvent.GetCapabilities(i).ProductName == target) { dev = i; break; }
+                    var wi = new WaveInEvent { DeviceNumber = dev, WaveFormat = new WaveFormat(44100, 16, 2), BufferMilliseconds = 40 };
+                    wi.DataAvailable += (o, a) => { try { en.Alimentar(a.Buffer, a.BytesRecorded, wi.WaveFormat); } catch { } };
+                    eng.Sources.Agregar(en); en.Iniciar(); wi.StartRecording(); caps[en] = wi; srcDevOf[en] = target;
+                }
+                RefreshSrcList(); if (save) { SaveSources(); Aviso(kind == 0 ? "Fuente agregada. Usa Iniciar retransmisión y luego márcala al aire." : "Fuente agregada, cerrada. Márcala al aire para que suene.", false); }
+            }
+            catch (Exception ex) { Aviso("No se pudo agregar la fuente: " + ex.Message, false); }
+        }
+        void RemoveSource()
+        {
+            var s = SelSrc(); if (s == null) return;
+            try { s.Detener(); } catch { }
+            WaveInEvent w; if (caps.TryGetValue(s, out w)) { try { w.StopRecording(); w.Dispose(); } catch { } caps.Remove(s); }
+            eng.Sources.Quitar(s); srcDevOf.Remove(s); RefreshSrcList(); SaveSources(); Aviso("Fuente quitada.", false);
+        }
+
+        TabPage OutPage()
+        {
+            var p = Page("Salidas de audio"); var f = Col(p);
+            f.Controls.Add(L("Volumen general de la emisión (0 a 100)")); master = N("Volumen general, de 0 a 100", 0, 100, 100); f.Controls.Add(master);
+            for (int i = 0; i < 4; i++)
+            {
+                int k = i;
+                f.Controls.Add(L("Salida " + (i + 1) + ": dispositivo"));
+                outDev[i] = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 520, AccessibleName = "Dispositivo de la salida " + (i + 1) };
+                foreach (var n in devNames) outDev[i].Items.Add(n); f.Controls.Add(outDev[i]);
+                var r = Row(); outVol[i] = N("Volumen de la salida " + (i + 1) + ", de 0 a 100", 0, 100, 100);
+                r.Controls.Add(L("Volumen (0 a 100)")); r.Controls.Add(outVol[i]);
+                outMute[i] = C("Silenciar esta salida cuando el micrófono esté al aire", i > 0); r.Controls.Add(outMute[i]); f.Controls.Add(r);
+            }
+            f.Controls.Add(B("A&plicar salidas", (o, e) => { ApplyAll(); ApplyOutputs(); }));
+            return p;
+        }
+
+        TabPage RecPage()
+        {
+            var p = Page("Grabación"); var f = Col(p);
+            f.Controls.Add(L("Formato")); recFmt = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Formato de grabación" }; recFmt.Items.AddRange(new object[] { "MP3", "WAV" }); recFmt.SelectedIndex = 0; recFmt.SelectedIndexChanged += (o, e) => ApplyAll(); f.Controls.Add(recFmt);
+            f.Controls.Add(L("Calidad MP3 en kbps (64 a 320)")); recKbps = N("Calidad MP3 en kbps", 64, 320, 128, 0, 32); f.Controls.Add(recKbps);
+            f.Controls.Add(L("Dividir en archivos cada cuántos minutos (0 para un solo archivo)")); recSplit = N("Dividir cada cuántos minutos", 0, 600, 0); f.Controls.Add(recSplit);
+            f.Controls.Add(L("Carpeta de las grabaciones")); var r = Row(); recFolder = T("Carpeta de grabaciones", "", 520); r.Controls.Add(recFolder);
+            r.Controls.Add(B("Elegir &carpeta", (o, e) => { using (var dlg = new FolderBrowserDialog()) if (dlg.ShowDialog(this) == DialogResult.OK) recFolder.Text = dlg.SelectedPath; })); f.Controls.Add(r);
+            var rb = Row();
+            rb.Controls.Add(B("&Iniciar grabación", (o, e) => { ApplyAll(); if (eng.Rec.Running) return; eng.Rec.Begin(); }));
+            rb.Controls.Add(B("&Detener grabación", (o, e) => { eng.Rec.End(); }));
+            f.Controls.Add(rb);
+            recState = RO("Estado de la grabación"); recState.Text = "No se está grabando."; f.Controls.Add(L("Estado")); f.Controls.Add(recState);
+            return p;
+        }
+
+        TabPage StreamPage()
+        {
+            var p = Page("Transmisión"); var f = Col(p);
+            f.Controls.Add(L("Tipo de servidor")); stKind = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300, AccessibleName = "Tipo de servidor" }; stKind.Items.AddRange(new object[] { "Icecast", "Shoutcast", "Shoutcast v2" }); stKind.SelectedIndex = 0; stKind.SelectedIndexChanged += (o, e) => ApplyAll(); f.Controls.Add(stKind);
+            f.Controls.Add(L("Servidor, sin http, por ejemplo radio.ejemplo.com")); stHost = T("Servidor", ""); f.Controls.Add(stHost);
+            f.Controls.Add(L("Puerto")); stPort = N("Puerto", 1, 65535, 8000); f.Controls.Add(stPort);
+            f.Controls.Add(L("Punto de montaje, solo para Icecast, por ejemplo /stream")); stMount = T("Punto de montaje", "/stream"); f.Controls.Add(stMount);
+            f.Controls.Add(L("Usuario para Icecast. Para Shoutcast versión 2, aquí va el número del flujo, por ejemplo 1")); stUser = T("Usuario de Icecast, o número de flujo de Shoutcast versión 2", "source"); f.Controls.Add(stUser);
+            f.Controls.Add(L("Contraseña de la transmisión")); stPass = T("Contraseña de la transmisión", "", 460, true); f.Controls.Add(stPass);
+            stSsl = C("Usar conexión segura (solo Icecast)", false); f.Controls.Add(stSsl);
+            f.Controls.Add(L("Nombre de la emisora")); stName = T("Nombre de la emisora", "Ol Producciones"); f.Controls.Add(stName);
+            f.Controls.Add(L("Género")); stGenre = T("Género", "Variado"); f.Controls.Add(stGenre);
+            f.Controls.Add(L("Página web")); stUrl = T("Página web", "https://olproducciones.com"); f.Controls.Add(stUrl);
+            f.Controls.Add(L("Calidad en kbps (64 a 320)")); stKbps = N("Calidad en kbps", 64, 320, 128, 0, 32); f.Controls.Add(stKbps);
+            stAuto = C("Conectar solo al abrir el programa", false); f.Controls.Add(stAuto);
+            var r = Row(); r.Controls.Add(B("&Conectar", (o, e) => ConnectStream())); r.Controls.Add(B("&Desconectar", (o, e) => { eng.Strm.End(); stState.Text = "Desconectado."; })); f.Controls.Add(r);
+            stState = RO("Estado de la transmisión"); stState.Text = "Desconectado."; f.Controls.Add(L("Estado")); f.Controls.Add(stState);
+            f.Controls.Add(L("Si la conexión se pierde, el programa reintenta solo cada pocos segundos hasta que vuelve."));
+            return p;
+        }
+        void ConnectStream()
+        {
+            ApplyAll();
+            if (eng.Strm.Host.Length == 0) { Aviso("Escribe primero el servidor de la transmisión.", false); return; }
+            if (eng.Strm.Running) { Aviso("Ya está conectado o reintentando.", false); return; }
+            eng.Strm.Begin();
+        }
+
+        TabPage MonitorPage()
+        {
+            var p = Page("Monitor y silencio"); var f = Col(p);
+            levels = RO("Niveles de la emisión", 90); f.Controls.Add(L("Niveles de la emisión (se actualizan cada medio segundo)")); f.Controls.Add(levels);
+            silOn = C("Avisar si hay silencio en la emisión", true); f.Controls.Add(silOn);
+            f.Controls.Add(L("Se considera silencio por debajo de estos decibeles (por ejemplo -55)")); silDb = N("Umbral de silencio en decibeles", -90, -10, -55); f.Controls.Add(silDb);
+            f.Controls.Add(L("Avisar después de cuántos segundos de silencio")); silSecs = N("Segundos de silencio antes de avisar", 3, 600, 15); f.Controls.Add(silSecs);
+            f.Controls.Add(L("Archivo de emergencia que suena solo si hay silencio (opcional)")); var r = Row(); silFile = T("Archivo de emergencia", "", 520); r.Controls.Add(silFile);
+            r.Controls.Add(B("Elegir archivo de &emergencia", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) silFile.Text = dlg.FileName; })); f.Controls.Add(r);
+            f.Controls.Add(L("Las entradas remotas y el detector de tonos DTMF todavía no están en esta primera versión."));
+            return p;
+        }
+
+        // ---------- pisadores: 8 paginas de 10 espacios, teclas 1 a 0 ----------
+        string[] PisParts(int i) { var x = cfg.Pisadores[i].Split('|'); return x; }
+        string PisNombre(int i) { return PisParts(i)[0]; }
+        string PisArchivo(int i) { var x = PisParts(i); return x.Length > 1 ? x[1] : ""; }
+        int PisVol(int i) { var x = PisParts(i); int v; return x.Length > 2 && int.TryParse(x[2], out v) ? Math.Max(0, Math.Min(150, v)) : 100; }
+        void PisSet(int i, string n, string f, int v) { cfg.Pisadores[i] = n.Replace("|", " ") + "|" + f + "|" + v; cfg.Guardar(); }
+        void PisPlay(int page, int slot)
+        {
+            int i = page * 10 + slot; string f = PisArchivo(i); string n = PisNombre(i);
+            if (f.Length == 0) { Aviso("El espacio " + (slot + 1) + " de la página " + (page + 1) + " está vacío.", true); return; }
+            if (!File.Exists(f)) { Aviso("No se encontró el archivo del pisador " + (n.Length > 0 ? n : (slot + 1).ToString()) + ".", true); return; }
+            eng.Overlay.Stop(); eng.Overlay.Volume = PisVol(i) / 100f; eng.Overlay.Enqueue(f);
+            Aviso("Pisador " + (n.Length > 0 ? n : Path.GetFileName(f)), false);
+        }
+        readonly Dictionary<int, List<int>> pisBolsa = new Dictionary<int, List<int>>();
+        readonly Random rnd = new Random();
+        void PisAzar(int page)
+        {
+            List<int> bolsa; if (!pisBolsa.TryGetValue(page, out bolsa)) { bolsa = new List<int>(); pisBolsa[page] = bolsa; }
+            if (bolsa.Count == 0) { for (int i = 0; i < 10; i++) if (PisArchivo(page * 10 + i).Length > 0) bolsa.Add(i); for (int i = bolsa.Count - 1; i > 0; i--) { int j = rnd.Next(i + 1); var t = bolsa[i]; bolsa[i] = bolsa[j]; bolsa[j] = t; } }
+            if (bolsa.Count == 0) { Aviso("La página " + (page + 1) + " no tiene pistas.", true); return; }
+            int s = bolsa[0]; bolsa.RemoveAt(0); PisPlay(page, s);
+        }
+        Form Dlg(string title, int w, int h) { return new Form { Text = title, AccessibleName = title, StartPosition = FormStartPosition.CenterParent, Size = new Size(w, h), Font = Font, KeyPreview = true, ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false }; }
+        // Editor de un pisador: nombre, archivo y volumen. Devuelve false si se cancela.
+        bool EditarPisador(IWin32Window owner, string titulo, ref string nombre, ref string archivo, ref int vol)
+        {
+            using (var f = Dlg(titulo, 640, 330))
+            {
+                var tn = new TextBox { Left = 12, Top = 34, Width = 600, Text = nombre, AccessibleName = "Nombre del pisador" };
+                var tf = new TextBox { Left = 12, Top = 92, Width = 480, Text = archivo, ReadOnly = true, AccessibleName = "Archivo de audio del pisador" };
+                var bf = new Button { Text = "&Elegir archivo", Left = 500, Top = 90, Width = 120, Height = 34, AccessibleName = "Elegir archivo" };
+                bf.Click += (o, e) => { using (var d = new OpenFileDialog { Filter = Filtro }) if (d.ShowDialog(f) == DialogResult.OK) { tf.Text = d.FileName; if (tn.Text.Trim().Length == 0) tn.Text = Path.GetFileNameWithoutExtension(d.FileName); } };
+                var nv = new NumericUpDown { Left = 12, Top = 150, Width = 120, Minimum = 0, Maximum = 150, Value = Math.Max(0, Math.Min(150, vol)), AccessibleName = "Volumen del pisador, de 0 a 150, 100 es normal" };
+                var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Left = 12, Top = 210, Width = 140, Height = 40, AccessibleName = "Aceptar" };
+                var no = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Left = 164, Top = 210, Width = 140, Height = 40, AccessibleName = "Cancelar" };
+                f.Controls.AddRange(new Control[] { new Label { Text = "&Nombre del pisador", Left = 12, Top = 10, AutoSize = true }, tn, new Label { Text = "Archivo de audio", Left = 12, Top = 68, AutoSize = true }, tf, bf, new Label { Text = "&Volumen (0 a 150, 100 es normal)", Left = 12, Top = 126, AutoSize = true }, nv, ok, no });
+                f.AcceptButton = ok; f.CancelButton = no;
+                // las etiquetas con & no mueven el foco a un campo si no van antes en el orden; se fija el orden
+                tn.TabIndex = 0; tf.TabIndex = 1; bf.TabIndex = 2; nv.TabIndex = 3; ok.TabIndex = 4; no.TabIndex = 5;
+                while (true)
+                {
+                    if (f.ShowDialog(owner) != DialogResult.OK) return false;
+                    if (tf.Text.Length == 0) { Aviso("Falta elegir el archivo de audio.", true); continue; }
+                    nombre = tn.Text.Trim(); archivo = tf.Text; vol = (int)nv.Value; return true;
+                }
+            }
+        }
+        void OpenPisadores()
+        {
+            try { OpenPisadores2(); } finally { RefrescarCart(); }
+        }
+        void OpenPisadores2()
+        {
+            using (var dlg = new Form { Text = "Pisadores y efectos de sonido", AccessibleName = "Pisadores y efectos de sonido", StartPosition = FormStartPosition.CenterParent, Size = new Size(860, 620), Font = Font, KeyPreview = true, ShowInTaskbar = false })
+            {
+                int page = 0;
+                var pg = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300, AccessibleName = "Página de pisadores y efectos", Dock = DockStyle.Top };
+                Func<int, string> pgNom = i => { string n = G("pisPag" + i, ""); return n.Length > 0 ? n : "Página " + (i + 1); };
+                for (int i = 0; i < 8; i++) pg.Items.Add((i + 1) + " - " + pgNom(i)); pg.SelectedIndex = 0;
+                var nomBox = new TextBox { Dock = DockStyle.Top, Text = pgNom(0), AccessibleName = "Nombre de la página" }; var nomLab = new Label { Dock = DockStyle.Top, Text = "&Nombre de la página", AutoSize = true };
+                nomBox.Leave += (o, e) => { string t = nomBox.Text.Trim().Replace("|", " "); S("pisPag" + page, t == "Página " + (page + 1) ? "" : t); int sx = pg.SelectedIndex; pg.Items[page] = (page + 1) + " - " + pgNom(page); };
+                var lb = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false, AccessibleName = "Espacios de la página. Teclas 1 a 0 reproducen" };
+                var help = new Label { Dock = DockStyle.Bottom, Height = 100, Text = "Los pisadores y los efectos de sonido son lo mismo: cada espacio guarda un audio con su nombre y su volumen. Teclas 1 a 9 y 0: reproducir el espacio 1 a 10. R: uno al azar de la página, sin repetir hasta agotarlos. Re Pág y Av Pág: cambiar de página. Espacio: detener. Insert: añadir. F2: editar. Suprimir: eliminar. Escape: cerrar." };
+                Action fill = () => { int s = lb.SelectedIndex; lb.Items.Clear(); for (int i = 0; i < 10; i++) { int ix = page * 10 + i; string n = PisNombre(ix), f = PisArchivo(ix); lb.Items.Add("Espacio " + ((i + 1) % 10) + ": " + (f.Length == 0 ? "vacío" : (n.Length > 0 ? n : Path.GetFileNameWithoutExtension(f)) + ", volumen " + PisVol(ix))); } lb.SelectedIndex = s >= 0 ? s : 0; };
+                pg.SelectedIndexChanged += (o, e) => { page = pg.SelectedIndex; nomBox.Text = pgNom(page); fill(); Aviso("Página " + (page + 1) + ", " + pgNom(page), true); };
+                Action añadir = () =>
+                {
+                    int s = lb.SelectedIndex < 0 ? 0 : lb.SelectedIndex;
+                    if (PisArchivo(page * 10 + s).Length > 0) { for (int k = 0; k < 10; k++) if (PisArchivo(page * 10 + k).Length == 0) { s = k; break; } }
+                    int ix = page * 10 + s; if (PisArchivo(ix).Length > 0) { Aviso("La página " + (page + 1) + " está llena. Cambia de página o elimina uno.", true); return; }
+                    string n = "", f = ""; int v = 100; if (EditarPisador(dlg, "Añadir pisador", ref n, ref f, ref v)) { PisSet(ix, n, f, v); fill(); lb.SelectedIndex = s; Aviso("Pisador añadido en el espacio " + ((s + 1) % 10) + ".", true); }
+                };
+                Action editar = () =>
+                {
+                    int s = lb.SelectedIndex; if (s < 0) return; int ix = page * 10 + s;
+                    if (PisArchivo(ix).Length == 0) { Aviso("Este espacio está vacío. Usa Añadir pisador.", true); return; }
+                    string n = PisNombre(ix), f = PisArchivo(ix); int v = PisVol(ix); if (EditarPisador(dlg, "Editar pisador", ref n, ref f, ref v)) { PisSet(ix, n, f, v); fill(); lb.SelectedIndex = s; Aviso("Pisador guardado.", true); }
+                };
+                Action eliminar = () =>
+                {
+                    int s = lb.SelectedIndex; if (s < 0) return; int ix = page * 10 + s;
+                    if (PisArchivo(ix).Length == 0) { Aviso("Este espacio ya está vacío.", true); return; }
+                    if (MessageBox.Show(dlg, "¿Eliminar el pisador " + PisNombre(ix) + "?", "Eliminar pisador", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    cfg.Pisadores[ix] = "||100"; cfg.Guardar(); fill(); lb.SelectedIndex = s; Aviso("Pisador eliminado.", true);
+                };
+                lb.KeyDown += (o, e) =>
+                {
+                    int s = lb.SelectedIndex; if (s < 0) return;
+                    if (e.KeyCode == Keys.Delete) { eliminar(); e.SuppressKeyPress = true; }
+                    else if (e.KeyCode == Keys.F2) { editar(); e.SuppressKeyPress = true; }
+                    else if (e.KeyCode == Keys.Insert) { añadir(); e.SuppressKeyPress = true; }
+                    else if (e.KeyCode == Keys.Enter) { PisPlay(page, s); e.SuppressKeyPress = true; }
+                };
+                dlg.KeyDown += (o, e) =>
+                {
+                    if (e.KeyCode == Keys.Escape) { dlg.Close(); return; }
+                    if (!(dlg.ActiveControl is ListBox)) return;
+                    if (e.KeyCode == Keys.PageDown && page < 7) { pg.SelectedIndex = page + 1; e.Handled = true; }
+                    else if (e.KeyCode == Keys.PageUp && page > 0) { pg.SelectedIndex = page - 1; e.Handled = true; }
+                    else if (e.KeyCode == Keys.R && !e.Control && !e.Alt) { PisAzar(page); e.Handled = true; e.SuppressKeyPress = true; }
+                    else if (e.KeyCode == Keys.Space && !e.Control) { eng.Overlay.Stop(); e.Handled = true; e.SuppressKeyPress = true; }
+                    else if (!e.Control && !e.Alt && !e.Shift)
+                    {
+                        int slot = e.KeyCode >= Keys.D1 && e.KeyCode <= Keys.D9 ? (int)e.KeyCode - (int)Keys.D1 : e.KeyCode == Keys.D0 ? 9 : e.KeyCode >= Keys.NumPad1 && e.KeyCode <= Keys.NumPad9 ? (int)e.KeyCode - (int)Keys.NumPad1 : e.KeyCode == Keys.NumPad0 ? 9 : -1;
+                        if (slot >= 0) { lb.SelectedIndex = slot; PisPlay(page, slot); e.Handled = true; e.SuppressKeyPress = true; }
+                    }
+                };
+                var bar = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 56, FlowDirection = FlowDirection.LeftToRight };
+                bar.Controls.Add(B("&Añadir pisador", (o, e) => añadir())); bar.Controls.Add(B("&Editar pisador", (o, e) => editar())); bar.Controls.Add(B("E&liminar pisador", (o, e) => eliminar()));
+                bar.Controls.Add(B("&Probar pisador (en emisión)", (o, e) => { int s = lb.SelectedIndex; if (s >= 0) PisPlay(page, s); }));
+                bar.Controls.Add(B("&Detener pisador", (o, e) => { eng.Overlay.Stop(); Aviso("Pisador detenido.", true); }));
+                bar.Controls.Add(B("&Quitar asignación", (o, e) => eliminar()));
+                bar.Controls.Add(B("A&ceptar", (o, e) => { nomBox.Focus(); dlg.Close(); }));
+                dlg.Controls.Add(lb); dlg.Controls.Add(bar); dlg.Controls.Add(help); dlg.Controls.Add(nomBox); dlg.Controls.Add(nomLab); dlg.Controls.Add(pg); bar.Height = 100;
+                fill(); Aviso("Pisadores y efectos. Página 1. Teclas 1 a 0 reproducen.", true); lb.Focus();
+                dlg.ShowDialog(this);
+            }
+        }
+
+        // ---------- intros automaticos ----------
+        // Regla: tipo|criterio|archivo de intro|volumen|bajar musica(0/1)|nivel de la musica|activa(0/1)
+        string[] IntroParts(int i) { var x = cfg.Intros[i].Split('|'); var r = new string[] { "Canción", "", "", "100", "1", "40", "1" }; for (int k = 0; k < x.Length && k < 7; k++) r[k] = x[k]; return r; }
+        string IntroDesc(int i)
+        {
+            var p = IntroParts(i); string c = p[0] == "Canción" ? Path.GetFileNameWithoutExtension(p[1]) : p[1];
+            return (p[6] == "1" ? "Activa" : "Desactivada") + ": " + p[0] + " " + c + ", intro " + Path.GetFileNameWithoutExtension(p[2]) + ", volumen " + p[3] + (p[4] == "1" ? ", baja la música a " + p[5] + " por ciento" : ", sin bajar la música");
+        }
+        bool EditarIntro(IWin32Window owner, string titulo, string[] p)
+        {
+            using (var f = Dlg(titulo, 680, 560))
+            {
+                var tipo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Left = 12, Top = 34, Width = 320, AccessibleName = "Tipo de regla" }; tipo.Items.AddRange(new object[] { "Canción", "Artista", "Carpeta o categoría" }); tipo.SelectedIndex = Math.Max(0, tipo.Items.IndexOf(p[0]));
+                var crit = new TextBox { Left = 12, Top = 92, Width = 480, Text = p[1], AccessibleName = "Canción, artista o carpeta a la que se aplica" };
+                var bc = new Button { Text = "Elegir &canción", Left = 500, Top = 90, Width = 150, Height = 34, AccessibleName = "Elegir canción" };
+                bc.Click += (o, e) => { using (var d = new OpenFileDialog { Filter = Filtro }) if (d.ShowDialog(f) == DialogResult.OK) { tipo.SelectedIndex = 0; crit.Text = d.FileName; } };
+                var intro = new TextBox { Left = 12, Top = 150, Width = 480, Text = p[2], ReadOnly = true, AccessibleName = "Archivo de la intro" };
+                var bi = new Button { Text = "Elegir &intro", Left = 500, Top = 148, Width = 150, Height = 34, AccessibleName = "Elegir intro" };
+                bi.Click += (o, e) => { using (var d = new OpenFileDialog { Filter = Filtro }) if (d.ShowDialog(f) == DialogResult.OK) intro.Text = d.FileName; };
+                int v, n; int.TryParse(p[3], out v); int.TryParse(p[5], out n);
+                var nv = new NumericUpDown { Left = 12, Top = 208, Width = 120, Minimum = 0, Maximum = 150, Value = Math.Max(0, Math.Min(150, v)), AccessibleName = "Volumen de la intro, de 0 a 150" };
+                var duck = new CheckBox { Left = 12, Top = 250, AutoSize = true, Text = "&Bajar la música mientras suena la intro", Checked = p[4] == "1", AccessibleName = "Bajar la música mientras suena la intro" };
+                var nn = new NumericUpDown { Left = 12, Top = 306, Width = 120, Minimum = 0, Maximum = 100, Value = Math.Max(0, Math.Min(100, n)), AccessibleName = "Nivel de la música al bajar, porcentaje" };
+                var act = new CheckBox { Left = 12, Top = 346, AutoSize = true, Text = "Regla &activa", Checked = p[6] == "1", AccessibleName = "Regla activa" };
+                var test = new Button { Text = "&Probar intro", Left = 300, Top = 400, Width = 150, Height = 40, AccessibleName = "Probar intro" };
+                test.Click += (o, e) => { if (File.Exists(intro.Text)) { eng.Intro.Stop(); eng.Intro.Volume = (float)nv.Value / 100f; eng.IntroDuck = false; eng.Intro.Enqueue(intro.Text); } else Aviso("Elige primero el archivo de la intro.", true); };
+                var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Left = 12, Top = 400, Width = 130, Height = 40, AccessibleName = "Aceptar" };
+                var no = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Left = 150, Top = 400, Width = 130, Height = 40, AccessibleName = "Cancelar" };
+                f.Controls.AddRange(new Control[] { new Label { Text = "&Tipo de regla", Left = 12, Top = 10, AutoSize = true }, tipo, new Label { Text = "Para Artista o Carpeta, escribe el nombre. Para Canción, elige el archivo.", Left = 12, Top = 68, AutoSize = true }, crit, bc, new Label { Text = "Archivo de la intro", Left = 12, Top = 126, AutoSize = true }, intro, bi, new Label { Text = "&Volumen de la intro (100 es normal)", Left = 12, Top = 184, AutoSize = true }, nv, duck, new Label { Text = "&Nivel de la música al bajar (porcentaje)", Left = 12, Top = 282, AutoSize = true }, nn, act, ok, no, test });
+                tipo.TabIndex = 0; crit.TabIndex = 1; bc.TabIndex = 2; intro.TabIndex = 3; bi.TabIndex = 4; nv.TabIndex = 5; duck.TabIndex = 6; nn.TabIndex = 7; act.TabIndex = 8; ok.TabIndex = 9; no.TabIndex = 10; test.TabIndex = 11;
+                f.AcceptButton = ok; f.CancelButton = no;
+                while (true)
+                {
+                    var r = f.ShowDialog(owner); eng.Intro.Stop(); eng.IntroDuck = true;
+                    if (r != DialogResult.OK) return false;
+                    if (crit.Text.Trim().Length == 0) { Aviso("Falta decir a qué canción, artista o carpeta se aplica.", true); continue; }
+                    if (intro.Text.Length == 0) { Aviso("Falta elegir el archivo de la intro.", true); continue; }
+                    p[0] = tipo.SelectedItem.ToString(); p[1] = crit.Text.Trim().Replace("|", " "); p[2] = intro.Text; p[3] = ((int)nv.Value).ToString(); p[4] = duck.Checked ? "1" : "0"; p[5] = ((int)nn.Value).ToString(); p[6] = act.Checked ? "1" : "0"; return true;
+                }
+            }
+        }
+        ListBox lbIntro; CheckBox introOn;
+        void RefillIntros() { int s = lbIntro.SelectedIndex; lbIntro.Items.Clear(); for (int i = 0; i < cfg.Intros.Count; i++) lbIntro.Items.Add(IntroDesc(i)); if (lbIntro.Items.Count > 0) lbIntro.SelectedIndex = Math.Max(0, Math.Min(s, lbIntro.Items.Count - 1)); }
+        TabPage IntroPage()
+        {
+            var tp = new TabPage("Intros automáticos") { AccessibleName = "Intros automáticos" };
+            var f = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
+            introOn = new CheckBox { Text = "Activar intros automáticos", AutoSize = true, Checked = cfg.IntrosOn, Margin = new Padding(3, 6, 3, 3), AccessibleName = "Activar intros automáticos" };
+            introOn.CheckedChanged += (o, e) => { cfg.IntrosOn = introOn.Checked; cfg.Guardar(); Aviso("Intros automáticos " + (cfg.IntrosOn ? "activados." : "desactivados."), true); };
+            f.Controls.Add(introOn);
+            f.Controls.Add(L("Reglas. Cada una pone una intro encima del arranque de una canción, de un artista o de una carpeta. Gana la más específica: canción, luego artista, luego carpeta."));
+            lbIntro = new ListBox { Width = 780, Height = 220, IntegralHeight = false, AccessibleName = "Reglas de intros. Insert añade, F2 edita, Suprimir elimina" }; f.Controls.Add(lbIntro);
+            Action añadir = () => { var p = new string[] { "Canción", "", "", "100", "1", "40", "1" }; if (EditarIntro(this, "Añadir intro", p)) { cfg.Intros.Add(string.Join("|", p)); cfg.Guardar(); RefillIntros(); lbIntro.SelectedIndex = cfg.Intros.Count - 1; Aviso("Intro añadida.", true); } };
+            Action editar = () => { int s = lbIntro.SelectedIndex; if (s < 0) { Aviso("No hay reglas. Usa Añadir intro.", true); return; } var p = IntroParts(s); if (EditarIntro(this, "Editar intro", p)) { cfg.Intros[s] = string.Join("|", p); cfg.Guardar(); RefillIntros(); Aviso("Intro guardada.", true); } };
+            Action eliminar = () => { int s = lbIntro.SelectedIndex; if (s < 0) return; if (MessageBox.Show(this, "¿Eliminar esta regla de intro?", "Eliminar intro", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return; cfg.Intros.RemoveAt(s); cfg.Guardar(); RefillIntros(); Aviso("Intro eliminada.", true); };
+            lbIntro.KeyDown += (o, e) => { if (e.KeyCode == Keys.Insert) { añadir(); e.SuppressKeyPress = true; } else if (e.KeyCode == Keys.F2 || e.KeyCode == Keys.Enter) { editar(); e.SuppressKeyPress = true; } else if (e.KeyCode == Keys.Delete) { eliminar(); e.SuppressKeyPress = true; } };
+            var r = Row(); r.Controls.Add(B("&Añadir intro", (o, e) => añadir())); r.Controls.Add(B("&Editar intro", (o, e) => editar())); r.Controls.Add(B("E&liminar intro", (o, e) => eliminar()));
+            r.Controls.Add(B("&Activar o desactivar la regla", (o, e) => { int s = lbIntro.SelectedIndex; if (s < 0) return; var p = IntroParts(s); p[6] = p[6] == "1" ? "0" : "1"; cfg.Intros[s] = string.Join("|", p); cfg.Guardar(); RefillIntros(); Aviso(p[6] == "1" ? "Regla activa." : "Regla desactivada.", true); }));
+            f.Controls.Add(r); tp.Controls.Add(f); RefillIntros(); return tp;
+        }
+        // Al empezar una canción (cuando suena en Principal o Auxiliar) se busca la regla más específica
+        void TryIntro(Deck d)
+        {
+            if (!cfg.IntrosOn) return; string path = d.CurrentPath; if (string.IsNullOrEmpty(path)) return;
+            string name = Path.GetFileNameWithoutExtension(path), folder = Path.GetFileName(Path.GetDirectoryName(path) ?? ""), artist = name.Contains(" - ") ? name.Substring(0, name.IndexOf(" - ")).Trim() : "";
+            int best = -1, bestRank = 99;
+            for (int i = 0; i < cfg.Intros.Count; i++)
+            {
+                var p = IntroParts(i); if (p[6] != "1") continue; int rank = 99;
+                if (p[0] == "Canción" && string.Equals(p[1], path, StringComparison.OrdinalIgnoreCase)) rank = 0;
+                else if (p[0] == "Artista" && artist.Length > 0 && string.Equals(p[1], artist, StringComparison.OrdinalIgnoreCase)) rank = 1;
+                else if (p[0].StartsWith("Carpeta") && folder.Length > 0 && string.Equals(p[1], folder, StringComparison.OrdinalIgnoreCase)) rank = 2;
+                if (rank < bestRank) { bestRank = rank; best = i; }
+            }
+            if (best < 0) return; var q = IntroParts(best);
+            if (!File.Exists(q[2])) { Aviso("No se encontró el archivo de la intro de " + name + ".", true); return; }
+            int v, n; int.TryParse(q[3], out v); int.TryParse(q[5], out n);
+            eng.Intro.Stop(); eng.Intro.Volume = v / 100f; eng.IntroDuck = q[4] == "1"; eng.IntroLevel = n / 100f; eng.Intro.Enqueue(q[2]);
+            Aviso("Intro automática: " + Path.GetFileNameWithoutExtension(q[2]), false);
+        }
+        string Pedir(IWin32Window owner, string titulo, string valor)
+        {
+            using (var f = new Form { Text = titulo, AccessibleName = titulo, StartPosition = FormStartPosition.CenterParent, Size = new Size(520, 180), Font = Font, ShowInTaskbar = false, FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false })
+            {
+                var t = new TextBox { Text = valor, Left = 12, Top = 40, Width = 480, AccessibleName = titulo };
+                var l = new Label { Text = titulo, Left = 12, Top = 12, AutoSize = true };
+                var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Left = 12, Top = 90, Width = 120, AccessibleName = "Aceptar" };
+                var no = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Left = 140, Top = 90, Width = 120, AccessibleName = "Cancelar" };
+                f.Controls.AddRange(new Control[] { l, t, ok, no }); f.AcceptButton = ok; f.CancelButton = no;
+                return f.ShowDialog(owner) == DialogResult.OK ? t.Text.Trim() : null;
+            }
+        }
+
+        void OpenSettingsOld()
+        {
+            using (var dlg = new Form { Text = "Configuración - Ol Producciones Broadcast", AccessibleName = "Configuración", StartPosition = FormStartPosition.CenterParent, Size = new Size(720, 460), Font = Font, KeyPreview = true, ShowInTaskbar = false })
+            {
+                var tc = new TabControl { Dock = DockStyle.Fill, AccessibleName = "Secciones de configuración" };
+                var sis = new TabPage("Sistema") { AccessibleName = "Sistema" }; var dis = new TabPage("Dispositivos") { AccessibleName = "Dispositivos" };
+                var fs = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; sis.Controls.Add(fs);
+                var fd = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; dis.Controls.Add(fd);
+                var voz = new CheckBox { Text = "Leer los avisos en voz alta", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Leer los avisos en voz alta" };
+                voz.CheckedChanged += (o, e) => { cfg.SinVoz = !voz.Checked; cfg.Guardar(); };
+                fs.Controls.Add(voz);
+                fs.Controls.Add(new Label { Text = "Versión instalada: " + Actualizador.Texto(), AutoSize = true, Margin = new Padding(3, 10, 3, 3) });
+                fs.Controls.Add(new Label { Text = "Cada cuánto buscar actualizaciones", AutoSize = true, Margin = new Padding(3, 10, 3, 3) });
+                var iv = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360, AccessibleName = "Cada cuánto buscar actualizaciones" };
+                int[] mins = { 30, 60, 120, 360, 720, 1440, 0 }; string[] nom = { "Cada 30 minutos", "Cada hora", "Cada 2 horas", "Cada 6 horas", "Cada 12 horas", "Cada día", "Solo a mano" };
+                iv.Items.AddRange(nom); int sel = Array.IndexOf(mins, cfg.UpdMin); iv.SelectedIndex = sel < 0 ? 1 : sel;
+                iv.SelectedIndexChanged += (o, e) => { cfg.UpdMin = mins[iv.SelectedIndex]; cfg.Guardar(); SetUpdInterval(); Aviso("Se buscarán actualizaciones: " + nom[iv.SelectedIndex].ToLower() + ".", true); };
+                fs.Controls.Add(iv);
+                var adv = new CheckBox { Text = "Opciones &avanzadas de actualización", AutoSize = true, AccessibleName = "Opciones avanzadas de actualización" };
+                var can = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360, AccessibleName = "Canal de actualización", Visible = false };
+                can.Items.AddRange(new object[] { "Estable (oficial)", "Pruebas (todavía no disponible)" }); can.SelectedIndex = 0;
+                can.SelectedIndexChanged += (o, e) => { if (can.SelectedIndex != 0) { can.SelectedIndex = 0; Aviso("El canal de pruebas todavía no existe. Se queda en Estable, el oficial.", true); } };
+                adv.CheckedChanged += (o, e) => { can.Visible = adv.Checked; if (adv.Checked) can.Focus(); };
+                fs.Controls.Add(adv); fs.Controls.Add(can);
+                fs.Controls.Add(B("&Buscar actualización ahora", (o, e) => { UpdateDialog(); }));
+                fs.Controls.Add(B("Abrir la carpeta de &configuración", (o, e) => { try { Directory.CreateDirectory(Ajustes.Dir); System.Diagnostics.Process.Start(Ajustes.Dir); } catch { } }));
+                fd.Controls.Add(new Label { Text = "Los dispositivos de micrófono y de salida se eligen en sus secciones.", AutoSize = true });
+                fd.Controls.Add(B("Ir a &Micrófonos", (o, e) => { GoTabD(dlg, "Micrófonos"); }));
+                fd.Controls.Add(B("Ir a &Salidas de audio", (o, e) => { GoTabD(dlg, "Salidas de audio"); }));
+                fd.Controls.Add(B("Ir a &Entradas remotas", (o, e) => { GoTabD(dlg, "Entradas remotas"); }));
+                var cerrar = B("&Cerrar configuración", (o, e) => dlg.Close()); fd.Controls.Add(cerrar); fs.Controls.Add(B("C&errar configuración", (o, e) => dlg.Close()));
+                tc.TabPages.Add(sis); tc.TabPages.Add(dis); dlg.Controls.Add(tc);
+                dlg.KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape) dlg.Close(); };
+                Aviso("Configuración. Sección Sistema.", true);
+                dlg.ShowDialog(this);
+            }
+        }
+        TabControl tabsX; TabControl cfgTc;
+        void GoTabD(Form dlg, string name) { foreach (TabPage t in tabsX.TabPages) if (t.Text == name) { GoTab(name); return; } if (cfgTc != null) foreach (TabPage t in cfgTc.TabPages) if (t.Text == name) { GoTab(name); return; } GoTabD(dlg, name); }
+        void GoTab(string name)
+        {
+            foreach (TabPage t in tabs.TabPages) if (t.Text == name) { if (cfgTc != null && cfgTc.FindForm() != null) cfgTc.FindForm().Close(); tabs.SelectedTab = t; tabs.Focus(); Aviso("Pestaña " + name, true); return; }
+            if (cfgTc != null) { foreach (TabPage t in cfgTc.TabPages) if (t.Text == name) { cfgTc.SelectedTab = t; cfgTc.Focus(); Aviso("Configuración, pestaña " + name, true); return; } }
+            foreach (TabPage t in tabsX.TabPages) if (t.Text == name) { OpenSettings(name); return; }
+            foreach (var n in new[] { "Botones R1 a R10", "Cartuchera de pisadores", "Grabar", "Micrófonos y líneas abiertos", "Planificador de eventos" }) if (n == name) { OpenSettings(name); return; }
+        }
+
+        string KeysText() { return "Atajos de teclado, valen en cualquier parte del programa.\r\n\r\nControl más 1, 2 y 3: ir a Principal, Sintonías o Auxiliar. Lo demás está en Configuración, Control más O.\r\nTab y Mayúsculas más Tab: cambiar de pestaña (las flechas no cambian de pestaña). Con la lista enfocada, Tab también cambia de pestaña; F6 pasa a los botones de la pestaña. En la tira de pestañas, Flecha abajo o Enter entran en el contenido. En Configuración, Tab cambia de pestaña sólo desde la tira de pestañas; dentro de una pestaña, Tab mueve entre sus controles.\r\nControl más M: micrófono al aire o cerrado.\r\nControl más P: pausa o continuar del reproductor principal.\r\nControl más Flecha derecha: siguiente tema.\r\nControl más S: detener el principal.\r\nControl más Mayúsculas más 1 a 4: abrir o cerrar los micrófonos 1 a 4.\r\nControl más Mayúsculas más 5 a 8: abrir o cerrar las líneas 1 a 4, que son las primeras cuatro fuentes de Entradas remotas.\r\nTecla M sola: activar o apagar a mano el atenuador por voz. Se activa solo al abrir un micrófono y se apaga solo al cerrar el último. Baja la música cuando alguien habla en un micrófono abierto (umbral en la sección Micrófonos).\r\nControl más K: abrir los pisadores y efectos de sonido (son lo mismo: 8 páginas de 10 espacios, cada uno con nombre y volumen; dentro, teclas 1 a 0 los reproducen, R toca uno al azar de la página, Re Pág y Av Pág cambian de página, Insertar añade, F2 edita, Suprimir elimina, Espacio detiene).\r\nControl más L: ir a Intros automáticos (Insertar añade una regla, F2 la edita, Suprimir la elimina).\r\nN: pasar a la pista siguiente de Principal o, si estás en Auxiliar, de Auxiliar.\r\nW: preescuchar la pista elegida en Principal o Auxiliar por el dispositivo de preescucha, y W otra vez detiene.\r\nQ: marcar el punto de cue en la posición actual de la pista que suena. Mayúsculas más Q: volver a ese punto.\r\nControl más Mayúsculas más Flecha derecha: adelantar 10 segundos. Control más Mayúsculas más Flecha izquierda: atrasar 10 segundos.\r\nEn una lista de reproducción: Control más A selecciona toda la lista; Suprimir quita las pistas seleccionadas; Control más Suprimir vacía la lista, con una pregunta que se lee y se contesta con Sí o No. Dentro de esas listas, N y Q mandan sobre la búsqueda por letra.\r\nControl más I: iniciar la retransmisión elegida (o la primera).\r\nControl más D: detener la retransmisión elegida (o la primera).\r\nControl más Mayúsculas más E: planificador de eventos.\r\nControl más Mayúsculas más V: dice la versión.\r\nControl más F1 a F10: ejecutar los botones R1 a R10. Control más Mayúsculas más R: asignarlos.\r\nControl más H: abrir esta lista de atajos. Menú Ayuda: atajos, buscar actualizaciones y acerca de (Alt más Y).\r\nControl más E: ir a la programación de eventos.\r\nControl más O: abrir la configuración.\r\nLa tecla O sola (en una lista o en la tira de pestañas) o Control más Mayúsculas más A: añadir archivos a la pestaña actual. También puedes arrastrar archivos o carpetas de audio a la lista.\r\nControl más Flecha arriba y abajo: volumen del principal.\r\nTecla R sola, o Control más R: iniciar o detener la grabación (no actúa mientras escribes en un cuadro o recorres una lista; dentro de Pisadores, R toca una pista al azar).\r\nControl más T: conectar o desconectar la transmisión.\r\nControl más J: detener el jingle.\r\nF1 a F10: reproducir los diez primeros jingles.\r\nF11: decir qué suena ahora.\r\nF12: decir la hora.\r\n\r\nCada botón también tiene una letra subrayada: se usa con Alt más esa letra.\r\nEn las listas, Enter reproduce y Suprimir quita el elemento."; }
+        string AboutText()
+        {
+            try { using (var r = new StreamReader(System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream("acerca.txt"), Encoding.UTF8)) return "Versión " + Actualizador.Texto() + "\r\n\r\n" + r.ReadToEnd().Replace("\r\n", "\n").Replace("\n", "\r\n"); }
+            catch { return "No se pudo leer el texto."; }
+        }
+        // Ventana de texto: el foco queda en el texto, Escape cierra, el lector de pantalla la lee completa.
+        void ShowText(string title, string text)
+        {
+            using (var dlg = new Form { Text = title, AccessibleName = title, StartPosition = FormStartPosition.CenterParent, Size = new Size(760, 560), Font = Font, KeyPreview = true, ShowInTaskbar = false, MinimizeBox = false })
+            {
+                var tb = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, Text = text, AccessibleName = title, BackColor = SystemColors.Window, TabIndex = 0 };
+                var cerrar = new Button { Text = "&Cerrar", Dock = DockStyle.Bottom, Height = 44, DialogResult = DialogResult.Cancel, AccessibleName = "Cerrar", TabIndex = 1 };
+                dlg.Controls.Add(tb); dlg.Controls.Add(cerrar); dlg.CancelButton = cerrar;
+                dlg.KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape) dlg.Close(); };
+                dlg.Shown += (o, e) => { tb.Focus(); tb.SelectionStart = 0; tb.SelectionLength = 0; };
+                dlg.ShowDialog(this);
+            }
+        }
+        void UpdateDialog()
+        {
+            using (var dlg = new Form { Text = "Buscar actualizaciones", AccessibleName = "Buscar actualizaciones", StartPosition = FormStartPosition.CenterParent, Size = new Size(640, 360), Font = Font, KeyPreview = true, ShowInTaskbar = false, MinimizeBox = false })
+            {
+                var tb = new TextBox { Multiline = true, ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = "Resultado de la búsqueda de actualizaciones", BackColor = SystemColors.Window, TabIndex = 0, Text = "Versión instalada: " + Actualizador.Texto() + "\r\nBuscando una versión nueva..." };
+                var cerrar = new Button { Text = "&Cerrar", Dock = DockStyle.Bottom, Height = 44, DialogResult = DialogResult.Cancel, AccessibleName = "Cerrar", TabIndex = 1 };
+                dlg.Controls.Add(tb); dlg.Controls.Add(cerrar); dlg.CancelButton = cerrar;
+                dlg.KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape) dlg.Close(); };
+                Action<string> say = s => { try { if (!dlg.IsDisposed) dlg.BeginInvoke((Action)(() => { tb.Text = "Versión instalada: " + Actualizador.Texto() + "\r\n" + s; tb.SelectionStart = 0; tb.SelectionLength = 0; if (synth != null && !cfg.SinVoz) { try { synth.SpeakAsyncCancelAll(); synth.SpeakAsync(s); } catch { } } })); } catch { } };
+                dlg.Shown += (o, e) => tb.Focus();
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try
+                    {
+                        var d = Actualizador.Buscar();
+                        if (d == null) { say("No hay una versión nueva. Tienes la última, o no se pudo consultar. Si no hay internet, intenta de nuevo más tarde."); return; }
+                        say("Hay una versión nueva: " + d.Nombre + ". Descargando y comprobando que sea oficial...");
+                        string r = Actualizador.Descargar(d);
+                        if (r == null) { say("No se pudo descargar la versión " + d.Nombre + ", o no pasó la comprobación. No se instaló nada."); return; }
+                        BeginInvoke((Action)(() => { updPend = d; updPath = r; }));
+                        say("La versión " + d.Nombre + " está lista. Cierra esta ventana. Se instalará cuando no estés transmitiendo ni grabando, y el programa se abrirá solo.");
+                        BeginInvoke((Action)(() => { updTimer.Interval = 5000; }));
+                    }
+                    catch (Exception ex) { say("No se pudo buscar: " + ex.Message); }
+                });
+                dlg.ShowDialog(this);
+            }
+        }
+
+        // ---------- ajustes ----------
+        void SaveLists() { cfg.MainList = new List<string>(eng.Main.Items); cfg.AuxList = new List<string>(eng.Aux.Items); cfg.Guardar(); }
+
+        void LoadIntoControls()
+        {
+            Func<ComboBox, string, int> pick = (c, s) => { int i = c.Items.IndexOf(s); return i < 0 ? 0 : i; };
+            mainVol.Value = Clamp(cfg.MainVol, 0, 100); auxVol.Value = Clamp(cfg.AuxVol, 0, 100);
+            mainFi.Value = (decimal)Math.Max(0, Math.Min(20, cfg.MainFi)); mainFo.Value = (decimal)Math.Max(0, Math.Min(20, cfg.MainFo));
+            auxFi.Value = (decimal)Math.Max(0, Math.Min(20, cfg.AuxFi)); auxFo.Value = (decimal)Math.Max(0, Math.Min(20, cfg.AuxFo)); mainOv.Value = (decimal)Math.Max(0, Math.Min(20, cfg.MainOv)); auxOv.Value = (decimal)Math.Max(0, Math.Min(20, cfg.AuxOv));
+            mainRep.Checked = cfg.MainRepeat; auxRep.Checked = cfg.AuxRepeat; duckJin.Checked = cfg.DuckJingle; duckMic.Checked = cfg.DuckMic;
+            for (int q = 0; q < 4; q++) { micDevs[q].SelectedIndex = pick(micDevs[q], cfg.MicDevs[q]); micGains[q].Value = Clamp(cfg.MicGains[q], 0, 300); } duckPct.Value = Clamp(cfg.DuckPct, 0, 100); voiceChk.Checked = cfg.VoiceDuck; voiceDb.Value = Clamp(cfg.VoiceDb, -70, -10);
+            master.Value = Clamp(cfg.MasterVol, 0, 100);
+            for (int i = 0; i < 4; i++) { outDev[i].SelectedIndex = pick(outDev[i], cfg.OutDev[i] == "" ? "(Predeterminada de Windows)" : cfg.OutDev[i]); outVol[i].Value = Clamp(cfg.OutVol[i], 0, 100); outMute[i].Checked = cfg.OutMute[i]; }
+            recFmt.SelectedIndex = cfg.RecMp3 ? 0 : 1; recKbps.Value = Clamp(cfg.RecKbps, 64, 320); recSplit.Value = Clamp(cfg.RecSplit, 0, 600); recFolder.Text = cfg.RecFolder;
+            stKind.SelectedIndex = pick(stKind, cfg.StKind); stHost.Text = cfg.StHost; stPort.Value = Clamp(cfg.StPort, 1, 65535); stMount.Text = cfg.StMount; stUser.Text = cfg.StUser; stPass.Text = cfg.Clave; stSsl.Checked = cfg.StSsl;
+            stName.Text = cfg.StName; stGenre.Text = cfg.StGenre; stUrl.Text = cfg.StUrl; stKbps.Value = Clamp(cfg.StKbps, 64, 320); stAuto.Checked = cfg.StAuto;
+            silOn.Checked = cfg.SilOn; silDb.Value = Clamp(cfg.SilDb, -90, -10); silSecs.Value = Clamp(cfg.SilSecs, 3, 600); silFile.Text = cfg.SilFile;
+            hourChk.Checked = cfg.HourSpeech; halfChk.Checked = cfg.HalfHour; idEvery.Value = Clamp(cfg.IdEvery, 0, 240); idFile.Text = cfg.IdFile;
+        }
+        static decimal Clamp(int v, int a, int b) { return Math.Max(a, Math.Min(b, v)); }
+
+        void ApplyAll()
+        {
+            if (loading) return;
+            cfg.MainVol = (int)mainVol.Value; cfg.AuxVol = (int)auxVol.Value; cfg.MainFi = (double)mainFi.Value; cfg.MainFo = (double)mainFo.Value; cfg.AuxFi = (double)auxFi.Value; cfg.AuxFo = (double)auxFo.Value; cfg.MainOv = (double)mainOv.Value; cfg.AuxOv = (double)auxOv.Value;
+            cfg.MainRepeat = mainRep.Checked; cfg.AuxRepeat = auxRep.Checked; cfg.DuckJingle = duckJin.Checked; cfg.DuckMic = duckMic.Checked;
+            for (int q = 0; q < 4; q++) { cfg.MicDevs[q] = Convert.ToString(micDevs[q].SelectedItem); cfg.MicGains[q] = (int)micGains[q].Value; } cfg.DuckPct = (int)duckPct.Value; cfg.VoiceDuck = voiceChk.Checked; cfg.VoiceDb = (int)voiceDb.Value; cfg.MasterVol = (int)master.Value;
+            for (int i = 0; i < 4; i++) { cfg.OutDev[i] = Convert.ToString(outDev[i].SelectedItem); cfg.OutVol[i] = (int)outVol[i].Value; cfg.OutMute[i] = outMute[i].Checked; }
+            cfg.RecMp3 = recFmt.SelectedIndex == 0; cfg.RecKbps = (int)recKbps.Value; cfg.RecSplit = (int)recSplit.Value; cfg.RecFolder = recFolder.Text;
+            cfg.StKind = Convert.ToString(stKind.SelectedItem); cfg.StHost = stHost.Text.Trim(); cfg.StPort = (int)stPort.Value; cfg.StMount = stMount.Text.Trim(); cfg.StUser = stUser.Text.Trim(); cfg.Clave = stPass.Text; cfg.StSsl = stSsl.Checked;
+            cfg.StName = stName.Text; cfg.StGenre = stGenre.Text; cfg.StUrl = stUrl.Text; cfg.StKbps = (int)stKbps.Value; cfg.StAuto = stAuto.Checked;
+            cfg.SilOn = silOn.Checked; cfg.SilDb = (int)silDb.Value; cfg.SilSecs = (int)silSecs.Value; cfg.SilFile = silFile.Text;
+            cfg.HourSpeech = hourChk.Checked; cfg.HalfHour = halfChk.Checked; cfg.IdEvery = (int)idEvery.Value; cfg.IdFile = idFile.Text;
+            cfg.MainList = new List<string>(eng.Main.Items); cfg.AuxList = new List<string>(eng.Aux.Items);
+
+            eng.Main.Volume = cfg.MainVol / 100f; eng.Aux.Volume = cfg.AuxVol / 100f;
+            eng.Main.FadeIn = (float)cfg.MainFi; eng.Main.FadeOut = (float)cfg.MainFo; eng.Aux.FadeIn = (float)cfg.AuxFi; eng.Aux.FadeOut = (float)cfg.AuxFo; eng.Main.Overlap = (float)cfg.MainOv; eng.Aux.Overlap = (float)cfg.AuxOv;
+            eng.Main.Repeat = cfg.MainRepeat; eng.Aux.Repeat = cfg.AuxRepeat;
+            eng.DuckOnJingle = cfg.DuckJingle; eng.DuckOnMic = cfg.DuckMic; eng.DuckLevel = cfg.DuckPct / 100f; eng.VoiceDuck = cfg.VoiceDuck; eng.VoiceDb = cfg.VoiceDb; for (int q = 0; q < 4; q++) eng.Mics[q].Gain = cfg.MicGains[q] / 100f; eng.MasterVolume = cfg.MasterVol / 100f;
+            eng.Rec.Folder = cfg.RecFolder; eng.Rec.Mp3 = cfg.RecMp3; eng.Rec.Kbps = cfg.RecKbps; eng.Rec.SplitMin = cfg.RecSplit;
+            var s = eng.Strm; if (!s.Running) { s.Kind = cfg.StKind; s.Host = cfg.StHost; s.Port = cfg.StPort; s.Mount = cfg.StMount; s.User = cfg.StUser; s.Pass = stPass.Text; s.Ssl = cfg.StSsl; s.Name = cfg.StName; s.Genre = cfg.StGenre; s.Url = cfg.StUrl; s.Kbps = cfg.StKbps; }
+            eng.SilenceOn = cfg.SilOn; eng.SilenceDb = cfg.SilDb; eng.SilenceSecs = cfg.SilSecs; eng.EmergencyFile = cfg.SilFile;
+        }
+
+        void ApplyOutputs()
+        {
+            var l = new List<Tuple<int, float, bool>>();
+            for (int i = 0; i < 4; i++) l.Add(Tuple.Create(DevNumber(cfg.OutDev[i]), cfg.OutVol[i] / 100f, cfg.OutMute[i]));
+            eng.SetOutputs(l);
+        }
+        void ApplyMic()
+        {
+            for (int q = 0; q < 4; q++)
+            {
+                string n = cfg.MicDevs[q]; var mi = eng.Mics[q];
+                if (n == "(Ninguno)" || string.IsNullOrEmpty(n)) { mi.Stop(); continue; }
+                int dev = -1;
+                if (!n.StartsWith("(Predeterminado")) for (int i = 0; i < WaveInEvent.DeviceCount; i++) if (WaveInEvent.GetCapabilities(i).ProductName == n) { dev = i; break; }
+                mi.Start(dev);
+                if (mi.Error.Length > 0) Aviso("No se pudo abrir el micrófono " + (q + 1) + ": " + mi.Error, false);
+            }
+        }
+
+        // ---------- tiempo ----------
+        static string Db(float v) { return v <= -89f ? "silencio" : v.ToString("0") + " decibeles"; }
+        string MicsText()
+        {
+            var sb = new StringBuilder();
+            for (int q = 0; q < 4; q++) { var x = eng.Mics[q]; sb.Append("\r\nMicrófono " + (q + 1) + ": " + (x.Running ? (x.Open ? "al aire, " : "cerrado, ") + (x.Peak < 0.0001f ? "silencio" : (20 * Math.Log10(x.Peak)).ToString("0") + " dB") : "sin dispositivo")); }
+            return sb.ToString();
+        }
+        void Meters()
+        {
+            AvisoFin(); AvisoPicos();
+            if (srcState != null) { var st = eng.Sources.DescribirEstado(); if (srcState.Text != st) srcState.Text = st; }
+            float pl = eng.PeakL, pr = eng.PeakR;
+            Func<float, string> d = p => p < 0.0001f ? "silencio" : (20 * Math.Log10(p)).ToString("0") + " dB";
+            levels.Text = "Emisión: izquierdo " + d(pl) + ", derecho " + d(pr) + ", promedio " + Db(eng.RmsDb) + "" + MicsText() + "\r\nTransmisión: " + (eng.AnyEnc() ? "activa" : "apagada") + ". Grabación: " + (eng.Rec.Running ? "activa" : "apagada");
+        }
+
+        void Schedule()
+        {
+            HorariasYAvisos();
+            var now = DateTime.Now; string hm = now.ToString("HH:mm"); int dow = ((int)now.DayOfWeek + 6) % 7;
+            string key0 = now.ToString("yyyyMMddHHmm");
+            if (now.Second > 3) return;
+            if (lastKey == key0) return; lastKey = key0;
+            if (cfg.HourSpeech && now.Minute == 0) Fire("Hora", "");
+            else if (cfg.HalfHour && now.Minute == 30) Fire("Hora", "");
+            if (cfg.IdEvery > 0 && File.Exists(cfg.IdFile) && (now.Hour * 60 + now.Minute) % cfg.IdEvery == 0) Fire("Identificación", cfg.IdFile);
+        }
+        void Fire(string kind, string file)
+        {
+            if (kind == "Hora") { SpeakTime(); return; }
+            if (!File.Exists(file)) { Aviso("No se encontró el archivo del evento " + kind + ": " + file, false); return; }
+            if (kind == "Auxiliar") eng.Aux.Enqueue(file); else eng.Jingle.Enqueue(file);
+            Aviso("Evento: " + kind + " " + Path.GetFileName(file), false);
+        }
+        void SpeakTime()
+        {
+            if (synth == null) { Aviso("No hay voz instalada para decir la hora.", false); return; }
+            var n = DateTime.Now; int h = n.Hour % 12; if (h == 0) h = 12;
+            string per = n.Hour < 12 ? "de la mañana" : n.Hour < 19 ? "de la tarde" : "de la noche";
+            string txt = (h == 1 ? "Es la una" : "Son las " + h) + (n.Minute == 0 ? " en punto" : " con " + n.Minute + (n.Minute == 1 ? " minuto" : " minutos")) + " " + per;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    string p = Path.Combine(Path.GetTempPath(), "olb-hora-" + Guid.NewGuid().ToString("N") + ".wav");
+                    using (var s2 = new SpeechSynthesizer())
+                    {
+                        foreach (var v in s2.GetInstalledVoices()) if (v.VoiceInfo.Culture.TwoLetterISOLanguageName == "es") { s2.SelectVoice(v.VoiceInfo.Name); break; }
+                        s2.SetOutputToWaveFile(p); s2.Speak(txt); s2.SetOutputToNull();
+                    }
+                    eng.Jingle.Enqueue(p);
+                }
+                catch (Exception ex) { Aviso("No se pudo preparar la hora: " + ex.Message, false); }
+            });
+        }
+
+        string Tiempo(double s) { int t = (int)Math.Round(s); return (t / 60) + " minutos " + (t % 60) + " segundos"; }
+        void Buscar(Deck d, double delta) { if (!d.Active) { Aviso(d.Name + " no está sonando.", true); return; } if (d.Seek(delta)) Aviso((delta > 0 ? "Adelantado " : "Atrasado ") + Math.Abs((int)delta) + " segundos. Va en " + Tiempo(d.Position) + ".", true); }
+        void MarcarCue(Deck d) { if (!d.Active) { Aviso(d.Name + " no está sonando. El cue se marca sobre la pista que suena.", true); return; } d.CuePoint = d.Position; Aviso("Cue marcado en " + Tiempo(d.CuePoint) + ".", true); }
+        void IrCue(Deck d) { if (d.CuePoint < 0 || !d.Active) { Aviso("No hay punto de cue en la pista actual.", true); return; } d.SeekTo(d.CuePoint); Aviso("Vuelve al cue, " + Tiempo(d.CuePoint) + ".", true); }
+        Deck DeckActual() { bool aux = (lbAux != null && lbAux.ContainsFocus) || (cfgTc != null && cfgTc.SelectedTab != null && cfgTc.SelectedTab.Text == "Auxiliar"); return aux ? eng.Aux : eng.Main; }
+        protected override bool ProcessCmdKey(ref Message msg, Keys k)
+        {
+            if (k == (Keys.Control | Keys.M)) { micOpens[0].Checked = !micOpens[0].Checked; return true; }
+            if (k == (Keys.Control | Keys.P)) { if (eng.Main.Active && eng.Main.Playing) eng.Main.Pause(); else eng.Main.PlayOrResume(); return true; }
+            if (k == (Keys.Control | Keys.Right)) { eng.Main.Next(); return true; }
+            if (k == (Keys.Control | Keys.O)) { OpenSettings(); return true; }
+            if (k == (Keys.Control | Keys.Shift | Keys.A)) { AnadirActual(); return true; }
+            if (k == (Keys.Control | Keys.Shift | Keys.Right)) { Buscar(DeckActual(), 10); return true; }
+            if (k == (Keys.Control | Keys.Shift | Keys.Left)) { Buscar(DeckActual(), -10); return true; }
+            if (k == (Keys.Control | Keys.L)) { GoTab("Intros automáticos"); if (lbIntro != null) lbIntro.Focus(); return true; }
+            if ((k == Keys.N || k == Keys.Q || k == (Keys.Shift | Keys.Q)) && !(ActiveControl is TextBox) && !(ActiveControl is ComboBox) && !(ActiveControl is NumericUpDown) && (!(ActiveControl is ListBox) || ActiveControl == lbMain || ActiveControl == lbAux))
+            { var dk = DeckActual(); if (k == Keys.N) { dk.Next(); Aviso("Siguiente pista en " + dk.Name, true); } else if (k == Keys.Q) MarcarCue(dk); else IrCue(dk); return true; }
+            if (k == Keys.W && (ActiveControl == lbMain || ActiveControl == lbAux)) { Preescuchar(ActiveControl == lbMain ? eng.Main : eng.Aux, ActiveControl as ListBox); return true; }
+            if (k == (Keys.Control | Keys.K)) { OpenPisadores(); return true; }
+            if (k == (Keys.Control | Keys.Shift | Keys.E)) { PlanificadorDlg(); return true; }
+            if (k == (Keys.Control | Keys.H)) { ShowText("Atajos de teclado", KeysText()); return true; }
+            if (k == Keys.M && !(ActiveControl is TextBox) && !(ActiveControl is ComboBox) && !(ActiveControl is NumericUpDown) && !(ActiveControl is ListBox)) { voiceChk.Checked = !voiceChk.Checked; return true; }
+            if (k == (Keys.Control | Keys.I)) { StartRelay(); return true; }
+            if (k == (Keys.Control | Keys.D)) { StopRelay(); return true; }
+            if (k == (Keys.Control | Keys.E)) { PlanificadorDlg(); return true; }
+            if ((k & Keys.Modifiers) == (Keys.Control | Keys.Shift) && (k & Keys.KeyCode) >= Keys.D1 && (k & Keys.KeyCode) <= Keys.D8)
+            {
+                int n = (int)(k & Keys.KeyCode) - (int)Keys.D1 + 1;
+                if (n <= 4) { micOpens[n - 1].Checked = !micOpens[n - 1].Checked; }
+                else
+                {
+                    var fs = eng.Sources.Fuentes; int ix = n - 5;
+                    if (ix < fs.Length) { fs[ix].Abierta = !fs[ix].Abierta; RefreshSrcList(); Aviso("Línea " + n + ", " + fs[ix].Nombre + (fs[ix].Abierta ? ", al aire." : ", cerrada."), true); }
+                    else Aviso("No hay línea " + n + " configurada.", true);
+                }
+                return true;
+            }
+            if (k == (Keys.Control | Keys.S)) { eng.Main.Stop(); Aviso("Principal detenido.", true); return true; }
+            if ((k == (Keys.Control | Keys.R)) || (k == Keys.R && !(ActiveControl is TextBox) && !(ActiveControl is ComboBox) && !(ActiveControl is NumericUpDown) && !(ActiveControl is ListBox))) { ApplyAll(); if (eng.Rec.Running) { eng.Rec.End(); Aviso("Grabación detenida.", true); } else { eng.Rec.Begin(); } return true; }
+            if (k == (Keys.Control | Keys.T)) { EncAll(!eng.AnyEnc()); return true; }
+            if (k == (Keys.Control | Keys.J)) { eng.Jingle.Stop(); return true; }
+            if (k == Keys.F11) { string n = nowMain.Text; Aviso("Suena: " + n, true); return true; }
+            if (k == Keys.F12) { var t = DateTime.Now; Aviso("Son las " + t.ToString("HH:mm"), true); return true; }
+            if (k == (Keys.Control | Keys.Up)) { mainVol.Value = Math.Min(100, mainVol.Value + 5); Aviso("Volumen principal " + (int)mainVol.Value, true); return true; }
+            if (k == (Keys.Control | Keys.Down)) { mainVol.Value = Math.Max(0, mainVol.Value - 5); Aviso("Volumen principal " + (int)mainVol.Value, true); return true; }
+            if (k >= (Keys.Control | Keys.D1) && k <= (Keys.Control | Keys.D9) || k == (Keys.Control | Keys.D0))
+            { int i = k == (Keys.Control | Keys.D0) ? 9 : (int)(k & Keys.KeyCode) - (int)Keys.D1; if (i < tabs.TabPages.Count) { GoTab(tabs.TabPages[i].Text); } return true; }
+            if (k >= (Keys.Control | Keys.F1) && k <= (Keys.Control | Keys.F10)) { EjecutarR((int)(k & Keys.KeyCode) - (int)Keys.F1); return true; }
+            if (k == (Keys.Control | Keys.Shift | Keys.V)) { Aviso("Ol Producciones Broadcast, versión " + Actualizador.Texto() + ".", true); return true; }
+            if (k == (Keys.Control | Keys.Shift | Keys.R)) { BotonesRDlg(); return true; }
+            if (k >= Keys.F1 && k <= Keys.F10) { PlayJingle((int)k - (int)Keys.F1); return true; }
+            return base.ProcessCmdKey(ref msg, k);
+        }
+
+        // ---------- actualizacion automatica ----------
+        void SetUpdInterval()
+        {
+            if (cfg.UpdMin <= 0) { updTimer.Interval = 3600000; return; }
+            updTimer.Interval = updPend != null ? 300000 : Math.Max(60000, cfg.UpdMin * 60000);
+        }
+        void CheckUpdate()
+        {
+            if (updBusy) return;
+            if (updPend != null && updPath != null) { TryInstall(); return; }
+            updBusy = true;
+            ThreadPool.QueueUserWorkItem(_ =>
+            {
+                try
+                {
+                    var d = Actualizador.Buscar(); if (d == null) { updBusy = false; return; }
+                    string r = Actualizador.Descargar(d); if (r == null) { updBusy = false; return; }
+                    BeginInvoke((Action)(() => { updPend = d; updPath = r; updBusy = false; TryInstall(); }));
+                }
+                catch { updBusy = false; }
+            });
+        }
+        void TryInstall()
+        {
+            // Nunca se interrumpe una emisión o una grabación: se espera a que terminen.
+            if (eng.AnyEnc() || eng.Rec.Running) { Aviso("Hay una versión nueva (" + updPend.Nombre + "). Se instalará cuando termine la transmisión o la grabación.", false); return; }
+            Aviso("Instalando la versión " + updPend.Nombre + ". El programa se abrirá solo.", true);
+            ApplyAll(); cfg.Guardar();
+            try { Actualizador.Lanzar(updPath); } catch { Aviso("No se pudo iniciar la actualización.", false); return; }
+            var t = new System.Windows.Forms.Timer { Interval = 2500 }; t.Tick += (o, e) => Close(); t.Start();
+        }
+    }
+}
