@@ -352,6 +352,7 @@ namespace OLProducciones.Broadcast
                 }
                 t = Sub(Top(tc, "Sistema"), "Sistema");
                 p = SubP(t, "Opciones de inicio y actualización");
+                OChk(p, "prioAlta", "Dar al programa prioridad alta sobre otros programas (rendimiento y estabilidad)", false); ONota(p, "Rendimiento y estabilidad: si el audio se corta en un equipo lento, activa la prioridad alta y cierra otros programas.");
                 var voz = new CheckBox { Text = "Avisos con voz: lector de pantalla si hay uno, voz de respaldo si no", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Avisos con voz: lector de pantalla si hay uno, voz de respaldo si no" }; voz.CheckedChanged += (o, e) => { cfg.SinVoz = !voz.Checked; cfg.Guardar(); }; p.Controls.Add(voz);
                 OChk(p, "minBandeja", "Minimizar a la bandeja del sistema", false); OCmb(p, "cierre", "Al cerrar la ventana o pulsar Alt más F4", new[] { "Cerrar el programa", "Minimizar a la bandeja del sistema" }, "Cerrar el programa");
                 var wc = new CheckBox { Text = "Iniciar automáticamente con Windows", AutoSize = true, Checked = GB("conWindows", false), AccessibleName = "Iniciar automáticamente con Windows" };
@@ -369,8 +370,7 @@ namespace OLProducciones.Broadcast
                 p.Controls.Add(B("Crear copia de &seguridad", (o, e) => CopiaSeg(dlg, true))); p.Controls.Add(B("&Restaurar copia de seguridad", (o, e) => CopiaSeg(dlg, false)));
                 p.Controls.Add(B("Abrir la carpeta de &configuración", (o, e) => { try { Directory.CreateDirectory(Ajustes.Dir); System.Diagnostics.Process.Start(Ajustes.Dir); } catch { } }));
                 p = SubP(t, "Reproductores"); ONota(p, "El volumen, los fundidos y la repetición de cada reproductor están en sus secciones, Principal y Auxiliar."); OIr(p, dlg, "Ir a Principal", "Principal"); OIr(p, dlg, "Ir a Auxiliar", "Auxiliar"); OIr(p, dlg, "Ir a Sintonías", "Sintonías");
-                p = SubP(t, "Rendimiento y estabilidad"); OChk(p, "prioAlta", "Dar al programa prioridad alta sobre otros programas", false);
-                ONota(p, "Si el audio se corta en un equipo lento, activa la prioridad alta y cierra otros programas.");
+                
                 var cerrar = new Panel { Dock = DockStyle.Bottom, Height = 56 }; var bc = B("&Cerrar configuración", (o, e) => dlg.Close()); bc.Left = 8; bc.Top = 8; cerrar.Controls.Add(bc);
                 // Páginas que antes estaban en la ventana principal o en las secciones: ahora viven aquí.
                 var propios = new List<TabPage>(); var ajenas = new List<TabPage>();
