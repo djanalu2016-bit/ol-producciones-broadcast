@@ -67,13 +67,13 @@ namespace OLProducciones.Broadcast
                 {
                     while (run)
                     {
-                        try { if (!l.Pending()) { Thread.Sleep(40); continue; } var c = l.AcceptTcpClient(); ThreadPool.QueueUserWorkItem(_ => Atender(c)); }
+                        try { if (!l.Pending()) { Thread.Sleep(5); continue; } var c = l.AcceptTcpClient(); ThreadPool.QueueUserWorkItem(_ => Atender(c)); }
                         catch { Thread.Sleep(100); }
                     }
                 }) { IsBackground = true, Name = "ServidorAceptar" };
                 acc.Start();
                 enc = new NAudio.Lame.LameMP3FileWriter(new Difusor(this), new WaveFormat(44100, 16, Mono ? 1 : 2), Kbps);
-                while (run) { byte[] blk; if (Pop(out blk)) enc.Write(blk, 0, blk.Length); else Thread.Sleep(10); }
+                while (run) { byte[] blk; if (Pop(out blk)) enc.Write(blk, 0, blk.Length); }
             }
             catch (SocketException) { Say("No se pudo abrir el puerto " + Puerto + ". Puede que otro programa lo esté usando. Elige otro puerto."); }
             catch (Exception ex) { Say("El servidor integrado se detuvo: " + ex.Message); }
