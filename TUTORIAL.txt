@@ -1,0 +1,86 @@
+Tutorial en voz de Ol Producciones Broadcast. Guion para locutar, versión de trabajo para que Osvaldo escuche y corrija.
+
+[Nota para quien lo locuta: lee despacio. Las teclas se dicen con palabras: "Control más M". Las pausas van donde hay un párrafo nuevo.]
+
+Bienvenido a Ol Producciones Broadcast, el automatizador de radio pensado para usarse solo con teclado y lector de pantalla. Este tutorial te lleva paso a paso. Puedes pausarlo cuando quieras y practicar cada parte.
+
+Parte uno. Instalar y abrir.
+Ejecuta el archivo Instalar Ol Producciones Broadcast punto exe. Se instala solo, sin preguntas, y se abre al terminar. Verás un acceso directo en el escritorio y en el menú Inicio. Cuando haya una versión nueva, el programa la descarga y la instala solo. Nunca lo hace mientras estás transmitiendo o grabando: espera a que termines.
+
+Parte dos. Cómo está organizado.
+La ventana principal tiene tres pestañas. Para ir a una usa Control más 1, 2 o 3. También puedes usar Control más Tab para pasar a la siguiente. Cada vez que cambias de sección el programa dice su nombre. Abajo hay un registro de avisos que puedes recorrer con Tab y leer con las flechas.
+Las pestañas de la ventana principal son Principal, Sintonías y Auxiliar; el resto de secciones son pestañas de Configuración. El menú Ayuda, con Alt más Y, tiene Atajos de teclado, Buscar actualizaciones y Acerca de, cada uno en una ventana que se lee completa y se cierra con Escape. Control más H abre los atajos.
+Si olvidas una tecla, pulsa Control más H.
+
+Parte tres. Reproducir música.
+Ve a la sección Principal con Control más uno. Primero agrega canciones: pulsa el botón Añadir archivos (Alt más A), Control más Mayúsculas más A desde cualquier pestaña, o la tecla O sola estando en la lista o en la tira de pestañas, y elige uno o varios archivos. También puedes arrastrar archivos o carpetas de audio desde el Explorador a la lista. Las listas empiezan vacías. Con las flechas recorres la lista. Enter reproduce la canción elegida. Suprimir la quita de la lista.
+Control más P pausa y continúa. Control más flecha derecha pasa a la siguiente. Control más S detiene. Control más flecha arriba y abajo cambian el volumen de cinco en cinco, y el programa dice el valor. La tecla F once dice qué está sonando, y la F doce dice la hora.
+Debajo de la lista hay ajustes. Fundido de entrada y de salida, en segundos. Y el solapamiento entre pistas: es el fundido cruzado. Si pones tres segundos, la canción siguiente empieza a sonar tres segundos antes de que termine la actual, y se mezclan con suavidad. Con cero, una termina y luego entra la otra.
+El Auxiliar funciona igual y sirve para poner cuñas largas o programas sin cortar la música principal.
+
+Parte cuatro. Jingles y cuñas.
+En la sección Sintonías agrega tus archivos, los jingles y cuñas. Los diez primeros se reproducen con las teclas F uno a F diez, desde cualquier sección. Control más J detiene el jingle. Mientras suena un jingle, la música baja sola.
+
+Parte cinco. Pisadores y efectos de sonido.
+Los pisadores y los efectos de sonido son lo mismo. Control más K los abre. Hay ocho páginas de diez espacios. Cada espacio guarda un audio con su nombre y su volumen. Los botones son Añadir pisador, Editar pisador, Eliminar pisador y Aceptar. En la lista, Insertar añade, F2 edita y Suprimir elimina, y antes de eliminar te pregunta.
+Control más K abre los pisadores. Hay ocho páginas con diez espacios cada una. Dentro de la ventana, las teclas del uno al nueve y el cero reproducen el espacio correspondiente, encima de la música, que baja un momento. Re Pág y Av Pág cambian de página. La tecla O elige el archivo de un espacio, F dos le pone nombre, Suprimir lo vacía. La tecla R toca una pista al azar de la página, sin repetir hasta agotarlas todas. La barra espaciadora detiene el pisador. Escape cierra la ventana.
+
+Parte cinco bis. Intros automáticos.
+Control más L abre la sección Intros automáticos. Cada regla pone una intro encima del arranque de una canción, de un artista o de una carpeta. Puedes elegir el volumen de la intro, si la música baja mientras suena y hasta qué nivel. Gana la regla más específica: canción, luego artista, luego carpeta. El artista se toma del nombre del archivo, escrito como Artista, guion, Título.
+Parte cinco ter. Otras teclas de la música.
+N pasa a la pista siguiente. Q marca un punto de cue en la pista que suena, y Mayúsculas más Q vuelve a ese punto. Control más Mayúsculas más Flecha derecha adelanta diez segundos, y con la izquierda atrasa diez. En las listas, Control más A selecciona todo y Control más Suprimir vacía la lista, con una pregunta que puedes contestar Sí o No.
+Parte seis. Planificador de eventos.
+Control más E abre el Planificador de eventos. Arriba hay pestañas por tipo: todas, cuña, jingle, identificación, hora, auxiliar y bloque. Cada evento se lee con su hora y sus días, de lunes a domingo, en orden.
+Para crear un evento: escribe la hora en formato de veinticuatro horas, por ejemplo nueve y treinta. Marca los días. Elige el tipo y el archivo. Si es un bloque, agrega los archivos en orden. Elige la prioridad: un número mayor va primero. Marca Exacta si debe sonar justo a la hora. Pulsa Agregar como evento nuevo. Para cambiar un evento, elígela en la lista, modifica y pulsa Guardar cambios. Suprimir la quita.
+También puedes pedir que el programa diga la hora en cada hora en punto o cada media hora, y que ponga la identificación de la emisora cada cierto número de minutos.
+
+Parte siete. Micrófonos.
+Hay cuatro micrófonos. En cada uno eliges el dispositivo, la ganancia, y si está al aire. Para abrir o cerrar un micrófono usa Control más Mayúsculas más uno a cuatro. Control más M abre o cierra el micrófono uno.
+Hay un atenuador por voz. Al abrir un micrófono se activa solo y, cuando alguien habla, baja la música. Al cerrar el último micrófono se apaga. La tecla M, sola, lo activa o lo apaga a mano. En la sección Micrófonos eliges el umbral: más cerca de menos setenta es más sensible.
+
+Parte ocho. Entradas remotas y retransmisión.
+En Entradas remotas puedes tener hasta diez fuentes. Hay dos tipos. Retransmisión de una emisora por internet: escribes su dirección, con http o https, y ahora puedes iniciar y detener la retransmisión con los botones, o con Control más I para iniciar y Control más D para detener. Y entrada de audio de un dispositivo, por ejemplo una línea de la consola.
+Cada fuente nace cerrada. Para que suene, márcala al aire. Las primeras cuatro se llaman líneas uno a cuatro, y las abres o cierras con Control más Mayúsculas más cinco a ocho.
+Si algo falla, por ejemplo un certificado de seguridad inválido, el programa lo dice con palabras claras.
+Los tonos DTMF que lleguen por una fuente pueden disparar un jingle: asigna una tecla a un archivo en la parte de abajo.
+
+Parte nueve. Salidas de audio.
+Tienes cuatro salidas, cada una con su dispositivo y su volumen. Puedes marcar que una salida se silencie cuando el micrófono esté al aire, útil para los parlantes del estudio. Pulsa Aplicar salidas para que los cambios tomen efecto.
+
+Parte diez. Grabar.
+En Grabación eliges el formato, MP3 o WAV, la calidad, la carpeta y si quieres dividir en archivos cada cierto número de minutos. La tecla R, sola, o Control más R, inicia y detiene la grabación, y el programa lo dice. R sola no actúa mientras escribes en un cuadro o recorres una lista; ahí usa Control más R.
+
+Parte once. Transmitir a internet.
+Toda la transmisión está en Configuración, pestaña Encoders (Control más O). En cada encoder eliges el tipo de servidor: Icecast, Shoutcast o Shoutcast versión dos. Escribes el servidor, el puerto, el punto de montaje si es Icecast, la contraseña y la calidad. En Shoutcast versión dos, el campo de usuario lleva el número del flujo. La contraseña se guarda cifrada en tu usuario de Windows. Control más T conecta y desconecta. Si se pierde la conexión, el programa reintenta solo y te avisa en voz.
+
+Parte doce. Monitor y silencio.
+En Monitor y silencio ves los niveles de la emisión y de los micrófonos como texto. Puedes pedir un aviso hablado si hay silencio durante cierto número de segundos, y elegir un archivo de emergencia que suena solo si eso pasa.
+
+Parte trece. Configuración.
+Control más O abre la configuración. Las pestañas van por orden alfabético: Accesibilidad, AutoIntros, Ducking, Encoders, Fundidos, Grabador, Líneas de entrada, Locuciones horarias, Micrófonos, Preescucha, Salidas y Sistema. Muévete entre pestañas con Control más Tab o con las flechas, y Escape cierra.
+Accesibilidad tiene tres partes: Fin de canción, Próximo evento y Pautas publicitarias. Cada una avisa con la voz del lector, con un pitido o con los dos, unos segundos o minutos antes.
+Ducking regula cuánto baja la música con el micrófono y con la voz, y en cuánto tiempo baja y sube.
+Encoders es una lista: puedes tener varios a la vez. Insertar añade, F2 edita, Suprimir elimina y Espacio conecta o detiene. En cada encoder eliges tipo (Servidor integrado, Icecast, Shoutcast 1 o 2), puerto, punto de montaje, bitrate, estéreo o mono, volumen independiente de 0 a 200, metadatos y autoconectar. En el servidor integrado fijas el máximo de oyentes, exiges usuario y contraseña a los oyentes (añadir, editar y eliminar usuarios) y activas HTTPS con tu certificado o creando uno propio. Más abajo, en la misma pestaña Encoders, la lista Servidores integrados activos muestra cada servidor con su dirección, estado y oyentes, inicia o detiene todos, copia la dirección y expulsa oyentes. Control más T conecta o detiene todos los encoders.
+Fundidos fija entrada, salida, solapamiento y curva, omite silencios y tiene fundidos distintos por carpeta.
+Locuciones horarias reproduce los archivos hXXmYY punto mp3 de una carpeta en los minutos que elijas, y los toks a los veintinueve cincuenta y cinco y a los cincuenta y nueve cincuenta y cinco.
+Micrófonos y Líneas de entrada tienen preamplificación, enviar o no a los encoders, y un procesador con compuerta, delay, reverb, coro y flanger. Las líneas tienen además el detector de tonos DTMF y MF.
+Preescucha elige el dispositivo por donde escuchas una pista antes de ponerla: elige la pista y pulsa W.
+Salidas tiene Dispositivos y Enrutado: para Master uno, Master dos, Monitor uno y Monitor dos eliges qué micrófonos, líneas, delay y reverb entran en cada una.
+Sistema tiene las opciones de inicio, la bandeja, iniciar con Windows, las actualizaciones, las copias de seguridad y el rendimiento.
+
+Cierre.
+Todas las funciones se pueden usar solo con el teclado y con el lector de pantalla. Si algo no se lee bien, o una tecla no hace lo esperado, avísanos para corregirlo. Esta es la primera versión y todavía se está probando. Gracias por usar Ol Producciones Broadcast.
+
+Planificador de eventos. Control más Mayúsculas más E, o menú Archivo. Elige una categoría (Añadir, Editar y Eliminar categoría). Los eventos de la categoría están en una lista: Insertar crea, F2 modifica, Suprimir quita, Intro dispara el evento ahora, Espacio lo activa o desactiva, Control D lo duplica, Control C copia, Control X corta y Control V pega en la categoría elegida. Se pueden elegir varios con Mayúsculas o Control. Cada evento tiene hora, días, tipo (cuña, jingle, identificación, hora, auxiliar o bloque), archivo, prioridad, exacto y habilitado.
+
+Locuciones horarias, Gestionar exclusiones. Añade días y rangos de hora en los que no suenan ni las locuciones ni los toks. Insertar añade y Suprimir elimina.
+
+Monitor de picos y Picos de encoders, en Configuración. Avisan por voz si la mezcla pasa del umbral, pueden limitar la salida y muestran los niveles de entrada, salida y de cada encoder. Consultar niveles los dice en voz alta.
+
+Pautas publicitarias y Próximo evento, en Accesibilidad. Pautas por hora de 1 a 4 con minuto de inicio y duración, preaviso y repetición del aviso cada cierto intervalo. El volumen de pitidos es real.
+
+Ventana principal. Menús Lista, Configuración, Herramientas y Ayuda. Sólo hay tres pestañas: Principal, Sintonías, Auxiliar. Cada línea de las listas Principal y Auxiliar dice nombre, duración, hora estimada de salida y tipo de pista (Jingle si dura 30 segundos o menos, Música si dura más). Los botones R1 a R10 y los del planificador (Abrir planificador, Reproducir eventos pendientes y Activar o desactivar planificador) están en Configuración. Cada R hace lo que tú elijas: reproducir un archivo, usarlo como pisador, controlar Principal o Auxiliar, abrir o cerrar un micrófono, detener pisador y jingles o decir la hora. Si pulsas una R sin asignar se abre su configuración; con F2 sobre la R la editas. Control más F1 a F10 las ejecuta desde cualquier sitio y Control más Mayúsculas más R abre la lista para asignarlas.
+
+Versión y actualizaciones. El título de la ventana muestra la versión. Control más Mayúsculas más V, o Ayuda y Decir la versión, la dice en voz alta. El programa busca versiones nuevas solo y las instala solo, sin preguntar; si hay una emisión o grabación en curso, espera a que termine. El instalador no hace preguntas: instala, copia la licencia junto al programa (LICENCIA.txt) y abre el programa. Instalar y usar el programa se rige por los términos de esa licencia.
+
+La ventana principal sólo tiene tres pestañas: Principal (la de inicio), Sintonías y Auxiliar. Cada una lleva su lista y sus botones (reproducir, detener y siguiente; Sintonías tiene Cargar). Cambias de pestaña con Tab y Mayúsculas más Tab, o con Control más 1, 2 y 3; las flechas no cambian de pestaña. Con el foco en una lista, Tab también cambia de pestaña. F6 pasa de la lista a los botones de esa pestaña. En Configuración, cuando el foco está en la tira de pestañas, Tab y Mayúsculas más Tab las cambian y Flecha abajo o Enter entran en la pestaña; dentro de una pestaña, Tab mueve entre sus controles. Todo lo demás está dentro de Configuración (Control más O), en pestañas por orden alfabético: Botones R1 a R10, Cartuchera de pisadores (con sus páginas, los botones 1 a 0, Detener pisador y Editar pisadores), Grabar, Micrófonos y líneas abiertos (los botones Al aire o Inactivo), Planificador de eventos, Entradas remotas, Salidas de audio, Monitor, Intros automáticos, Registro de avisos y las demás. Control más K abre el gestor de pisadores y efectos, con sus páginas y espacios. Escape cierra Configuración.
