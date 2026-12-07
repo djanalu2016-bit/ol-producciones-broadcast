@@ -370,13 +370,14 @@ namespace OLProducciones.Broadcast
                 p.Controls.Add(B("Crear copia de &seguridad", (o, e) => CopiaSeg(dlg, true))); p.Controls.Add(B("&Restaurar copia de seguridad", (o, e) => CopiaSeg(dlg, false)));
                 p.Controls.Add(B("Abrir la carpeta de &configuración", (o, e) => { try { Directory.CreateDirectory(Ajustes.Dir); System.Diagnostics.Process.Start(Ajustes.Dir); } catch { } }));
                 p = SubP(t, "Reproductores"); ONota(p, "El volumen, los fundidos y la repetición de cada reproductor están en sus secciones, Principal y Auxiliar."); OIr(p, dlg, "Ir a Principal", "Principal"); OIr(p, dlg, "Ir a Auxiliar", "Auxiliar"); OIr(p, dlg, "Ir a Sintonías", "Sintonías");
+                traer(t, "Registro de avisos", aj("Registro").Controls.Cast<Control>().ToArray(), false, false);
                 
                 var cerrar = new Panel { Dock = DockStyle.Bottom, Height = 56 }; var bc = B("&Cerrar configuración", (o, e) => dlg.Close()); bc.Left = 8; bc.Top = 8; cerrar.Controls.Add(bc);
                 // Páginas que antes estaban en la ventana principal o en las secciones: ahora viven aquí.
                 var propios = new List<TabPage>(); var ajenas = new List<TabPage>();
                 Action<string, Control[]> nueva = (nom, cs) => { var tp = new TabPage(nom) { AccessibleName = nom }; foreach (var c in cs) { tp.Controls.Add(c); } propios.Add(tp); tc.TabPages.Add(tp); };
                 nueva("Botones R1 a R10", new[] { ctlR });
-                                                foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().Where(x => x.Text != "Intros automáticos" && x.Text != "Entradas remotas" && x.Text != "Micrófonos" && x.Text != "Salidas de audio" && x.Text != "Grabación").ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); tc.TabPages.Add(tp); }
+                                                foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().Where(x => x.Text != "Intros automáticos" && x.Text != "Entradas remotas" && x.Text != "Micrófonos" && x.Text != "Salidas de audio" && x.Text != "Grabación" && x.Text != "Registro").ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); tc.TabPages.Add(tp); }
                 var orden = tc.TabPages.Cast<TabPage>().OrderBy(x => x.Text, StringComparer.CurrentCultureIgnoreCase).ToList();
                 tc.TabPages.Clear(); foreach (var tp in orden) tc.TabPages.Add(tp);
                 cfgTc = tc;
