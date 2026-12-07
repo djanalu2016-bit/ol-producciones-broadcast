@@ -254,11 +254,28 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             disparados.Add(ClaveDisp(r));
             string t = Planificador.NormalizarTipo(r.Tipo);
             if (t == "Hora") { SpeakTime(); return; }
+            if (t == "Retransmision") { IniciarRetransmisionEvento(r); return; }
             foreach (var fl in files)
             {
                 if (t == "Auxiliar") eng.Aux.Enqueue(fl); else eng.Jingle.Enqueue(fl);
             }
             Aviso("Planificador: " + Planificador.Describir(r), false);
+        }
+
+        void IniciarRetransmisionEvento(ReglaProgramacion r)
+        {
+            try
+            {
+                string url = r.Archivo; var rel = new Retransmision("Evento " + r.Hora, url) { Reconectar = true, Abierta = true };
+                rel.Aviso += s2 => Aviso("Retransmisión del evento: " + s2, false);
+                if (eng.Sources.Cantidad >= MezcladorEntradas.MaximoFuentes) { Aviso("No se pudo iniciar la retransmisión del evento de las " + r.Hora + ": ya hay 10 fuentes.", true); return; }
+                eng.Sources.Agregar(rel); rel.Iniciar();
+                Aviso("Planificador: empieza la retransmisión de las " + r.Hora + ", dura " + r.DuracionMin + " minutos.", true);
+                var tm = new System.Windows.Forms.Timer { Interval = Math.Max(1, r.DuracionMin) * 60000 };
+                tm.Tick += (o, e) => { tm.Stop(); tm.Dispose(); try { rel.Detener(); eng.Sources.Quitar(rel); } catch { } Aviso("Planificador: terminó la retransmisión de las " + r.Hora + ".", true); };
+                tm.Start();
+            }
+            catch (Exception ex) { Aviso("No se pudo iniciar la retransmisión del evento: " + ex.Message, true); }
         }
 
         void ReloadRules()
@@ -447,7 +464,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         IFuenteAudio SelSrc() { int i = lbSrc == null ? -1 : lbSrc.SelectedIndex; var a = eng.Sources.Fuentes; return i >= 0 && i < a.Length ? a[i] : null; }
         void ReloadTones() { lbTone.Items.Clear(); foreach (char c in DetectorDtmf.TeclasValidas) { var a = eng.Disparador.Obtener(c); if (a != null) lbTone.Items.Add("Tecla " + c + ": " + Path.GetFileName(a)); } }
         void SaveTones() { cfg.Tonos.Clear(); foreach (char c in DetectorDtmf.TeclasValidas) { var a = eng.Disparador.Obtener(c); if (a != null) cfg.Tonos.Add(c + "|" + a); } cfg.Guardar(); ReloadTones(); }
-        void SaveSources() { cfg.Fuentes.Clear(); foreach (var s in eng.Sources.Fuentes) { var r = s as Retransmision; var m = s as IMarcaDucking; string d = m != null && m.Ducking ? "1" : "0"; if (r != null) cfg.Fuentes.Add("R|" + r.Nombre + "|" + r.Url + "|" + d); else if (srcDevOf.ContainsKey(s)) cfg.Fuentes.Add("E|" + s.Nombre + "|" + srcDevOf[s] + "|" + d); } cfg.Guardar(); }
+        void SaveSources() { cfg.Fuentes.Clear(); foreach (var s in eng.Sources.Fuentes) { var r = s as Retransmision; var m = s as IMarcaDucking; string d = m != null && m.Ducking ? "1" : "0"; if (r != null && r.Nombre.StartsWith("Evento ")) continue; if (r != null) cfg.Fuentes.Add("R|" + r.Nombre + "|" + r.Url + "|" + d); else if (srcDevOf.ContainsKey(s)) cfg.Fuentes.Add("E|" + s.Nombre + "|" + srcDevOf[s] + "|" + d); } cfg.Guardar(); }
         readonly Dictionary<IFuenteAudio, string> srcDevOf = new Dictionary<IFuenteAudio, string>();
         void RefreshSrcList() { lbSrc.Items.Clear(); foreach (var s in eng.Sources.Fuentes) lbSrc.Items.Add(s.Nombre + (s.Abierta ? ", al aire" : ", cerrada") + (s.Activa ? ", recibiendo audio" : ", sin audio")); }
         void AddSource(int kind, string name, string target, bool duck, bool save)
