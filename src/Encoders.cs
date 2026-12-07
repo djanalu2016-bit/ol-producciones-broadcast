@@ -135,10 +135,10 @@ namespace OLProducciones.Broadcast
                 while (true)
                 {
                     if (f.ShowDialog(owner) != DialogResult.OK) return false;
-                    if (nom.Text.Trim().Length == 0) { Aviso("Falta el nombre del encoder.", true); continue; }
-                    if (tipo.SelectedIndex > 0 && host.Text.Trim().Length == 0) { Aviso("Falta la dirección del servidor.", true); continue; }
-                    if (tipo.SelectedIndex == 0 && exi.Checked && usuarios.Count == 0) { Aviso("Para exigir usuario y contraseña, añade al menos un usuario.", true); continue; }
-                    if (tipo.SelectedIndex == 0 && ssl && !File.Exists(certRuta)) { Aviso("HTTPS está activado pero falta el certificado. Configura SSL o TLS.", true); continue; }
+                    if (nom.Text.Trim().Length == 0) { Aviso("Falta el nombre del encoder.", true); nom.Focus(); continue; }
+                    if (tipo.SelectedIndex > 0 && host.Text.Trim().Length == 0) { Aviso("Falta la dirección del servidor.", true); host.Focus(); continue; }
+                    if (tipo.SelectedIndex == 0 && exi.Checked && usuarios.Count == 0) { Aviso("Para exigir usuario y contraseña, añade al menos un usuario.", true); exi.Focus(); continue; }
+                    if (tipo.SelectedIndex == 0 && ssl && !File.Exists(certRuta)) { Aviso("HTTPS está activado pero falta el certificado. Configura SSL o TLS.", true); tipo.Focus(); continue; }
                     c.Nombre = nom.Text.Trim(); c.Tipo = TiposEnc[tipo.SelectedIndex]; c.ShoutVer = ver.SelectedIndex == 1 ? "2" : "1"; c.Host = host.Text.Trim(); c.Usuario = usu.Text.Trim(); if (cla.Text.Length > 0) c.ClaveProt = Ajustes.Prot(cla.Text);
                     c.Puerto = (int)pto.Value; c.Monte = mon.Text.Trim().Length == 0 ? "/live" : (mon.Text.Trim().StartsWith("/") ? mon.Text.Trim() : "/" + mon.Text.Trim()); c.Kbps = brs[br.SelectedIndex]; c.Canales = can.SelectedIndex == 1 ? "Mono" : "Estéreo";
                     c.Auto = auto.Checked; c.Dsp = dsp.Checked; c.Meta = meta.Checked; c.Publico = pub.Checked; c.Estilo = est.SelectedIndex == 1 ? "Shoutcast" : "Icecast"; c.Max = (int)max.Value; c.ExigirAuth = exi.Checked; c.Usuarios = usuarios;
