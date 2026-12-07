@@ -309,7 +309,9 @@ namespace OLProducciones.Broadcast
                     int qq = q; p.Controls.Add(B("Ajustar &compuerta del micrófono " + q, (o, e) => EfectoDlg(dlg, "Compuerta del micrófono " + qq, "mic" + qq + "Gate", 0))); p.Controls.Add(B("Ajustar &delay del micrófono " + q, (o, e) => EfectoDlg(dlg, "Delay del micrófono " + qq, "mic" + qq + "Del", 1))); p.Controls.Add(B("Ajustar &reverb del micrófono " + q, (o, e) => EfectoDlg(dlg, "Reverb del micrófono " + qq, "mic" + qq + "Rev", 2)));
                     p.Controls.Add(B("Ajustar c&oro del micrófono " + q, (o, e) => EfectoDlg(dlg, "Coro del micrófono " + qq, "mic" + qq + "Cho", 3))); p.Controls.Add(B("Ajustar &flanger del micrófono " + q, (o, e) => EfectoDlg(dlg, "Flanger del micrófono " + qq, "mic" + qq + "Fla", 4))); OIr(p, dlg, "Ir a Micrófonos (dispositivo y ganancia)", "Micrófonos"); }
                 // Preescucha
-                p = Pan(Top(tc, "Monitor de picos")); ONota(p, "Vigila el nivel de la mezcla principal. Los picos se leen con tu lector de pantalla y puedes activar una protección que baja el nivel para que no pase del umbral.");
+                var tPl = Sub(Top(tc, "Plugins"), "Plugins"); p = SubP(tPl, "Plugins"); ONota(p, "Aquí irán los complementos de audio. En esta primera versión el programa no carga plugins VST: llegarán en una actualización.");
+                p = SubP(tPl, "Puente VST"); ONota(p, "El puente VST permitirá usar plugins de 32 bits dentro del programa. Todavía no está disponible; llegará en una actualización.");
+                p = SubP(tPl, "Monitor de picos"); ONota(p, "Vigila el nivel de la mezcla principal. Los picos se leen con tu lector de pantalla y puedes activar una protección que baja el nivel para que no pase del umbral.");
                 OChk(p, "pkAv", "Avisar de picos con el lector de pantalla", false);
                 OCmb(p, "pkUmb", "Umbral de aviso", new[] { "-6 dBFS", "-3 dBFS", "-2 dBFS", "-1 dBFS", "-0,5 dBFS" }, "-1 dBFS");
                 OChk(p, "pkLim", "Protección automática: limitar la salida al umbral", false);
@@ -318,7 +320,7 @@ namespace OLProducciones.Broadcast
                 Func<float, string> dbs = x => x < 0.0001f ? "Silencio" : (20 * Math.Log10(x)).ToString("0.0") + " dBFS";
                 var rr = Row(); rr.Controls.Add(B("&Restablecer picos", (o, e) => { eng.ResetPicos(); Aviso("Picos restablecidos.", true); })); rr.Controls.Add(B("&Consultar niveles", (o, e) => Aviso("Entrada " + dbs(eng.PkIn) + ". Salida " + dbs(eng.PkOut) + ". Máximo " + dbs(eng.PkMax) + ". Bloques saturados " + eng.Saturados + ".", true))); p.Controls.Add(rr);
                 var pkT = new System.Windows.Forms.Timer { Interval = 300 }; pkT.Tick += (o, e) => { if (tIn.IsDisposed) { pkT.Stop(); return; } tIn.Text = dbs(eng.PkIn); tOut.Text = dbs(eng.PkOut); tMx.Text = dbs(eng.PkMax); tSa.Text = eng.Saturados.ToString(); }; pkT.Start();
-                p = Pan(Top(tc, "Picos de encoders")); ONota(p, "Nivel de lo que se envía a cada encoder, después de su volumen y de elegir si lleva el procesado de emisión.");
+                p = SubP(tPl, "Picos de encoders"); ONota(p, "Nivel de lo que se envía a cada encoder, después de su volumen y de elegir si lleva el procesado de emisión.");
                 p.Controls.Add(new Label { Text = "Encoder", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var cE = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 400, AccessibleName = "Encoder" }; foreach (var c in cfg.Encoders) cE.Items.Add(c.Nombre); if (cE.Items.Count > 0) cE.SelectedIndex = 0; p.Controls.Add(cE);
                 Func<string, TextBox> ro2 = nm => { p.Controls.Add(new Label { Text = nm, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var tb = new TextBox { ReadOnly = true, Width = 360, AccessibleName = nm }; p.Controls.Add(tb); return tb; };
                 var eR = ro2("Ruta de audio"); var eP = ro2("Pico PCM antes de codificar"); var eM = ro2("Pico máximo enviado"); var eS = ro2("Bloques saturados");
@@ -351,7 +353,9 @@ namespace OLProducciones.Broadcast
                 int[] mins = { 30, 60, 120, 360, 720, 1440, 0 }; string[] nom = { "Cada 30 minutos", "Cada hora", "Cada 2 horas", "Cada 6 horas", "Cada 12 horas", "Cada día", "Solo a mano" };
                 iv.Items.AddRange(nom); int sel = Array.IndexOf(mins, cfg.UpdMin); iv.SelectedIndex = sel < 0 ? 1 : sel;
                 iv.SelectedIndexChanged += (o, e) => { cfg.UpdMin = mins[iv.SelectedIndex]; cfg.Guardar(); SetUpdInterval(); Aviso("Se buscarán actualizaciones: " + nom[iv.SelectedIndex].ToLower() + ".", true); }; p.Controls.Add(iv);
-                ONota(p, "Versión instalada: " + Actualizador.Texto() + ". El canal de pruebas todavía no existe: solo hay el canal estable, el oficial.");
+                var cd = new CheckBox { Text = "Activar canal de desarrollo (usuarios avanzados)", Checked = cfg.CanalDesarrollo, AutoSize = true, AccessibleName = "Activar canal de desarrollo, usuarios avanzados" };
+                cd.CheckedChanged += (o, e) => { cfg.CanalDesarrollo = cd.Checked; Actualizador.Desarrollo = cd.Checked; cfg.Guardar(); }; p.Controls.Add(cd);
+                ONota(p, "Con el canal de desarrollo activado, el programa también recibe las versiones de prueba cuando existen, antes que el canal estable. Si no hay ninguna, sigue con el estable. Versión instalada: " + Actualizador.Texto() + ".");
                 p.Controls.Add(B("&Buscar actualización ahora", (o, e) => UpdateDialog()));
                 p.Controls.Add(B("Crear copia de &seguridad", (o, e) => CopiaSeg(dlg, true))); p.Controls.Add(B("&Restaurar copia de seguridad", (o, e) => CopiaSeg(dlg, false)));
                 p.Controls.Add(B("Abrir la carpeta de &configuración", (o, e) => { try { Directory.CreateDirectory(Ajustes.Dir); System.Diagnostics.Process.Start(Ajustes.Dir); } catch { } }));
