@@ -343,7 +343,7 @@ namespace OLProducciones.Broadcast
                 }
                 t = Sub(Top(tc, "Sistema"), "Sistema");
                 p = SubP(t, "Opciones de inicio y actualización");
-                var voz = new CheckBox { Text = "Anunciar los avisos con el lector de pantalla", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Anunciar los avisos con el lector de pantalla" }; voz.CheckedChanged += (o, e) => { cfg.SinVoz = !voz.Checked; cfg.Guardar(); }; p.Controls.Add(voz);
+                var voz = new CheckBox { Text = "Avisos con voz: lector de pantalla si hay uno, voz de respaldo si no", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Avisos con voz: lector de pantalla si hay uno, voz de respaldo si no" }; voz.CheckedChanged += (o, e) => { cfg.SinVoz = !voz.Checked; cfg.Guardar(); }; p.Controls.Add(voz);
                 OChk(p, "minBandeja", "Minimizar a la bandeja del sistema", false); OCmb(p, "cierre", "Al cerrar la ventana o pulsar Alt más F4", new[] { "Cerrar el programa", "Minimizar a la bandeja del sistema" }, "Cerrar el programa");
                 var wc = new CheckBox { Text = "Iniciar automáticamente con Windows", AutoSize = true, Checked = GB("conWindows", false), AccessibleName = "Iniciar automáticamente con Windows" };
                 wc.CheckedChanged += (o, e) => { S("conWindows", wc.Checked ? "1" : "0"); try { using (var rk = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { if (wc.Checked) rk.SetValue("OlProduccionesBroadcast", "\"" + Application.ExecutablePath + "\""); else rk.DeleteValue("OlProduccionesBroadcast", false); } } catch { Aviso("No se pudo cambiar el inicio con Windows.", true); } }; p.Controls.Add(wc);
