@@ -35,8 +35,10 @@ namespace OLProducciones.Broadcast
 
         public const string UrlDesarrollo = "https://raw.githubusercontent.com/djanalu2016-bit/ol-producciones-broadcast/main/version-windows-desarrollo.json";
         public static bool Desarrollo = true;
+        public static string Estado = ""; public static bool Fallo = false;
         public static Datos Buscar()
         {
+            Estado = ""; Fallo = false;
             var a = Leer(UrlVersion);
             if (Desarrollo) { var b = Leer(UrlDesarrollo); if (b != null && (a == null || b.Version > a.Version)) a = b; }
             return a;
@@ -56,7 +58,7 @@ namespace OLProducciones.Broadcast
                 var i2 = new Version(ins.Major, ins.Minor, Math.Max(ins.Build, 0));
                 return v > i2 ? d : null;
             }
-            catch { return null; }
+            catch (Exception ex) { if (url == UrlVersion) { Fallo = true; Estado = "No se pudo consultar la versión nueva: " + ex.Message; } return null; }
         }
         public static string Descargar(Datos d)
         {
@@ -64,11 +66,11 @@ namespace OLProducciones.Broadcast
             {
                 byte[] b = Bajar(d.Url, Max);
                 string h; using (var sha = SHA256.Create()) h = BitConverter.ToString(sha.ComputeHash(b)).Replace("-", "").ToLowerInvariant();
-                if (d.Sha.Length == 0 || h != d.Sha) return null;
+                if (d.Sha.Length == 0 || h != d.Sha) { Fallo = true; Estado = "La descarga de la versión " + d.Nombre + " no coincide con la huella oficial. No se instaló nada."; return null; }
                 string ruta = Path.Combine(Path.GetTempPath(), "Instalar-Ol-Producciones-Broadcast-" + d.Nombre + ".exe");
                 File.WriteAllBytes(ruta, b); return ruta;
             }
-            catch { return null; }
+            catch (Exception ex) { Fallo = true; Estado = "No se pudo descargar la versión " + d.Nombre + ": " + ex.Message; return null; }
         }
         public static void Lanzar(string ruta) { Process.Start(new ProcessStartInfo(ruta, "/actualizar") { UseShellExecute = true }); }
     }
