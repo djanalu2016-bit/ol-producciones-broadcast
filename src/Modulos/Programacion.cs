@@ -23,6 +23,8 @@ namespace OLProducciones.Broadcast
         public int Prioridad;
         /// <summary>Verdadero: se dispara en el segundo 0 sin esperar. Falso: espera a que el motor esté libre.</summary>
         public bool Exacta;
+        /// <summary>Solo Retransmision: minutos que dura la retransmisión (la dirección va en Archivo).</summary>
+        public int DuracionMin = 60;
         /// <summary>Archivos en orden. Solo para Tipo Bloque.</summary>
         public List<string> Archivos = new List<string>();
         /// <summary>Falso para desactivar la regla sin borrarla.</summary>
@@ -36,8 +38,8 @@ namespace OLProducciones.Broadcast
     {
         public const int TodosLosDias = 127;
         public const int DiasLaborables = 31;
-        public static readonly string[] TiposValidos = { "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque" };
-        private static readonly string[] Orden = { "Hora", "Identificacion", "Cuña", "Jingle", "Bloque", "Auxiliar" };
+        public static readonly string[] TiposValidos = { "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque", "Retransmision" };
+        private static readonly string[] Orden = { "Hora", "Identificacion", "Cuña", "Jingle", "Bloque", "Auxiliar", "Retransmision" };
         private static readonly string[] NombresDias = { "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo" };
 
         private sealed class Item
@@ -116,6 +118,7 @@ namespace OLProducciones.Broadcast
             if (tipo == null) return null;
             string t = tipo.Trim();
             if (t.Equals("Cuna", StringComparison.OrdinalIgnoreCase)) return "Cuña";
+            if (t.Equals("Retransmisión", StringComparison.OrdinalIgnoreCase)) return "Retransmision";
             foreach (string v in TiposValidos) if (v.Equals(t, StringComparison.OrdinalIgnoreCase)) return v;
             return null;
         }
@@ -142,12 +145,17 @@ namespace OLProducciones.Broadcast
             TimeSpan t;
             if (!TryHora(r.Hora, out t)) p.Add("La hora \"" + r.Hora + "\" no es válida. Use el formato HH:mm, por ejemplo 08:30.");
             string tipo = NormalizarTipo(r.Tipo);
-            if (tipo == null) p.Add("El tipo \"" + r.Tipo + "\" no es válido. Use Cuña, Jingle, Identificacion, Hora, Auxiliar o Bloque.");
+            if (tipo == null) p.Add("El tipo \"" + r.Tipo + "\" no es válido. Use Cuña, Jingle, Identificacion, Hora, Auxiliar, Bloque o Retransmision.");
             if (r.Dias < 0 || r.Dias > 127) p.Add("Los días deben ser un número de 0 a 127.");
             if (tipo == "Bloque")
             {
                 if (r.Archivos == null || r.Archivos.Count == 0) p.Add("El bloque no tiene archivos.");
                 else foreach (string a in r.Archivos) if (string.IsNullOrWhiteSpace(a)) { p.Add("El bloque tiene un archivo vacío."); break; }
+            }
+            else if (tipo == "Retransmision")
+            {
+                if (string.IsNullOrWhiteSpace(r.Archivo) || !(r.Archivo.StartsWith("http://", StringComparison.OrdinalIgnoreCase) || r.Archivo.StartsWith("https://", StringComparison.OrdinalIgnoreCase))) p.Add("La retransmisión necesita una dirección que empiece con http:// o https://.");
+                if (r.DuracionMin < 1 || r.DuracionMin > 720) p.Add("La duración de la retransmisión va de 1 a 720 minutos.");
             }
             else if (tipo != null && string.IsNullOrWhiteSpace(r.Archivo)) p.Add("Falta el archivo.");
             return p;
@@ -332,6 +340,7 @@ namespace OLProducciones.Broadcast
             ReglaProgramacion r = it.Regla;
             List<string> lista = new List<string>();
             List<string> faltan = new List<string>();
+            if (it.Tipo == "Retransmision") { salir.Add(new Salida { Regla = r, Archivos = new List<string> { r.Archivo }.AsReadOnly() }); return; }
             IEnumerable<string> fuente = it.Tipo == "Bloque" ? (IEnumerable<string>)r.Archivos : new string[] { r.Archivo };
             foreach (string a in fuente)
             {
@@ -372,12 +381,13 @@ namespace OLProducciones.Broadcast
             if (r == null) return "";
             StringBuilder sb = new StringBuilder();
             sb.Append(r.Tipo).Append(" a las ").Append(r.Hora).Append(", ").Append(DescribirDias(r.Dias));
-            sb.Append(", prioridad ").Append(r.Prioridad).Append(r.Exacta ? ", exacta" : ", no exacta");
+            sb.Append(", prioridad ").Append(r.Prioridad >= 67 ? "alta" : r.Prioridad >= 34 ? "normal" : "baja").Append(r.Exacta ? ", justo a la hora" : ", espera a que termine lo que suena");
             if (r.Tipo != null && r.Tipo.Equals("Bloque", StringComparison.OrdinalIgnoreCase))
             {
                 int n = r.Archivos == null ? 0 : r.Archivos.Count;
                 sb.Append(", ").Append(n).Append(n == 1 ? " archivo" : " archivos");
             }
+            else if (r.Tipo != null && r.Tipo.StartsWith("Retransm", StringComparison.OrdinalIgnoreCase)) sb.Append(", dirección ").Append(r.Archivo).Append(", dura ").Append(r.DuracionMin).Append(" minutos");
             else sb.Append(", archivo ").Append(string.IsNullOrEmpty(r.Archivo) ? "ninguno" : Path.GetFileName(r.Archivo));
             if (!r.Habilitada) sb.Append(", desactivada");
             sb.Append('.');
@@ -411,6 +421,7 @@ namespace OLProducciones.Broadcast
                 sb.Append(",\"Categoria\":").Append(Json.Texto(r.Categoria ?? ""));
                 sb.Append(",\"Prioridad\":").Append(r.Prioridad.ToString(CultureInfo.InvariantCulture));
                 sb.Append(",\"Exacta\":").Append(r.Exacta ? "true" : "false");
+                sb.Append(",\"DuracionMin\":").Append(r.DuracionMin.ToString(CultureInfo.InvariantCulture));
                 sb.Append(",\"Archivos\":[");
                 if (r.Archivos != null)
                     for (int k = 0; k < r.Archivos.Count; k++) { if (k > 0) sb.Append(','); sb.Append(Json.Texto(r.Archivos[k])); }
@@ -447,6 +458,7 @@ namespace OLProducciones.Broadcast
                 r.Prioridad = Json.Ent(o, "Prioridad", 0, ref err);
                 object cat; if (o.TryGetValue("Categoria", out cat) && cat is string) r.Categoria = (string)cat;
                 r.Exacta = Json.Bool(o, "Exacta", false, ref err);
+                r.DuracionMin = Json.Ent(o, "DuracionMin", 60, ref err);
                 r.Habilitada = Json.Bool(o, "Habilitada", true, ref err);
                 object arr;
                 if (o.TryGetValue("Archivos", out arr) && arr != null)
