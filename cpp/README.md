@@ -1,0 +1,32 @@
+# Ol Producciones, port a C++ (en construcción)
+
+Esta carpeta (`cpp/`) es el port a C++ de las aplicaciones de escritorio de Ol Producciones. **Las versiones oficiales siguen siendo las de C#** (carpeta `src`). Nada de aquí se publica como oficial hasta igualar todas las funciones de la versión actual y probarse en un PC con NVDA. No toca `version-windows.json`.
+
+Código original. Licencia: Todos los derechos reservados, titulares Osvaldo Luis Ortiz Martínez y Ana Lucía Núñez Iza, en nombre de Ol Producciones.
+
+## Estructura
+- `libolp/`: biblioteca común reutilizable por todas las apps (JSON, configuración compatible con el ajustes.json de C#, actualizador, accesibilidad, base del motor de audio).
+- `apps/broadcast/`: Ol Producciones Broadcast.
+- `tests/`: pruebas de lógica sin dispositivo ni ventana.
+- `toolchain/`: compilación cruzada a Windows desde Linux con Zig.
+- Pendientes de portar con la misma biblioteca: MultyRadios Ecuador, TV Ecuador y Región Latina Windows. Ol Producciones Editor y Mix los porta el equipo de Osvaldo, con un motor de audio C++ en DLL que se compartirá: `libolp` debe poder usar esa DLL (interfaz C estable `olp_audio_*`) en lugar de su motor propio, por eso el motor se accede solo por `include/olp/audio_engine.h`.
+
+## Compilar
+Linux con Zig: `pip install ziglang`, luego
+`cmake -S cpp -B build -DCMAKE_TOOLCHAIN_FILE=cpp/toolchain/zig-windows-x64.cmake && cmake --build build`
+Windows: Visual Studio o MinGW con CMake.
+
+## Estado
+- json, config, updater: hechos y compilan; falta ejecutarlos en Windows (`olp_pruebas`).
+- audio_engine: mezcla, ganancias, ducking y picos. Falta la salida de dispositivos (PortAudio), decks, micrófonos, codificadores.
+- a11y: nombre accesible para controles con IAccPropServices.
+- broadcast: ventana vacía.
+
+## Decisiones (recomendación de Rubén, aplicada por Ana)
+Qt Widgets con controles estándar expuestos por UI Automation; PortAudio para dispositivos; VST3 en un programa aparte comunicado por tuberías; locuciones en 12 horas. Orden: mezclador y matemática de audio, planificador y eventos, dispositivos, efectos y VST, ventanas de configuración, al final codificadores y entradas remotas.
+
+## Licencias de terceros (a verificar antes de publicar)
+- Qt: LGPL v3, solo con enlace dinámico y sin licencia comercial de pago. Hay que incluir los avisos y las DLL de Qt sin modificar.
+- PortAudio: MIT.
+- SDK de VST3 (Steinberg): se usará solo si su licencia vigente lo permite con "todos los derechos reservados"; si no, el host VST3 no se hace. No usar JUCE (AGPL/comercial).
+- Zig, CMake: solo herramientas de compilación, no se distribuyen.
