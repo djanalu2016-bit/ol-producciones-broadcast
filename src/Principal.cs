@@ -195,7 +195,7 @@ namespace OLProducciones.Broadcast
             if (pend.Count == 0) { Aviso("No hay eventos pendientes de hoy.", true); return; }
             Aviso("Hay " + pend.Count + " eventos de hoy que no han sonado. Responde Sí o No.", true);
             if (MessageBox.Show(this, "Hay " + pend.Count + " eventos de hoy cuya hora ya pasó y no han sonado. ¿Reproducirlos ahora?", "Eventos pendientes", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-            foreach (var r in pend) { var fl = Planificador.NormalizarTipo(r.Tipo) == "Bloque" ? new List<string>(r.Archivos ?? new List<string>()) : new List<string> { r.Archivo }; FireRule(r, fl); }
+            foreach (var r in pend) { var fl = (Planificador.NormalizarTipo(r.Tipo) == "Bloque" || Planificador.NormalizarTipo(r.Tipo) == "Inmediato") ? new List<string>(r.Archivos ?? new List<string>()) : new List<string> { r.Archivo }; FireRule(r, fl); }
         }
 
         // ---------- botones R1 a R10: cada uno hace una acción que eliges ----------
