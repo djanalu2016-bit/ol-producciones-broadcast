@@ -53,7 +53,7 @@ namespace OLProducciones.Broadcast
             tabs.TabPages.Add(DeckPage("Auxiliar", eng.Aux, cfg.AuxList, out lbAux, out nowAux, out auxVol, out auxFi, out auxFo, out auxRep));
             // La ventana principal sólo lleva las tres listas. Lo demás vive en la ventana de secciones, que se abre desde los menús y los atajos.
             tabsX = new TabControl { Dock = DockStyle.Fill, AccessibleName = "Secciones", Multiline = true, Padding = new Point(14, 8) };
-            tabsX.TabPages.Add(SchedPage()); tabsX.TabPages.Add(MicPage());
+            SchedPage(); tabsX.TabPages.Add(MicPage());
             tabsX.TabPages.Add(RemotePage()); tabsX.TabPages.Add(OutPage()); tabsX.TabPages.Add(RecPage()); StreamPage(); tabsX.TabPages.Add(MonitorPage()); tabsX.TabPages.Add(monP2); tabsX.TabPages.Add(IntroPage());
             foreach (TabPage tp0 in tabs.TabPages.Cast<TabPage>().Reverse().ToList()) { tabs.TabPages.Remove(tp0); tabsX.TabPages.Insert(0, tp0); }
             Controls.Remove(tabs); tabs = ConstruirPrincipal(); Controls.Add(tabs); tabs.BringToFront();
@@ -186,6 +186,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         static readonly string[] TipoNombres = { "Todas", "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque" };
         static string PlanRuta { get { return Path.Combine(Ajustes.Dir, "programacion.json"); } }
 
+        FlowLayoutPanel ctlPlanOpc;
         TabPage SchedPage()
         {
             var p = Page("Opciones del planificador de eventos"); var f = Col(p);
@@ -222,11 +223,12 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             rb.Controls.Add(B("&Guardar cambios de la evento elegido", (o, e) => SaveRule(true)));
             rb.Controls.Add(B("&Quitar evento elegido", (o, e) => { if (editing != null) RemoveRule(editing); else Aviso("Elige primero un evento de la lista.", false); }));
             f.Controls.Add(rb);
+            ctlPlanOpc = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AccessibleName = "Opciones del planificador" };
             hourChk = C("Decir la hora cada hora en punto", false); halfChk = C("Decir la hora también y media", false);
-            f.Controls.Add(hourChk); f.Controls.Add(halfChk);
-            f.Controls.Add(L("Identificación de la emisora cada cuántos minutos (0 para apagar)")); idEvery = N("Identificación cada cuántos minutos", 0, 240, 0); f.Controls.Add(idEvery);
-            f.Controls.Add(L("Archivo de la identificación")); var ri = Row(); idFile = T("Archivo de la identificación", "", 520); ri.Controls.Add(idFile);
-            ri.Controls.Add(B("Exa&minar identificación", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) idFile.Text = dlg.FileName; })); f.Controls.Add(ri);
+            ctlPlanOpc.Controls.Add(hourChk); ctlPlanOpc.Controls.Add(halfChk);
+            ctlPlanOpc.Controls.Add(L("Identificación de la emisora cada cuántos minutos (0 para apagar)")); idEvery = N("Identificación cada cuántos minutos", 0, 240, 0); ctlPlanOpc.Controls.Add(idEvery);
+            ctlPlanOpc.Controls.Add(L("Archivo de la identificación")); var ri = Row(); idFile = T("Archivo de la identificación", "", 520); ri.Controls.Add(idFile);
+            ri.Controls.Add(B("Exa&minar identificación", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) idFile.Text = dlg.FileName; })); ctlPlanOpc.Controls.Add(ri);
             InitPlan();
             return p;
         }
