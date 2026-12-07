@@ -1,0 +1,4 @@
+Ol Producciones Broadcast
+Automatizador de radio para Windows, pensado para lectores de pantalla. Se actualiza solo y nunca interrumpe una transmisión o grabación.
+Ajustes: carpeta AppData\Ol Producciones Broadcast.
+Todos los derechos reservados. Titulares: Osvaldo Luis Ortiz Martínez y Ana Lucía Núñez Iza.
