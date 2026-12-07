@@ -183,7 +183,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         Planificador plan = new Planificador();
         TabControl schedTabs; ListBox[] schedLists; readonly List<List<ReglaProgramacion>> schedRows = new List<List<ReglaProgramacion>>();
         NumericUpDown pisVolG; NumericUpDown evPrio; CheckBox evExacta, evHab; ListBox evBlock; ReglaProgramacion editing;
-        static readonly string[] TipoNombres = { "Todas", "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque" };
+        static readonly string[] TipoNombres = { "Todas", "Cuña", "Jingle", "Identificacion", "Hora", "Auxiliar", "Bloque", "Inmediato" };
         static string PlanRuta { get { return Path.Combine(Ajustes.Dir, "programacion.json"); } }
 
         FlowLayoutPanel ctlPlanOpc;
