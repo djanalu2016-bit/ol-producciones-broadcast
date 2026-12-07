@@ -328,37 +328,6 @@ namespace OLProducciones.Broadcast
         protected abstract void Loop();
     }
 
-    class Recorder : AsyncSink
-    {
-        public string Folder = ""; public bool Mp3 = true; public int Kbps = 128, SplitMin = 0;
-        public string LastFile = "";
-        protected override void Loop()
-        {
-            Stream fs = null; DateTime started = DateTime.MinValue; IDisposable w = null; Action<byte[]> write = null;
-            try
-            {
-                Directory.CreateDirectory(Folder);
-                while (run || fs != null)
-                {
-                    if (w == null)
-                    {
-                        string path = Path.Combine(Folder, "Ol-Producciones-Broadcast-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + (Mp3 ? ".mp3" : ".wav"));
-                        var wf = new WaveFormat(44100, 16, 2);
-                        if (Mp3) { var m = new NAudio.Lame.LameMP3FileWriter(path, wf, Kbps); w = m; write = d => m.Write(d, 0, d.Length); }
-                        else { var m = new WaveFileWriter(path, wf); w = m; write = d => m.Write(d, 0, d.Length); }
-                        fs = new MemoryStream(); started = DateTime.Now; LastFile = path;
-                        Say("Grabando en " + path);
-                    }
-                    byte[] blk;
-                    if (Pop(out blk)) write(blk); else { if (!run) break; }
-                    if (SplitMin > 0 && (DateTime.Now - started).TotalMinutes >= SplitMin) { try { w.Dispose(); } catch { } w = null; fs = null; }
-                }
-            }
-            catch (Exception ex) { Say("La grabación se detuvo: " + ex.Message); }
-            finally { try { if (w != null) w.Dispose(); } catch { } run = false; Say("Grabación detenida."); }
-        }
-    }
-
     class Streamer : AsyncSink
     {
         public string Kind = "Icecast", Host = "", Mount = "/", User = "source", Pass = "", Name = "Ol Producciones", Genre = "Variado", Url = "";
@@ -626,7 +595,7 @@ namespace OLProducciones.Broadcast
         }
         void EncPush(byte[] full, byte[] mixEnc)
         {
-            foreach (var x in EncList()) { if (!x.Running) continue; try { var pb = Prep(x.C.Dsp ? mixEnc : full, x.C.Vol / 100f, x.C.Canales == "Mono"); int mx = 0; for (int q = 0; q + 1 < pb.Length; q += 2) { int sv = Math.Abs((int)(short)(pb[q] | (pb[q + 1] << 8))); if (sv > mx) mx = sv; } float pk = mx / 32768f; x.Pk = pk; if (pk > x.PkMax) x.PkMax = pk; if (mx >= 32700) x.Sat++; x.Sink.Push(pb); } catch { } }
+            foreach (var x in EncList()) { if (!x.Running) continue; try { var pb = Prep(x.C.Dsp ? mixEnc : full, 1f, x.C.Canales == "Mono"); int mx = 0; for (int q = 0; q + 1 < pb.Length; q += 2) { int sv = Math.Abs((int)(short)(pb[q] | (pb[q + 1] << 8))); if (sv > mx) mx = sv; } float pk = mx / 32768f; x.Pk = pk; if (pk > x.PkMax) x.PkMax = pk; if (mx >= 32700) x.Sat++; x.Sink.Push(pb); } catch { } }
         }
         readonly Cap[] capMic = new Cap[4]; public readonly RetornoFx RetDel = new RetornoFx(), RetRev = new RetornoFx(); Cap capDel, capRev; float[] raw = new float[0];
         public readonly bool[,] Ruta = new bool[4, 10]; public readonly bool[] EncExcl = new bool[10]; // true = no entra
