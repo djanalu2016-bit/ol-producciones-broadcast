@@ -225,6 +225,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (t == "Hora") { SpeakTime(); return; }
             if (t == "Retransmision") { IniciarRetransmisionEvento(r); return; }
             if (t == "DetenerRetransmision") { StopRelayTodas(); Aviso("Planificador: detener retransmisión de las " + r.Hora + ".", true); return; }
+            if (Planificador.Interrumpe(r) && files.Count > 0) { try { eng.Jingle.Stop(); } catch { } }
             foreach (var fl in files)
             {
                 if (t == "Auxiliar") eng.Aux.Enqueue(fl); else eng.Jingle.Enqueue(fl);
@@ -238,6 +239,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             {
                 string url = r.Archivo; var rel = new Retransmision("Evento " + r.Hora, url) { Reconectar = true, Abierta = true };
                 rel.Aviso += s2 => Aviso("Retransmisión del evento: " + s2, false);
+                rel.TituloCambio += tt => Aviso("Retransmisión del evento, suena: " + tt, true);
                 if (eng.Sources.Cantidad >= MezcladorEntradas.MaximoFuentes) { Aviso("No se pudo iniciar la retransmisión del evento de las " + r.Hora + ": ya hay 10 fuentes.", true); return; }
                 eng.Sources.Agregar(rel); rel.Iniciar();
                 Aviso("Planificador: empieza la retransmisión de las " + r.Hora + ", dura " + r.DuracionMin + " minutos.", true);
@@ -426,7 +428,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 {
                     if (target.IndexOf("://", StringComparison.Ordinal) < 0) target = "http://" + target;
                     if (!target.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && !target.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) { Aviso("La dirección debe empezar con http:// o https://", false); return; }
-                    var r = new Retransmision(name, target) { Reconectar = true, Ducking = duck, Abierta = false }; r.Aviso += s => Aviso(name + ": " + s, true);
+                    var r = new Retransmision(name, target) { Reconectar = true, Ducking = duck, Abierta = false }; r.Aviso += s => Aviso(name + ": " + s, true); r.TituloCambio += tt => Aviso(name + ", suena: " + tt, true);
                     eng.Sources.Agregar(r);
                 }
                 else
