@@ -105,8 +105,10 @@ namespace OLProducciones.Broadcast
                 catch (Exception ex)
                 {
                     Liberar();
-                    Avisar("No se pudo conectar. " + ex.Message);
-                    throw;
+                    Exception tr = Traducida(ex);
+                    Avisar("No se pudo conectar. " + tr.Message);
+                    if (ReferenceEquals(tr, ex)) throw;
+                    throw tr;
                 }
             }
         }
@@ -146,8 +148,10 @@ namespace OLProducciones.Broadcast
                 catch (Exception ex)
                 {
                     Liberar();
-                    Avisar("Se perdió la conexión con el servidor. " + ex.Message);
-                    throw;
+                    Exception tr = Traducida(ex);
+                    Avisar("Se perdió la conexión con el servidor. " + tr.Message);
+                    if (ReferenceEquals(tr, ex)) throw;
+                    throw tr;
                 }
             }
         }
@@ -163,15 +167,17 @@ namespace OLProducciones.Broadcast
                     + SecurityElement.Escape(tema) + "</TIT2></metadata>";
                 byte[] x = Encoding.UTF8.GetBytes(xml);
                 if (x.Length > MaxCarga - 8) throw new ArgumentException("El título es demasiado largo.", "tema");
-                byte[] carga = new byte[6 + x.Length + 1];
+                byte[] carga = new byte[6 + x.Length]; // sin NUL final: el DNAS rechaza el XML si lo lleva
                 carga[1] = 1; carga[3] = 1; carga[5] = 1; // id 1, 1 parte, índice 1
                 Buffer.BlockCopy(x, 0, carga, 6, x.Length);
                 try { EscribirMensaje(0x3, 0x902, carga, 0, carga.Length); }
                 catch (Exception ex)
                 {
                     Liberar();
-                    Avisar("Se perdió la conexión con el servidor. " + ex.Message);
-                    throw;
+                    Exception tr = Traducida(ex);
+                    Avisar("Se perdió la conexión con el servidor. " + tr.Message);
+                    if (ReferenceEquals(tr, ex)) throw;
+                    throw tr;
                 }
             }
         }
@@ -192,6 +198,37 @@ namespace OLProducciones.Broadcast
         }
 
         public void Dispose() { Cerrar(); }
+
+        /// <summary>Convierte los errores de red de .NET (en inglés) en un IOException con texto en español. Los errores propios ya están en español y se devuelven tal cual.</summary>
+        internal static Exception Traducida(Exception ex)
+        {
+            for (Exception e = ex; e != null; e = e.InnerException)
+            {
+                SocketException se = e as SocketException;
+                if (se == null) continue;
+                string t;
+                switch (se.SocketErrorCode)
+                {
+                    case SocketError.ConnectionRefused: t = "El servidor rechazó la conexión. Revise que esté encendido y que el puerto sea el correcto."; break;
+                    case SocketError.TimedOut: t = "El servidor no respondió a tiempo."; break;
+                    case SocketError.ConnectionReset: t = "El servidor cortó la conexión."; break;
+                    case SocketError.ConnectionAborted: t = "Se cerró la conexión."; break;
+                    case SocketError.HostNotFound:
+                    case SocketError.NoData:
+                    case SocketError.TryAgain: t = "No se encontró el servidor. Revise el nombre o la dirección."; break;
+                    case SocketError.HostUnreachable:
+                    case SocketError.NetworkUnreachable:
+                    case SocketError.NetworkDown: t = "No hay ruta de red hacia el servidor. Revise su conexión a internet."; break;
+                    case SocketError.Shutdown:
+                    case SocketError.NotConnected: t = "La conexión ya no está abierta."; break;
+                    default: t = "Falló la conexión de red (código " + (int)se.SocketErrorCode + ")."; break;
+                }
+                return new IOException(t, ex);
+            }
+            if (ex is ObjectDisposedException) return new IOException("La conexión ya estaba cerrada.", ex);
+            if (ex is TimeoutException) return new IOException("El servidor no respondió a tiempo.", ex);
+            return ex;
+        }
 
         private void Liberar()
         {
