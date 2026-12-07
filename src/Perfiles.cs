@@ -12,7 +12,7 @@ namespace OLProducciones.Broadcast
     {
         static string DirPerfiles { get { return Path.Combine(Ajustes.Dir, "Perfiles"); } }
         static string ArchPerfilActivo { get { return Path.Combine(Ajustes.Dir, "perfil-activo.txt"); } }
-        static string PerfilActivo() { try { return File.Exists(ArchPerfilActivo) ? File.ReadAllText(ArchPerfilActivo).Trim() : ""; } catch { return ""; } }
+        static string PerfilActivo() { try { var t = File.Exists(ArchPerfilActivo) ? File.ReadAllText(ArchPerfilActivo).Trim() : ""; return t.Length > 0 ? t : "Principal"; } catch { return "Principal"; } }
         static void PonerPerfilActivo(string n) { try { Directory.CreateDirectory(Ajustes.Dir); File.WriteAllText(ArchPerfilActivo, n ?? ""); } catch { } }
         static List<string> ListaPerfiles()
         {
@@ -37,7 +37,13 @@ namespace OLProducciones.Broadcast
             if (Directory.Exists(Path.Combine(DirPerfiles, PerfilBase))) return;
             GuardarEnPerfil(PerfilBase); if (PerfilActivo().Length == 0) PonerPerfilActivo(PerfilBase);
         }
-        void CopiarPerfil(string origen, string destino)
+        void CrearPerfilNuevo(string destino)
+        {
+            var d = Path.Combine(DirPerfiles, destino); Directory.CreateDirectory(d);
+            File.WriteAllText(Path.Combine(d, "ajustes.json"), new System.Web.Script.Serialization.JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(Ajustes.ConValoresPorDefecto()), System.Text.Encoding.UTF8);
+            var pp = Path.Combine(d, "programacion.json"); if (File.Exists(pp)) File.Delete(pp);
+        }
+        void CopiarPerfilSinUso(string origen, string destino)
         {
             var o = Path.Combine(DirPerfiles, origen); var d = Path.Combine(DirPerfiles, destino); Directory.CreateDirectory(d);
             foreach (var n in new[] { "ajustes.json", "programacion.json" }) { var x = Path.Combine(o, n); if (File.Exists(x)) File.Copy(x, Path.Combine(d, n), true); }
@@ -75,7 +81,7 @@ namespace OLProducciones.Broadcast
                     var n = NombreDlg(f, "Nuevo perfil", ""); if (n == null) return; n = LimpiarNombre(n);
                     if (n.Length == 0) { Aviso("Escribe un nombre para el perfil.", true); return; }
                     if (vis.Any(x => string.Equals(x, n, StringComparison.CurrentCultureIgnoreCase))) { Aviso("Ya existe un perfil con ese nombre.", true); return; }
-                    try { CopiarPerfil(PerfilBase, n); refr(n); Aviso("Perfil " + n + " creado con la configuración del perfil Principal. Para usarlo, cárgalo.", true); } catch (Exception ex) { Aviso("No se pudo crear el perfil: " + ex.Message, true); }
+                    try { CrearPerfilNuevo(n); refr(n); Aviso("Perfil " + n + " creado con los valores por defecto. Para usarlo, cárgalo.", true); } catch (Exception ex) { Aviso("No se pudo crear el perfil: " + ex.Message, true); }
                 };
                 Action cargar = () =>
                 {
@@ -106,7 +112,7 @@ namespace OLProducciones.Broadcast
                 };
                 lb.KeyDown += (o, e) => { if (e.KeyCode == Keys.Enter) cargar(); else if (e.KeyCode == Keys.Insert) nuevo(); else if (e.KeyCode == Keys.F2) renombrar(); else if (e.KeyCode == Keys.Delete) suprimir(); else return; e.SuppressKeyPress = true; e.Handled = true; };
                 var r = Row(); r.Controls.Add(B("&Nuevo", (o, e) => nuevo())); r.Controls.Add(B("&Cargar", (o, e) => cargar())); r.Controls.Add(B("&Guardar", (o, e) => guardar())); r.Controls.Add(B("&Renombrar", (o, e) => renombrar())); r.Controls.Add(B("&Suprimir", (o, e) => suprimir())); p.Controls.Add(r);
-                p.Controls.Add(new Label { Text = "Un perfil guarda toda la configuración y los eventos del Planificador. Nuevo crea un perfil con la configuración del perfil Principal. Cargar reinicia el programa.", AutoSize = true, MaximumSize = new System.Drawing.Size(560, 0), Margin = new Padding(3, 10, 3, 2) });
+                p.Controls.Add(new Label { Text = "Un perfil guarda toda la configuración y los eventos del Planificador. Nuevo crea un perfil con los valores por defecto, sin copiar nada. Cargar reinicia el programa.", AutoSize = true, MaximumSize = new System.Drawing.Size(560, 0), Margin = new Padding(3, 10, 3, 2) });
                 var cer = B("Ce&rrar", (o, e) => f.Close()); p.Controls.Add(cer); f.CancelButton = cer;
                 refr(null); f.Shown += (o, e) => { if (lb.Items.Count > 0) lb.Focus(); }; f.ShowDialog(this);
             }
