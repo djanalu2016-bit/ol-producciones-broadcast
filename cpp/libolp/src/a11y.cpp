@@ -1,0 +1,13 @@
+#ifdef _WIN32
+#include <olp/a11y.h>
+#include <oleacc.h>
+namespace olp {
+bool setAccessibleName(HWND c, const wchar_t* nombre) {
+  IAccPropServices* s = nullptr;
+  if (FAILED(CoCreateInstance(CLSID_AccPropServices, nullptr, CLSCTX_INPROC_SERVER, IID_IAccPropServices, (void**)&s)) || !s) return false;
+  HRESULT hr = s->SetHwndPropStr(c, OBJID_CLIENT, CHILDID_SELF, PROPID_ACC_NAME, nombre);
+  s->Release();
+  return SUCCEEDED(hr);
+}
+}
+#endif
