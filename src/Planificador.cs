@@ -124,9 +124,11 @@ var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Width = 
                 var r1 = Row(); r1.Controls.Add(B("&Añadir evento", (o, e) => add())); r1.Controls.Add(B("&Modificar evento", (o, e) => edit())); r1.Controls.Add(B("&Disparar ahora", (o, e) => ahora())); r1.Controls.Add(B("&Suprimir evento", (o, e) => del())); p.Controls.Add(r1);
                 var r2 = Row(); r2.Controls.Add(B("Activar o desactivar", (o, e) => alt())); p.Controls.Add(r2);
                 if (ctlPlan != null) { ctlPlan.Parent?.Controls.Remove(ctlPlan); p.Controls.Add(ctlPlan); RefrescarPlanBtn(); }
+                Label lop = null; if (ctlPlanOpc != null) { lop = new Label { Text = "Opciones del planificador: hora e identificación", AutoSize = true, Margin = new Padding(3, 12, 3, 2) }; p.Controls.Add(lop); ctlPlanOpc.Parent?.Controls.Remove(ctlPlanOpc); p.Controls.Add(ctlPlanOpc); }
                 var cer = B("&Cerrar", (o, e) => f.Close()); p.Controls.Add(cer); f.CancelButton = cer;
                 cargarCats(null); f.Shown += (o, e) => { if (lb.Items.Count > 0) lb.Focus(); else cb.Focus(); }; f.ShowDialog(this);
                 if (ctlPlan != null) p.Controls.Remove(ctlPlan);
+                if (ctlPlanOpc != null) p.Controls.Remove(ctlPlanOpc);
             }
         }
     }
