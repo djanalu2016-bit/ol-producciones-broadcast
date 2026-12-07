@@ -292,7 +292,7 @@ namespace OLProducciones.Broadcast
                 ONota(p, "Omitir silencios recorta el silencio del principio y del final de cada pista, buscando en los primeros y últimos 30 segundos. Los fundidos por carpeta valen por el nombre de la carpeta de la pista. El Auxiliar tiene sus fundidos en su sección.");
                 p.Controls.Add(B("Fundidos personalizados por &carpetas", (o, e) => FundidosCarpetas(dlg)));
                 // Grabador
-                t = Sub(Top(tc, "Grabación"), "Grabación"); traer(t, "Grabar", new Control[] { btnGrabar, recState }, true, true); p = SubP(t, "Archivo y formato");
+                t = Sub(Top(tc, "Grabación"), "Grabación"); p = SubP(t, "Archivo y formato");
                 p.Controls.Add(new Label { Text = "Carpeta de grabación", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var rf = Row(); var tf = new TextBox { Width = 420, Text = recFolder.Text, AccessibleName = "Carpeta de grabación" }; tf.TextChanged += (o, e) => recFolder.Text = tf.Text; rf.Controls.Add(tf);
                 rf.Controls.Add(B("E&xaminar carpeta", (o, e) => { using (var d = new FolderBrowserDialog()) if (d.ShowDialog(dlg) == DialogResult.OK) tf.Text = d.SelectedPath; })); p.Controls.Add(rf);
                 p.Controls.Add(new Label { Text = "Formato de grabación", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var cf = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Formato de grabación" }; foreach (var x in recFmt.Items) cf.Items.Add(x); cf.SelectedIndex = Math.Max(0, recFmt.SelectedIndex); cf.SelectedIndexChanged += (o, e) => recFmt.SelectedIndex = cf.SelectedIndex; p.Controls.Add(cf);
