@@ -103,7 +103,7 @@ namespace OLProducciones.Broadcast
                 string path = rq[1]; int q = path.IndexOf('?'); if (q >= 0) path = path.Substring(0, q);
                 bool meta = Meta && head.ToLowerInvariant().Contains("icy-metadata: 1"); bool nav = head.Contains("Mozilla");
                 string ip = ((IPEndPoint)c.Client.RemoteEndPoint).Address.ToString();
-                if (path == "/status" || path == "/status-json.xsl") { string j = "{\"servidor\":\"Ol Producciones Broadcast\",\"tipo\":\"" + Tipo + "\",\"oyentes\":" + Cuantos + ",\"maximo\":" + Max + ",\"cancion\":\"" + Json(Song) + "\"}"; Enviar(st, "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\n\r\n" + j); return; }
+                if (path == "/status" || path == "/status-json.xsl") { string j = "{\"servidor\":\"Ol Producciones Broadcaster\",\"tipo\":\"" + Tipo + "\",\"oyentes\":" + Cuantos + ",\"maximo\":" + Max + ",\"cancion\":\"" + Json(Song) + "\"}"; Enviar(st, "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\nAccess-Control-Allow-Origin: *\r\n\r\n" + j); return; }
                 if (path == "/7.html") { Enviar(st, "HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n\r\n<html><body>" + Cuantos + ",1," + Max + "," + Max + "," + Cuantos + "," + Kbps + "," + System.Net.WebUtility.HtmlEncode(Song) + "</body></html>"); return; }
                 bool ok = Tipo == "Icecast" ? string.Equals(path, Mount, StringComparison.OrdinalIgnoreCase) : (path == "/" || path.StartsWith("/;") || path == "/stream");
                 if (!ok) { Enviar(st, "HTTP/1.0 404 Not Found\r\nContent-Type: text/plain\r\n\r\nNo hay emisión en esa dirección."); return; }
