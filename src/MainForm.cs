@@ -72,7 +72,7 @@ namespace OLProducciones.Broadcast
             updTimer = new System.Windows.Forms.Timer { Interval = 20000 };
             bool primera = true; updTimer.Tick += (o, e) => { SetUpdInterval(); if (primera || cfg.UpdMin > 0 || updPend != null) CheckUpdate(); primera = false; };
             updTimer.Start();
-            Shown += (o, e) => { AnunciarYa("Iniciando Ol Producciones Broadcaster"); IniciarOpc(); var tm = new System.Windows.Forms.Timer { Interval = 1500 }; tm.Tick += (o2, e2) => { listo = true; tm.Stop(); DiceVersion(); }; tm.Start(); Aviso("Ol Producciones Broadcaster " + Actualizador.Texto() + " listo.", false); };
+            Shown += (o, e) => { IniciarOpc(); var tm = new System.Windows.Forms.Timer { Interval = 2000 }; tm.Tick += (o2, e2) => { listo = true; tm.Stop(); if (!cfg.SinVoz && !IsDisposed) { verDicha = DateTime.Now; Anunciar("Iniciando Ol Producciones Broadcaster, versión " + Actualizador.Texto() + ", listo."); } }; tm.Start(); Aviso("Ol Producciones Broadcaster " + Actualizador.Texto() + " listo.", false); };
             FormClosing += (o, e) => { if (!salir && e.CloseReason == CloseReason.UserClosing && G("cierre", "Cerrar el programa").StartsWith("Minimizar")) { e.Cancel = true; ABandeja(); return; } if (!cfgBloqueada) { ApplyAll(); cfg.Guardar(); } eng.Shutdown(); };
         }
 
@@ -1093,8 +1093,6 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (!listo) return;
             try { Voz.Hablar(s, Uia); } catch { }
         }
-        /// <summary>Aviso inmediato al abrir el programa, antes de que "listo" sea verdadero.</summary>
-        void AnunciarYa(string s) { try { if (!cfg.SinVoz) Voz.Hablar(s, Uia); } catch { } }
         void AbrirAyuda()
         {
             try { if (ayudaMenu != null && MainMenuStrip != null) { MainMenuStrip.Focus(); ayudaMenu.Select(); ayudaMenu.ShowDropDown(); if (ayudaMenu.DropDownItems.Count > 0) ayudaMenu.DropDownItems[0].Select(); } } catch { }
