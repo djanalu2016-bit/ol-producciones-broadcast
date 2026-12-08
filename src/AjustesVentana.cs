@@ -14,6 +14,15 @@ namespace OLProducciones.Broadcast
         bool salir; NotifyIcon ni; string finMarca = "";
 
         // ---------- valores sueltos guardados en ajustes.json ----------
+        // Defaults de enrutado según las capturas de Ana: qué entra en cada salida cuando nunca se ha tocado.
+        static bool RutaDef(int q, int k)
+        {
+            if (q == 0) return k == 3 || k == 4 || k == 7 || k == 8 || k == 9; // Master 1: Mic 4, Línea 1, Línea 4, Delay, Reverb
+            if (q == 1) return true;                                            // Master 2: todo excepto VST
+            if (q == 2) return k == 3 || (k >= 4 && k <= 7);                    // Monitor 1: Mic 4 y Líneas 1 a 4
+            return k == 0 || k == 3 || k == 7;                                  // Monitor 2: Mic 1, Mic 4 y Línea 4
+        }
+        static bool RutaVstDef(int q) { return q == 0 || q == 3; }              // VST en Master 1 y Monitor 2
         string G(string k, string d) { string v; return cfg != null && cfg.Opc.TryGetValue(k, out v) ? v : d; }
         int GI(string k, int d) { int v; return int.TryParse(G(k, ""), out v) ? v : d; }
         bool GB(string k, bool d) { string v = G(k, ""); return v.Length == 0 ? d : v == "1"; }
@@ -26,13 +35,16 @@ namespace OLProducciones.Broadcast
             eng.AutoLevel = GI("duckAutoNivel", 30) / 100f;
             eng.FallM = Coef(GI("duckManBaja", 80)); eng.RiseM = Coef(GI("duckManSube", 150));
             eng.FallA = Coef(GI("duckAutoBaja", 100)); eng.RiseA = Coef(GI("duckAutoSube", 500));
-            for (int q = 0; q < 4; q++) { eng.Mics[q].Pre = (float)Math.Pow(10, GI("mic" + (q + 1) + "Pre", 0) / 20.0); eng.Sources.PreLinea[q] = (float)Math.Pow(10, GI("lin" + (q + 1) + "Pre", 0) / 20.0); eng.EncExcl[q] = !GB("mic" + (q + 1) + "Enc", true); eng.EncExcl[4 + q] = !GB("lin" + (q + 1) + "Enc", true); if (q == 0) { eng.EncExcl[8] = !GB("encDel", true); eng.EncExcl[9] = !GB("encRev", true); } var mq = eng.Mics[q]; string P = "mic" + (q + 1); mq.DspOn = GB(P + "Dsp", false); mq.GateOn = GB(P + "GateOn", false); mq.GateThr = -GI(P + "GateThr", 45); mq.GateRel = GI(P + "GateRel", 200);
+            for (int q = 0; q < 4; q++) { eng.Mics[q].Pre = (float)Math.Pow(10, GI("mic" + (q + 1) + "Pre", 0) / 20.0); eng.Sources.PreLinea[q] = (float)Math.Pow(10, GI("lin" + (q + 1) + "Pre", 0) / 20.0); eng.EncExcl[q] = !GB("mic" + (q + 1) + "Enc", true); eng.EncExcl[4 + q] = !GB("lin" + (q + 1) + "Enc", true); if (q == 0) { eng.EncExcl[8] = !GB("encDel", true); eng.EncExcl[9] = !GB("encRev", true); } var mq = eng.Mics[q]; string P = "mic" + (q + 1); mq.DspOn = GB(P + "Dsp", true); mq.GateOn = GB(P + "GateOn", false); mq.GateThr = -GI(P + "GateThr", 45); mq.GateRel = GI(P + "GateRel", 200);
                 mq.DelOn = GB(P + "DelOn", false); mq.AjustarEco(GI(P + "DelMs", 300)); mq.DelFb = GI(P + "DelFb", 30) / 100f; mq.DelMix = GI(P + "DelMix", 30) / 100f; mq.RevOn = GB(P + "RevOn", false); mq.RevSize = GI(P + "RevSize", 50) / 100f; mq.RevMix = GI(P + "RevMix", 25) / 100f;
-                for (int k = 0; k < 10; k++) eng.Ruta[q, k] = !GB("ruta" + q + "_" + k, true); }
+                mq.ChoOn = GB(P + "ChoOn", false); mq.ChoVel = GI(P + "ChoVel", 8) / 10f; mq.ChoProf = GI(P + "ChoProf", 10); mq.ChoMix = GI(P + "ChoMix", 30) / 100f; mq.FlaOn = GB(P + "FlaOn", false); mq.FlaVel = GI(P + "FlaVel", 5) / 10f; mq.FlaProf = GI(P + "FlaProf", 3); mq.FlaFb = GI(P + "FlaFb", 40) / 100f; mq.FlaMix = GI(P + "FlaMix", 40) / 100f;
+                for (int k = 0; k < 10; k++) eng.Ruta[q, k] = !GB("ruta" + q + "_" + k, RutaDef(q, k)); }
             for (int q = 0; q < 4; q++)
             {
                 var fx = eng.Sources.Fx[q]; string P = "lin" + (q + 1); fx.DspOn = GB(P + "Dsp", false); fx.GateOn = GB(P + "GateOn", false); fx.GateThr = -GI(P + "GateThr", 45); fx.GateRel = GI(P + "GateRel", 200);
                 fx.DelOn = GB(P + "DelOn", false); fx.AjustarEco(GI(P + "DelMs", 300)); fx.DelFb = GI(P + "DelFb", 30) / 100f; fx.DelMix = GI(P + "DelMix", 30) / 100f; fx.RevOn = GB(P + "RevOn", false); fx.RevSize = GI(P + "RevSize", 50) / 100f; fx.RevMix = GI(P + "RevMix", 25) / 100f;
+                fx.ChoOn = GB(P + "ChoOn", false); fx.ChoVel = GI(P + "ChoVel", 8) / 10f; fx.ChoProf = GI(P + "ChoProf", 10); fx.ChoMix = GI(P + "ChoMix", 30) / 100f; fx.FlaOn = GB(P + "FlaOn", false); fx.FlaVel = GI(P + "FlaVel", 5) / 10f; fx.FlaProf = GI(P + "FlaProf", 3); fx.FlaFb = GI(P + "FlaFb", 40) / 100f; fx.FlaMix = GI(P + "FlaMix", 40) / 100f;
+                eng.Sources.GainLinea[q] = GI(P + "Gan", 100) / 100f;
                             }
             string modo = G("tonosModo", "DTMF"); if (eng.tapD != null) { eng.tapD.On = modo != "MF"; eng.tapM.On = modo != "DTMF"; }
             eng.Dtmf.UmbralAmplitud = GI("tonosUmbral", 20) / 1000.0; eng.Mf.UmbralAmplitud = GI("tonosUmbral", 20) / 1000.0 * 1.5; eng.Dtmf.BloquesParaConfirmar = eng.Mf.BloquesParaConfirmar = GI("tonosBloques", 2); eng.Dtmf.DominanciaMinima = eng.Mf.DominanciaMinima = GI("tonosDom", 20) / 10.0;
@@ -51,8 +63,8 @@ namespace OLProducciones.Broadcast
         {
             if (ni == null)
             {
-                ni = new NotifyIcon { Icon = Icon, Text = "Ol Producciones Broadcast" };
-                var cm = new ContextMenuStrip(); cm.Items.Add("Abrir Ol Producciones Broadcast", null, (o, e) => Restaurar()); cm.Items.Add("Salir", null, (o, e) => { salir = true; Close(); });
+                ni = new NotifyIcon { Icon = Icon, Text = "Ol Producciones Broadcaster" };
+                var cm = new ContextMenuStrip(); cm.Items.Add("Abrir Ol Producciones Broadcaster", null, (o, e) => Restaurar()); cm.Items.Add("Salir", null, (o, e) => { salir = true; Close(); });
                 ni.ContextMenuStrip = cm; ni.DoubleClick += (o, e) => Restaurar();
             }
             ni.Visible = true; Hide(); Aviso("El programa sigue funcionando en la bandeja del sistema. Haz doble clic en su icono para abrirlo.", true);
@@ -247,7 +259,7 @@ namespace OLProducciones.Broadcast
         void OpenSettings() { OpenSettings(null); }
         void OpenSettings(string selTab)
         {
-            using (var dlg = new Form { Text = "Configuración - Ol Producciones Broadcast", AccessibleName = "Configuración", StartPosition = FormStartPosition.CenterParent, Size = new Size(900, 640), Font = Font, KeyPreview = true, ShowInTaskbar = false })
+            using (var dlg = new Form { Text = "Configuración - Ol Producciones Broadcaster", AccessibleName = "Configuración", StartPosition = FormStartPosition.CenterParent, Size = new Size(900, 640), Font = Font, KeyPreview = true, ShowInTaskbar = false })
             {
                 var tc = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Secciones de configuración" };
                 var movidos = new List<Tuple<Control, Control, Control>>();
@@ -288,6 +300,7 @@ namespace OLProducciones.Broadcast
                 OLink(p, "Nivel de la música con atenuador activo, porcentaje", duckPct, 0, 100);
                 ONum(p, "duckManBaja", "Manual: tiempo de bajada, en milisegundos", 20, 5000, 80); ONum(p, "duckManSube", "Manual: tiempo de subida, en milisegundos", 20, 5000, 150);
                 OLinkChk(p, "Activar atenuación automática por voz", voiceChk); OLink(p, "Automática: umbral de voz, en dBFS", voiceDb, -80, 0);
+                OLinkChk(p, "Bajar la música mientras el micrófono está al aire", duckMic);
                 ONum(p, "duckAutoNivel", "Automática: nivel de la música, porcentaje", 0, 100, 30); ONum(p, "duckAutoBaja", "Automática: tiempo de bajada, en milisegundos", 20, 5000, 100); ONum(p, "duckAutoSube", "Automática: tiempo de subida, en milisegundos", 20, 5000, 500);
                 ONota(p, "Detectar voz por micrófono o línea: por ahora el atenuador escucha los micrófonos abiertos y las entradas remotas que tengan marcada la opción de bajar la música.");
                 // Encoders
@@ -300,6 +313,8 @@ namespace OLProducciones.Broadcast
                 ONota(p, "Los fundidos cruzados (solapamiento mayor que 0) usan siempre curva de equipotencia, para que el volumen no se hunda ni suba en el cruce; la curva elegida aquí vale para los fundidos de entrada y de salida sin solapamiento.");
                 ONota(p, "Omitir silencios recorta el silencio del principio y del final de cada pista, buscando en los primeros y últimos 30 segundos. Los fundidos por carpeta valen por el nombre de la carpeta de la pista. El Auxiliar tiene sus fundidos en su sección.");
                 p.Controls.Add(B("Fundidos personalizados por &carpetas", (o, e) => FundidosCarpetas(dlg)));
+                // Detector de silencio: vive dentro de Fundidos y solo vigila las retransmisiones (petición de Ana)
+                traer(t, "Detector de silencio", aj("Detector de silencio").Controls.Cast<Control>().ToArray(), true, false);
                 // Grabador
                 t = Sub(Top(tc, "Grabador Local"), "Grabador Local"); p = SubP(t, "Archivo y formato");
                 p.Controls.Add(new Label { Text = "Carpeta de grabación", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var rf = Row(); var tf = new TextBox { Width = 420, Text = recFolder.Text, AccessibleName = "Carpeta de grabación" }; tf.TextChanged += (o, e) => recFolder.Text = tf.Text; rf.Controls.Add(tf);
@@ -308,9 +323,63 @@ namespace OLProducciones.Broadcast
                 p.Controls.Add(new Label { Text = "Calidad en kilobits por segundo (WAV y FLAC no la usan)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var cq = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Calidad de grabación en kilobits por segundo" }; foreach (var x in recCal.Items) cq.Items.Add(x); cq.SelectedIndex = Math.Max(0, recCal.SelectedIndex); cq.SelectedIndexChanged += (o, e) => recCal.SelectedIndex = cq.SelectedIndex; p.Controls.Add(cq);
                 OLinkChk(p, "Grabar con o sin procesamiento", recProc); ONota(p, "Marcada: la grabación sale igual que en la salida principal, con el volumen general y los limitadores. Desmarcada: sale la mezcla limpia, sin volumen general ni limitadores; si pasa de 0 dBFS se corta.");
                 p = SubP(t, "División de archivos"); OLinkChk(p, "Dividir la grabación en archivos", recDiv); OLink(p, "Minutos de cada archivo, de 1 a 600", recSplit, 1, 600);
-                // Líneas de entrada
+                // Entradas: sub-pestañas Micrófonos y Líneas de Entrada, como en las capturas
                 var tEnt = Sub(Top(tc, "Entradas"), "Entradas");
-                { var tpER = new TabPage("Entradas remotas") { AccessibleName = "Entradas remotas" }; tEnt.TabPages.Add(tpER); t = Sub(tpER, "Entradas remotas"); } traer(t, "Fuentes y retransmisión", aj("Entradas remotas").Controls.Cast<Control>().ToArray(), true, false);
+                var tpMi = new TabPage("Micrófonos") { AccessibleName = "Micrófonos" }; tEnt.TabPages.Add(tpMi);
+                var tpER = new TabPage("Líneas de Entrada") { AccessibleName = "Líneas de Entrada" }; tEnt.TabPages.Add(tpER);
+                // Micrófonos: una pestaña por micrófono, campos en el orden de la captura
+                var tMic = Sub(tpMi, "Micrófonos");
+                for (int q = 1; q <= 4; q++)
+                {
+                    p = SubP(tMic, "Micrófono " + q);
+                    var f0 = micDevs[q - 1].Parent; int iDev = f0.Controls.IndexOf(micDevs[q - 1]); var labDev = iDev > 0 ? f0.Controls[iDev - 1] as Label : null;
+                    if (labDev != null) { labDev.Text = "Entrada de Audio:"; labDev.AutoSize = true; labDev.Margin = new Padding(3, 10, 3, 2); movidos.Add(Tuple.Create((Control)labDev, (Control)f0, (Control)p)); p.Controls.Add(labDev); }
+                    movidos.Add(Tuple.Create((Control)micDevs[q - 1], (Control)f0, (Control)p)); p.Controls.Add(micDevs[q - 1]);
+                    var r0 = micGains[q - 1].Parent; Label labGain = null; foreach (Control c0 in r0.Controls) { labGain = c0 as Label; if (labGain != null) break; }
+                    if (labGain != null) { labGain.Text = "Ganancia (%):"; labGain.AutoSize = true; labGain.Margin = new Padding(3, 10, 3, 2); movidos.Add(Tuple.Create((Control)labGain, (Control)r0, (Control)p)); p.Controls.Add(labGain); }
+                    movidos.Add(Tuple.Create((Control)micGains[q - 1], (Control)r0, (Control)p)); p.Controls.Add(micGains[q - 1]);
+                    OChk(p, "mic" + q + "Dsp", "Aplicar procesador DSP de canal (Gate, Delay, Reverb, Chorus, Flanger)", true);
+                    OChk(p, "mic" + q + "Enc", "Enviar micrófono " + q + " a los encoders", true);
+                    ODes(p, "mic" + q + "Pre", "Preamplificación (dB)", -24, 24, 0);
+                    var re2 = Row(); re2.Controls.Add(new Label { Text = "Efectos dedicados:", AutoSize = true, Margin = new Padding(3, 10, 3, 3) });
+                    int qq = q;
+                    re2.Controls.Add(B("Ajustar &Gate Mic " + q + "...", (o, e) => EfectoDlg(dlg, "Gate Mic " + qq, "mic" + qq + "Gate", 0)));
+                    re2.Controls.Add(B("Ajustar &Delay Mic " + q + "...", (o, e) => EfectoDlg(dlg, "Delay Mic " + qq, "mic" + qq + "Del", 1)));
+                    re2.Controls.Add(B("Ajustar &Reverb Mic " + q + "...", (o, e) => EfectoDlg(dlg, "Reverb Mic " + qq, "mic" + qq + "Rev", 2)));
+                    re2.Controls.Add(B("Ajustar &Chorus Mic " + q + "...", (o, e) => EfectoDlg(dlg, "Chorus Mic " + qq, "mic" + qq + "Cho", 3)));
+                    re2.Controls.Add(B("Ajustar &Flanger Mic " + q + "...", (o, e) => EfectoDlg(dlg, "Flanger Mic " + qq, "mic" + qq + "Fla", 4)));
+                    p.Controls.Add(re2);
+                    movidos.Add(Tuple.Create((Control)micOpens[q - 1], (Control)r0, (Control)p)); p.Controls.Add(micOpens[q - 1]);
+                }
+                traer(tMic, "Abrir y cerrar", new Control[] { ctlMicLin }, true, true);
+                { var pBot = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.LeftToRight }; var bAct = B("&Actualizar dispositivos de audio", (o, e) => ActualizarDispositivos()); bAct.Width = 700; pBot.Controls.Add(bAct); tpMi.Controls.Add(pBot); }
+                // Líneas de Entrada: una pestaña por línea, campos en el orden de la captura
+                t = Sub(tpER, "Líneas de Entrada");
+                for (int q = 1; q <= 4; q++)
+                {
+                    p = SubP(t, "Línea " + q);
+                    ONota(p, "Línea de Entrada " + q + ", Control más Mayúsculas más " + (q + 4) + ".");
+                    p.Controls.Add(new Label { Text = "Entrada de Audio:", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                    var cmb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 520, AccessibleName = "Entrada de Audio de la línea " + q };
+                    LinDevItems(cmb); int idv = cmb.Items.IndexOf(G("linDev" + q, "Sin dispositivo")); cmb.SelectedIndex = idv >= 0 ? idv : 0;
+                    int ql = q; cmb.SelectedIndexChanged += (o, e) => { S("linDev" + ql, Convert.ToString(cmb.SelectedItem)); AplicarLineas(); };
+                    linDevCmb[q - 1] = cmb; p.Controls.Add(cmb);
+                    ODes(p, "lin" + q + "Gan", "Ganancia (%)", 0, 150, 100);
+                    OChk(p, "lin" + q + "Dsp", "Aplicar procesador DSP de canal (Gate, Delay, Reverb, Chorus, Flanger)", false);
+                    OChk(p, "lin" + q + "Enc", "Enviar línea " + q + " a los encoders", true);
+                    ODes(p, "lin" + q + "Pre", "Preamplificación (dB)", -24, 24, 0);
+                    var rl2 = Row(); rl2.Controls.Add(new Label { Text = "Efectos dedicados:", AutoSize = true, Margin = new Padding(3, 10, 3, 3) });
+                    int ql2 = q;
+                    rl2.Controls.Add(B("Ajustar &Gate Línea " + q + "...", (o, e) => EfectoDlg(dlg, "Gate Línea " + ql2, "lin" + ql2 + "Gate", 0)));
+                    rl2.Controls.Add(B("Ajustar &Delay Línea " + q + "...", (o, e) => EfectoDlg(dlg, "Delay Línea " + ql2, "lin" + ql2 + "Del", 1)));
+                    rl2.Controls.Add(B("Ajustar &Reverb Línea " + q + "...", (o, e) => EfectoDlg(dlg, "Reverb Línea " + ql2, "lin" + ql2 + "Rev", 2)));
+                    rl2.Controls.Add(B("Ajustar &Chorus Línea " + q + "...", (o, e) => EfectoDlg(dlg, "Chorus Línea " + ql2, "lin" + ql2 + "Cho", 3)));
+                    rl2.Controls.Add(B("Ajustar &Flanger Línea " + q + "...", (o, e) => EfectoDlg(dlg, "Flanger Línea " + ql2, "lin" + ql2 + "Fla", 4)));
+                    p.Controls.Add(rl2);
+                    var bDtmf = B("Configurar detector &DTMF y MF", (o, e) => TonosDlg(dlg)); bDtmf.Width = 700; p.Controls.Add(bDtmf);
+                }
+                { var pBot2 = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.LeftToRight }; var bA2 = B("Actualizar &dispositivos de audio", (o, e) => ActualizarDispositivos()); bA2.Width = 700; pBot2.Controls.Add(bA2); tpER.Controls.Add(pBot2); }
+                traer(t, "Fuentes y retransmisión", aj("Entradas remotas").Controls.Cast<Control>().ToArray(), true, false);
                 p = SubP(t, "Tonos DTMF");
                 ONota(p, "Los tonos DTMF son las teclas de teléfono. Cuando una tecla llega por una entrada remota, suena el jingle asignado a esa tecla.");
                 OCmb(p, "tonosModo", "Qué tonos detectar", new[] { "DTMF", "MF", "DTMF y MF" }, "DTMF");
@@ -318,10 +387,6 @@ namespace OLProducciones.Broadcast
                 ONum(p, "tonosBloques", "Bloques seguidos para confirmar una tecla (cada bloque son 25 milisegundos)", 1, 10, 2);
                 ONum(p, "tonosDom", "Dominancia mínima, en décimas (más alto rechaza más voz y ruido)", 10, 100, 20);
                 foreach (var c0 in tonosCtl) { movidos.Add(Tuple.Create(c0, c0.Parent, (Control)p)); p.Controls.Add(c0); }
-                for (int q = 1; q <= 4; q++) { p = SubP(t, "Línea " + q); ONota(p, "Línea de entrada " + q + ", Control más Mayúsculas más " + (q + 4) + "."); ONum(p, "lin" + q + "Pre", "Preamplificación, en dB", -24, 24, 0); OChk(p, "lin" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay y reverb)", false); OChk(p, "lin" + q + "Enc", "Enviar línea " + q + " a los encoders", true);
-                    int ll = q; p.Controls.Add(B("Ajustar &compuerta de la línea " + q, (o, e) => EfectoDlg(dlg, "Compuerta de la línea " + ll, "lin" + ll + "Gate", 0))); p.Controls.Add(B("Ajustar &delay de la línea " + q, (o, e) => EfectoDlg(dlg, "Delay de la línea " + ll, "lin" + ll + "Del", 1))); p.Controls.Add(B("Ajustar &reverb de la línea " + q, (o, e) => EfectoDlg(dlg, "Reverb de la línea " + ll, "lin" + ll + "Rev", 2)));
-                   
-                    p.Controls.Add(B("Configurar detector &DTMF y MF", (o, e) => TonosDlg(dlg))); }
                 // Toks horarios y locuciones horarias (dentro de Locuciones)
                 p = SubP(tLoc, "Toks horarios"); OChk(p, "tok29", "Emitir toks a los 29:55", false); OChk(p, "tok59", "Emitir toks a los 59:55", false); OFileSel(p, "tokFile", "Archivo de toks horarios"); ONum(p, "tokVol", "Volumen de toks, porcentaje", 0, 150, 100);
                 p = SubP(tLoc, "Locuciones horarias"); ODir(p, "locCarpeta", "Carpeta de locuciones (hXXmYY.mp3)"); OChk(p, "locOn", "Activar locuciones horarias automáticas", false);
@@ -332,11 +397,6 @@ namespace OLProducciones.Broadcast
                 p.Controls.Add(B("&Probar la locución de la hora actual", (o, e) => SpeakTime()));
                 ONota(p, "Puedes usar tus propias locuciones: elige tu carpeta y pon en ella un audio por cada hora y minuto, llamado hHHmMM, por ejemplo h07m30 para las 7:30, en mp3, wav, m4a, aac, wma o flac. Si no cambias la carpeta, se usan las voces que trae el programa. La tecla H dice la hora con estas mismas locuciones y el mismo formato de 12 o 24 horas; si no hay archivo para esa hora, la dice el lector de pantalla.");
                 ONota(p, "La locución de las 14:30, por ejemplo, es el archivo h14m30.mp3 de la carpeta. Con formato de 12 horas, las 14:30 usan h02m30.mp3. Suena por el canal de jingles, por encima de la música.");
-                // Micrófonos
-                { var tpMi = new TabPage("Micrófonos") { AccessibleName = "Micrófonos" }; tEnt.TabPages.Insert(0, tpMi); t = Sub(tpMi, "Micrófonos"); } traer(t, "Abrir y cerrar", new Control[] { ctlMicLin }, true, true); traer(t, "Dispositivos", aj("Micrófonos").Controls.Cast<Control>().ToArray(), true, false);
-                for (int q = 1; q <= 4; q++) { p = SubP(t, "Micrófono " + q); ONum(p, "mic" + q + "Pre", "Preamplificación, en dB", -24, 24, 0); OChk(p, "mic" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay y reverb)", false); OChk(p, "mic" + q + "Enc", "Enviar micrófono " + q + " a los encoders", true);
-                    int qq = q; p.Controls.Add(B("Ajustar &compuerta del micrófono " + q, (o, e) => EfectoDlg(dlg, "Compuerta del micrófono " + qq, "mic" + qq + "Gate", 0))); p.Controls.Add(B("Ajustar &delay del micrófono " + q, (o, e) => EfectoDlg(dlg, "Delay del micrófono " + qq, "mic" + qq + "Del", 1))); p.Controls.Add(B("Ajustar &reverb del micrófono " + q, (o, e) => EfectoDlg(dlg, "Reverb del micrófono " + qq, "mic" + qq + "Rev", 2)));
-                    }
                 // Preescucha
                 p = Pan(Top(tc, "Preescucha")); OChk(p, "preOn", "Activar dispositivo de preescucha", true); OCmb(p, "preDev", "Dispositivo de preescucha", Dispositivos(false), "Sin dispositivo"); ODes(p, "preVol", "Volumen de preescucha en porcentaje", 0, 100, 50);
                 ONota(p, "Con una pista elegida en la lista de Principal o Auxiliar, pulsa W para preescucharla por este dispositivo, y W otra vez para detener.");
@@ -353,8 +413,8 @@ namespace OLProducciones.Broadcast
                 for (int q = 0; q < 4; q++)
                 {
                     p = SubP(rt, sal[q]); ONota(p, "Qué entra en " + sal[q] + ". La música, los jingles, los pisadores y los intros siempre entran.");
-                    for (int k = 0; k < 10; k++) { string nom2 = k < 4 ? "Micrófono " + (k + 1) : k < 8 ? "Línea de entrada " + (k - 3) : k == 8 ? "Delay" : "Reverb"; OChk(p, "ruta" + q + "_" + k, "Incluir " + nom2 + " en " + sal[q], true); }
-                    OChk(p, "ruta" + q + "_vst", "Incluir VST en " + sal[q], true);
+                    for (int k = 0; k < 10; k++) { string nom2 = k < 4 ? "Micrófono " + (k + 1) : k < 8 ? "Línea de entrada " + (k - 3) : k == 8 ? "Delay" : "Reverb"; OChk(p, "ruta" + q + "_" + k, "Incluir " + nom2 + " en " + sal[q], RutaDef(q, k)); }
+                    OChk(p, "ruta" + q + "_vst", "Incluir VST en " + sal[q], RutaVstDef(q));
                 }
                 t = Sub(Top(tc, "Sistema"), "Sistema");
                 p = SubP(t, "Opciones de inicio y actualización");
@@ -409,7 +469,7 @@ namespace OLProducciones.Broadcast
                 // Páginas que antes estaban en la ventana principal o en las secciones: ahora viven aquí.
                 var propios = new List<TabPage>(); var ajenas = new List<TabPage>();
                 Action<string, Control[]> nueva = (nom, cs) => { var tp = new TabPage(nom) { AccessibleName = nom }; foreach (var c in cs) { tp.Controls.Add(c); } propios.Add(tp); tc.TabPages.Add(tp); };
-                                                foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().Where(x => x.Text != "Intros automáticos" && x.Text != "Entradas remotas" && x.Text != "Micrófonos" && x.Text != "Salidas de audio" && x.Text != "Grabación" && x.Text != "Registro").ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); tc.TabPages.Add(tp); }
+                                                foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().Where(x => x.Text != "Intros automáticos" && x.Text != "Entradas remotas" && x.Text != "Micrófonos" && x.Text != "Salidas de audio" && x.Text != "Grabación" && x.Text != "Registro" && x.Text != "Detector de silencio").ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); tc.TabPages.Add(tp); }
                 string[] ordenFijo = { "Sistema", "Salidas", "Preescucha", "Entradas", "Ducking", "Encoders", "Grabador Local", "Locuciones", "Fundidos" };
                 var todas = tc.TabPages.Cast<TabPage>().ToList(); tc.TabPages.Clear();
                 foreach (var nf in ordenFijo) { var tpf = todas.FirstOrDefault(x => x.Text == nf); if (tpf != null) tc.TabPages.Add(tpf); }
@@ -459,8 +519,10 @@ namespace OLProducciones.Broadcast
                 OChk(p, P + "On", "Activar " + titulo.ToLower(), false);
                 if (tipo == 0) { ONum(p, P + "Thr", "Umbral de la compuerta, en dB negativos", 10, 90, 45); ONum(p, P + "Rel", "Tiempo de cierre, en milisegundos", 10, 2000, 200); }
                 else if (tipo == 1) { ONum(p, P + "Ms", "Tiempo del eco, en milisegundos", 20, 2000, 300); ONum(p, P + "Fb", "Repeticiones, porcentaje", 0, 90, 30); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 30); }
-                else { ONum(p, P + "Size", "Tamaño de la sala, porcentaje", 0, 100, 50); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 25); }
-                ONota(p, "El efecto solo suena si el micrófono tiene marcado Aplicar procesador de canal.");
+                else if (tipo == 2) { ONum(p, P + "Size", "Tamaño de la sala, porcentaje", 0, 100, 50); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 25); }
+                else if (tipo == 3) { ONum(p, P + "Vel", "Velocidad del chorus, en décimas de Hz", 1, 50, 8); ONum(p, P + "Prof", "Profundidad, en milisegundos", 1, 25, 10); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 30); }
+                else { ONum(p, P + "Vel", "Velocidad del flanger, en décimas de Hz", 1, 50, 5); ONum(p, P + "Prof", "Profundidad, en milisegundos", 1, 8, 3); ONum(p, P + "Fb", "Realimentación, porcentaje", 0, 90, 40); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 40); }
+                ONota(p, "El efecto solo suena si el canal tiene marcado Aplicar procesador DSP de canal.");
                 var c = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Width = 140, Height = 40, AccessibleName = "Aceptar" }; p.Controls.Add(c); f.AcceptButton = c; f.CancelButton = c;
                 f.Shown += (o, e) => p.Controls[0].Focus(); f.ShowDialog(owner);
             }
@@ -473,7 +535,7 @@ namespace OLProducciones.Broadcast
                 if (crear)
                 {
                     cfg.Guardar();
-                    using (var d = new SaveFileDialog { Filter = "Copia de seguridad|*.json", FileName = "Ol Producciones Broadcast copia " + DateTime.Now.ToString("yyyy-MM-dd") + ".json" })
+                    using (var d = new SaveFileDialog { Filter = "Copia de seguridad|*.json", FileName = "Ol Producciones Broadcaster copia " + DateTime.Now.ToString("yyyy-MM-dd") + ".json" })
                         if (d.ShowDialog(owner) == DialogResult.OK) { File.Copy(src, d.FileName, true); Aviso("Copia de seguridad creada.", true); }
                 }
                 else
