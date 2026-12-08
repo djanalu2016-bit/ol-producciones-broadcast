@@ -265,7 +265,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 var r = Row();
                 var op = C(nm + " al &aire (Control, Mayúsculas y " + (q + 1) + ")", false, (o, e) => { eng.Mics[k].Open = micOpens[k].Checked; if (!loading) { if (micOpens[k].Checked) voiceChk.Checked = true; else if (!eng.MicAnyOpen) voiceChk.Checked = false; } Aviso(nm + (micOpens[k].Checked ? " al aire." : " cerrado."), false); });
                 op.AccessibleName = nm + " al aire"; micOpens[q] = op; r.Controls.Add(op);
-                r.Controls.Add(L("Ganancia (0 a 300)")); micGains[q] = N("Ganancia del " + nm.ToLower() + ", de 0 a 300", 0, 300, 100); r.Controls.Add(micGains[q]);
+                r.Controls.Add(L("Ganancia, en porcentaje (0 a 150)")); micGains[q] = N("Ganancia del " + nm.ToLower() + " en porcentaje", 0, 150, 100); r.Controls.Add(micGains[q]);
                 f.Controls.Add(r);
             }
             voiceChk = C("Atenuador por &voz (tecla M): baja la música cuando alguien habla en un micrófono abierto", false, (o, e) => { ApplyAll(); Aviso(voiceChk.Checked ? "Atenuador por voz activado." : "Atenuador por voz apagado.", true); });
@@ -460,7 +460,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 outOn[i] = C("Activar " + nom[i], i == 0);
                 outDev[i] = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 520, AccessibleName = "Dispositivo de " + nom[i] };
                 foreach (var n in devNames) outDev[i].Items.Add(n);
-                outVol[i] = N("Volumen de " + nom[i] + ", porcentaje", 0, 100, 100);
+                outVol[i] = N("Volumen de " + nom[i] + " en porcentaje", 0, 100, 100);
                 outMute[i] = C("Silenciar al abrir el micrófono", i > 0);
             }
             return p;
@@ -858,7 +858,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             mainFi.Value = (decimal)Math.Max(0, Math.Min(20, cfg.MainFi)); mainFo.Value = (decimal)Math.Max(0, Math.Min(20, cfg.MainFo));
             auxFi.Value = (decimal)Math.Max(0, Math.Min(20, cfg.AuxFi)); auxFo.Value = (decimal)Math.Max(0, Math.Min(20, cfg.AuxFo)); mainOv.Value = (decimal)Math.Max(0, Math.Min(20, cfg.MainOv)); auxOv.Value = (decimal)Math.Max(0, Math.Min(20, cfg.AuxOv));
             mainRep.Checked = cfg.MainRepeat; auxRep.Checked = cfg.AuxRepeat; duckJin.Checked = cfg.DuckJingle; duckMic.Checked = cfg.DuckMic;
-            for (int q = 0; q < 4; q++) { micDevs[q].SelectedIndex = pick(micDevs[q], cfg.MicDevs[q]); micGains[q].Value = Clamp(cfg.MicGains[q], 0, 300); } duckPct.Value = Clamp(cfg.DuckPct, 0, 100); voiceChk.Checked = cfg.VoiceDuck; voiceDb.Value = Clamp(cfg.VoiceDb, -70, -10);
+            for (int q = 0; q < 4; q++) { micDevs[q].SelectedIndex = pick(micDevs[q], cfg.MicDevs[q]); micGains[q].Value = Clamp(cfg.MicGains[q], 0, 150); } duckPct.Value = Clamp(cfg.DuckPct, 0, 100); voiceChk.Checked = cfg.VoiceDuck; voiceDb.Value = Clamp(cfg.VoiceDb, -70, -10);
             master.Value = Clamp(cfg.MasterVol, 0, 100);
             for (int i = 0; i < 4; i++) { outDev[i].SelectedIndex = pick(outDev[i], cfg.OutDev[i] == "" ? "(Predeterminada de Windows)" : cfg.OutDev[i]); outVol[i].Value = Clamp(cfg.OutVol[i], 0, 100); outMute[i].Checked = cfg.OutMute[i]; outOn[i].Checked = cfg.OutOn[i]; }
             recFmt.SelectedIndex = Math.Max(0, Array.IndexOf(Recorder.Formatos, cfg.RecFmt)); { int bi = 0; for (int qi = 0; qi < Recorder.Calidades.Length; qi++) if (Math.Abs(Recorder.Calidades[qi] - cfg.RecKbps) < Math.Abs(Recorder.Calidades[bi] - cfg.RecKbps)) bi = qi; recCal.SelectedIndex = bi; } recProc.Checked = !cfg.RecSinProc; emiProc.Checked = !cfg.EmiSinProc; recDiv.Checked = cfg.RecSplit > 0; if (cfg.RecSplit > 0) recSplit.Value = Clamp(cfg.RecSplit, 1, 600); recSplit.Enabled = recDiv.Checked; recFolder.Text = cfg.RecFolder;
