@@ -61,7 +61,6 @@ namespace OLProducciones.Broadcast
             herr.DropDownItems.Add(Mi("&Perfiles", PerfilesDlg, "Control más N")); herr.DropDownItems.Add(Sep());
             herr.DropDownItems.Add(Mi("&Iniciar retransmisión", StartRelay, "Control más I")); herr.DropDownItems.Add(Mi("D&etener retransmisión", StopRelay, "Control más D"));
             herr.DropDownItems.Add(Mi("Detector &DTMF y MF", () => TonosDlg(this)));
-            herr.DropDownItems.Add(Mi("&Niveles de los micrófonos", () => Aviso(MicsText().Replace("\r\n", ". "), true)));
             herr.DropDownItems.Add(Mi("Decir qué &suena", () => Aviso("Suena: " + nowMain.Text, true), "F11"));
             herr.DropDownItems.Add(Mi("Decir la &hora", () => Aviso("Son las " + DateTime.Now.ToString("HH:mm"), true), "F12"));
             herr.DropDownItems.Add(Mi("Detener &pisador y jingles", () => { eng.Overlay.Stop(); eng.Jingle.Stop(); Aviso("Pisador y jingles detenidos.", true); }, "Control más J"));
