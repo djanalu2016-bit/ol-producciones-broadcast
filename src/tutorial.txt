@@ -36,7 +36,7 @@ También puedes pedir que el programa diga la hora en cada hora en punto o cada 
 
 Parte siete. Micrófonos.
 Hay cuatro micrófonos. En cada uno eliges el dispositivo, la ganancia, y si está al aire. Para abrir o cerrar un micrófono usa Control más Mayúsculas más uno a cuatro. Control más M abre o cierra el micrófono uno.
-Hay un atenuador por voz. Al abrir un micrófono se activa solo y, cuando alguien habla, baja la música. Al cerrar el último micrófono se apaga. La tecla M, sola, lo activa o lo apaga a mano. En la sección Micrófonos eliges el umbral: más cerca de menos setenta es más sensible.
+Hay un atenuador por voz. Al abrir un micrófono o una línea se activa solo y, cuando alguien habla, baja la música. Al cerrar el último micrófono o línea se apaga. La tecla M, sola, lo activa o lo apaga a mano. En la sección Micrófonos eliges el umbral: más cerca de menos setenta es más sensible.
 
 Parte ocho. Entradas remotas y retransmisión.
 En Entradas remotas puedes tener hasta diez fuentes. Hay dos tipos. Retransmisión de una emisora por internet: escribes su dirección, con http o https, y ahora puedes iniciar y detener la retransmisión con los botones, o con Control más I para iniciar y Control más D para detener. Y entrada de audio de un dispositivo, por ejemplo una línea de la consola.
