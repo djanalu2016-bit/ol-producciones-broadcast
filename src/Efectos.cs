@@ -111,6 +111,13 @@ namespace OLProducciones.Broadcast
         static readonly string[] Par = { "01", "02", "12", "03", "13", "23", "04", "14", "24", "34", "25", "45" };
         static readonly char[] Dig = { '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'K', 'S' };
         public const string TeclasValidas = "0123456789KS";
+        /// <summary>Las dos frecuencias de una tecla MF. False si la tecla no es válida.</summary>
+        public static bool Frecuencias(char tecla, out double f1, out double f2)
+        {
+            int ix = Array.IndexOf(Dig, tecla);
+            if (ix < 0) { f1 = f2 = 0; return false; }
+            f1 = F[Par[ix][0] - '0']; f2 = F[Par[ix][1] - '0']; return true;
+        }
         public int Canales = 2; public double UmbralAmplitud = 0.03, DominanciaMinima = 2.0; public int BloquesParaConfirmar = 2;
         public event Action<char> Tono;
         double[] blk = new double[0]; int fill, hz; readonly double[] amp = new double[6], coef = new double[6]; char cand, activo; int cuenta;
