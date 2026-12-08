@@ -298,7 +298,7 @@ namespace OLProducciones.Broadcast
                 rf.Controls.Add(B("E&xaminar carpeta", (o, e) => { using (var d = new FolderBrowserDialog()) if (d.ShowDialog(dlg) == DialogResult.OK) tf.Text = d.SelectedPath; })); p.Controls.Add(rf);
                 p.Controls.Add(new Label { Text = "Formato de grabación", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var cf = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Formato de grabación" }; foreach (var x in recFmt.Items) cf.Items.Add(x); cf.SelectedIndex = Math.Max(0, recFmt.SelectedIndex); cf.SelectedIndexChanged += (o, e) => recFmt.SelectedIndex = cf.SelectedIndex; p.Controls.Add(cf);
                 p.Controls.Add(new Label { Text = "Calidad en kilobits por segundo (WAV y FLAC no la usan)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var cq = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Calidad de grabación en kilobits por segundo" }; foreach (var x in recCal.Items) cq.Items.Add(x); cq.SelectedIndex = Math.Max(0, recCal.SelectedIndex); cq.SelectedIndexChanged += (o, e) => recCal.SelectedIndex = cq.SelectedIndex; p.Controls.Add(cq);
-                OLinkChk(p, "Grabar con procesamiento", recProc); ONota(p, "Marcada: la grabación sale igual que en la salida principal, con el volumen general y los limitadores. Desmarcada: sale la mezcla limpia, sin volumen general ni limitadores; si pasa de 0 dBFS se corta.");
+                OLinkChk(p, "Grabar con o sin procesamiento", recProc); ONota(p, "Marcada: la grabación sale igual que en la salida principal, con el volumen general y los limitadores. Desmarcada: sale la mezcla limpia, sin volumen general ni limitadores; si pasa de 0 dBFS se corta.");
                 p = SubP(t, "División de archivos"); OLinkChk(p, "Dividir la grabación en archivos", recDiv); OLink(p, "Minutos de cada archivo, de 1 a 600", recSplit, 1, 600);
                 // Líneas de entrada
                 t = Sub(Top(tc, "Entradas remotas"), "Entradas remotas"); traer(t, "Fuentes y retransmisión", aj("Entradas remotas").Controls.Cast<Control>().ToArray(), true, false);
@@ -383,7 +383,11 @@ namespace OLProducciones.Broadcast
                 p.Controls.Add(B("Abrir la carpeta de &configuración", (o, e) => { try { Directory.CreateDirectory(Ajustes.Dir); System.Diagnostics.Process.Start(Ajustes.Dir); } catch { } }));
                 traer(t, "Registro de avisos", aj("Registro").Controls.Cast<Control>().ToArray(), false, false);
                 
-                var cerrar = new Panel { Dock = DockStyle.Bottom, Height = 56 }; var bc = B("&Cerrar configuración", (o, e) => dlg.Close()); bc.Left = 8; bc.Top = 8; cerrar.Controls.Add(bc);
+                var cerrar = new Panel { Dock = DockStyle.Bottom, Height = 56 };
+                var bAc = new Button { Text = "&Aceptar", DialogResult = DialogResult.OK, Width = 140, Height = 40, Left = 8, Top = 8, AccessibleName = "Aceptar. Guarda la configuración y cierra la ventana" };
+                var bCa = new Button { Text = "&Cancelar", DialogResult = DialogResult.Cancel, Width = 140, Height = 40, Left = 160, Top = 8, AccessibleName = "Cancelar. Descarta los cambios y cierra la ventana" };
+                cerrar.Controls.Add(bAc); cerrar.Controls.Add(bCa); dlg.AcceptButton = bAc; dlg.CancelButton = bCa;
+                ApplyAll(); cfg.Guardar(); string copia = null; try { copia = File.ReadAllText(Ajustes.RutaAjustes, Encoding.UTF8); } catch { }
                 // Páginas que antes estaban en la ventana principal o en las secciones: ahora viven aquí.
                 var propios = new List<TabPage>(); var ajenas = new List<TabPage>();
                 Action<string, Control[]> nueva = (nom, cs) => { var tp = new TabPage(nom) { AccessibleName = nom }; foreach (var c in cs) { tp.Controls.Add(c); } propios.Add(tp); tc.TabPages.Add(tp); };
@@ -393,10 +397,23 @@ namespace OLProducciones.Broadcast
                 cfgTc = tc;
                 dlg.FormClosing += (o, e) => { AplicarSalidas(); cfgTc = null; foreach (var m in movidos) { m.Item3.Controls.Remove(m.Item1); if (m.Item2 != null) m.Item2.Controls.Add(m.Item1); } foreach (var tp in propios) { tc.TabPages.Remove(tp); tp.Controls.Clear(); } foreach (var tp in ajenas) { tc.TabPages.Remove(tp); tabsX.TabPages.Add(tp); } };
                 dlg.Controls.Add(tc); dlg.Controls.Add(cerrar);
-                dlg.KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape) dlg.Close(); else if (e.Control && e.KeyCode == Keys.K) { e.SuppressKeyPress = true; OpenPisadores(); } };
+                dlg.KeyDown += (o, e) => { if (e.Control && e.KeyCode == Keys.K) { e.SuppressKeyPress = true; OpenPisadores(); } };
                 Aviso("Configuración. Pestañas por orden alfabético, empezando por Accesibilidad.", true);
                 dlg.Shown += (o, e) => { if (selTab != null) foreach (TabPage tp in tc.TabPages) if (tp.Text == selTab) tc.SelectedTab = tp; tc.Focus(); };
-                dlg.ShowDialog(this);
+                var res = dlg.ShowDialog(this);
+                if (res != DialogResult.OK && copia != null)
+                {
+                    // Cancelar: se vuelve a lo que había al abrir. Los encoders conectados se conservan tal cual.
+                    try
+                    {
+                        File.WriteAllText(Ajustes.RutaAjustes, copia, Encoding.UTF8);
+                        var enc = cfg.Encoders; var vieja = Ajustes.Cargar(); vieja.Encoders = enc; cfg = vieja;
+                        loading = true; LoadIntoControls(); loading = false; ApplyAll(); ApplyOutputs(); ApplyMic(); cfg.Guardar();
+                    }
+                    catch { loading = false; }
+                    Aviso("Configuración cancelada. No se guardó ningún cambio.", true);
+                }
+                else Aviso("Configuración guardada.", true);
             }
         }
 
