@@ -112,7 +112,7 @@ namespace OLProducciones.Broadcast
                 BeginInvoke((Action)(() =>
                 {
                     var tb = d == eng.Main ? nowMain : nowAux; if (tb != null) tb.Text = name.Length > 0 ? name : "Nada suena";
-                    if (name.Length > 0) { TryIntro(d); Aviso(d.Name + ": suena " + name, false); if (d == eng.Main) { eng.Strm.Song = name; eng.Srv.Song = name; EncSong(name); try { Directory.CreateDirectory(Ajustes.Dir); File.WriteAllText(Path.Combine(Ajustes.Dir, "ahora-suena.txt"), name, Encoding.UTF8); } catch { } } }
+                    if (name.Length > 0) { TryIntro(d); PresCancion(d); Aviso(d.Name + ": suena " + name, false); if (d == eng.Main) { eng.Strm.Song = name; eng.Srv.Song = name; EncSong(name); try { Directory.CreateDirectory(Ajustes.Dir); File.WriteAllText(Path.Combine(Ajustes.Dir, "ahora-suena.txt"), name, Encoding.UTF8); } catch { } } }
                     var lb = d == eng.Main ? lbMain : lbAux; if (lb != null && d.Index >= 0 && d.Index < lb.Items.Count && d.Active) lb.SelectedIndex = d.Index;
                 }));
             }
@@ -662,15 +662,37 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
 
         // ---------- intros automaticos ----------
         // Regla: tipo|criterio|archivo de intro|volumen|bajar musica(0/1)|nivel de la musica|activa(0/1)
-        string[] IntroParts(int i) { var x = cfg.Intros[i].Split('|'); var r = new string[] { "Canción", "", "", "100", "1", "40", "1" }; for (int k = 0; k < x.Length && k < 7; k++) r[k] = x[k]; return r; }
+        string[] IntroParts(int i) { var x = cfg.Intros[i].Split('|'); var r = new string[] { "Canción", "", "", "100", "1", "40", "1", "1111111", "", "" }; for (int k = 0; k < x.Length && k < 10; k++) r[k] = x[k]; return r; }
         string IntroDesc(int i)
         {
             var p = IntroParts(i); string c = p[0] == "Canción" ? Path.GetFileNameWithoutExtension(p[1]) : p[1];
-            return (p[6] == "1" ? "Activa" : "Desactivada") + ": " + p[0] + " " + c + ", intro " + Path.GetFileNameWithoutExtension(p[2]) + ", volumen " + p[3] + (p[4] == "1" ? ", baja la música a " + p[5] + " por ciento" : ", sin bajar la música");
+            return (p[6] == "1" ? "Activa" : "Desactivada") + ": " + p[0] + " " + c + ", intro " + Path.GetFileNameWithoutExtension(p[2]) + ", volumen " + p[3] + (p[4] == "1" ? ", baja la música a " + p[5] + " por ciento" : ", sin bajar la música") + ", " + IntroDiasTexto(p[7]) + (p[8].Length > 0 || p[9].Length > 0 ? ", de " + (p[8].Length > 0 ? p[8] : "00:00") + " a " + (p[9].Length > 0 ? p[9] : "24:00") : ", a cualquier hora");
         }
-        bool EditarIntro(IWin32Window owner, string titulo, string[] p)
+        static readonly string[] NombresDias = { "lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo" };
+        string IntroDiasTexto(string d)
         {
-            using (var f = Dlg(titulo, 680, 560))
+            if (string.IsNullOrEmpty(d) || d == "1111111") return "todos los días";
+            var l = new List<string>(); for (int k = 0; k < 7 && k < d.Length; k++) if (d[k] == '1') l.Add(NombresDias[k]);
+            return l.Count == 0 ? "ningún día" : "los días " + string.Join(", ", l);
+        }
+        int IntroMin(string hhmm, int def) { TimeSpan t; if (TimeSpan.TryParse(hhmm, out t)) return (int)t.TotalMinutes; return def; }
+        bool MismoTipoIntro(string a, string b) { if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return true; return a.StartsWith("Carpeta", StringComparison.OrdinalIgnoreCase) && b.StartsWith("Carpeta", StringComparison.OrdinalIgnoreCase); }
+        string IntroChoque(string[] p, int editando)
+        {
+            for (int i = 0; i < cfg.Intros.Count; i++)
+            {
+                if (i == editando) continue; var q = IntroParts(i); if (q[6] != "1") continue;
+                if (!MismoTipoIntro(q[0], p[0]) || !string.Equals(q[1], p[1], StringComparison.OrdinalIgnoreCase)) continue;
+                bool dias = false; for (int k = 0; k < 7; k++) if (p[7].Length > k && q[7].Length > k && p[7][k] == '1' && q[7][k] == '1') { dias = true; break; }
+                if (!dias) continue;
+                int i1 = IntroMin(p[8], 0), f1 = IntroMin(p[9], 1440), i2 = IntroMin(q[8], 0), f2 = IntroMin(q[9], 1440);
+                if (i1 < f2 && i2 < f1) return IntroDesc(i);
+            }
+            return null;
+        }
+        bool EditarIntro(IWin32Window owner, string titulo, string[] p, int editando)
+        {
+            using (var f = Dlg(titulo, 720, 700))
             {
                 var tipo = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Left = 12, Top = 34, Width = 320, AccessibleName = "Tipo de intro" }; tipo.Items.AddRange(new object[] { "Canción", "Artista", "Carpeta o categoría" }); tipo.SelectedIndex = Math.Max(0, tipo.Items.IndexOf(p[0]));
                 var crit = new TextBox { Left = 12, Top = 92, Width = 480, Text = p[1], AccessibleName = "Canción, artista o carpeta a la que se aplica" };
@@ -684,12 +706,23 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 var duck = new CheckBox { Left = 12, Top = 250, AutoSize = true, Text = "&Bajar la música mientras suena la intro", Checked = p[4] == "1", AccessibleName = "Bajar la música mientras suena la intro" };
                 var nn = new NumericUpDown { Left = 12, Top = 306, Width = 120, Minimum = 0, Maximum = 100, Value = Math.Max(0, Math.Min(100, n)), AccessibleName = "Nivel de la música al bajar, porcentaje" };
                 var act = new CheckBox { Left = 12, Top = 346, AutoSize = true, Text = "Intro &activa", Checked = p[6] == "1", AccessibleName = "Intro activo" };
-                var test = new Button { Text = "&Probar intro", Left = 300, Top = 400, Width = 150, Height = 40, AccessibleName = "Probar intro" };
+                var lblDias = new Label { Text = "Días en que suena", Left = 12, Top = 384, AutoSize = true };
+                var dias = new CheckBox[7]; string[] dn = { "&Lunes", "&Martes", "M&iércoles", "&Jueves", "&Viernes", "&Sábado", "&Domingo" };
+                for (int k = 0; k < 7; k++) { dias[k] = new CheckBox { Text = dn[k], Left = 12 + k * 96, Top = 408, Width = 94, AutoSize = true, Checked = p[7].Length > k ? p[7][k] == '1' : true, AccessibleName = NombresDias[k] }; }
+                var hora = new CheckBox { Left = 12, Top = 446, AutoSize = true, Text = "Solo &dentro de este horario", Checked = p[8].Length > 0 || p[9].Length > 0, AccessibleName = "Solo dentro de este horario" };
+                int hi = 0, mi = 0, hf = 23, mf = 59; TimeSpan tt; if (TimeSpan.TryParse(p[8], out tt)) { hi = tt.Hours; mi = tt.Minutes; } if (TimeSpan.TryParse(p[9], out tt)) { hf = tt.Hours; mf = tt.Minutes; }
+                var nhi = new NumericUpDown { Left = 12, Top = 498, Width = 70, Minimum = 0, Maximum = 23, Value = hi, AccessibleName = "Hora de inicio" };
+                var nmi = new NumericUpDown { Left = 90, Top = 498, Width = 70, Minimum = 0, Maximum = 59, Value = mi, AccessibleName = "Minutos de inicio" };
+                var nhf = new NumericUpDown { Left = 240, Top = 498, Width = 70, Minimum = 0, Maximum = 23, Value = hf, AccessibleName = "Hora de fin" };
+                var nmf = new NumericUpDown { Left = 318, Top = 498, Width = 70, Minimum = 0, Maximum = 59, Value = mf, AccessibleName = "Minutos de fin" };
+                var test = new Button { Text = "&Probar intro", Left = 300, Top = 560, Width = 150, Height = 40, AccessibleName = "Probar intro" };
                 test.Click += (o, e) => { if (File.Exists(intro.Text)) { eng.Intro.Stop(); eng.Intro.Volume = (float)nv.Value / 100f; eng.IntroDuck = false; eng.Intro.Enqueue(intro.Text); } else Aviso("Elige primero el archivo de la intro.", true); };
-                var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Left = 12, Top = 400, Width = 130, Height = 40, AccessibleName = "Aceptar" };
-                var no = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Left = 150, Top = 400, Width = 130, Height = 40, AccessibleName = "Cancelar" };
-                f.Controls.AddRange(new Control[] { new Label { Text = "&Tipo de intro", Left = 12, Top = 10, AutoSize = true }, tipo, new Label { Text = "Para Artista o Carpeta, escribe el nombre. Para Canción, elige el archivo.", Left = 12, Top = 68, AutoSize = true }, crit, bc, new Label { Text = "Archivo de la intro", Left = 12, Top = 126, AutoSize = true }, intro, bi, new Label { Text = "&Volumen de la intro (100 es normal)", Left = 12, Top = 184, AutoSize = true }, nv, duck, new Label { Text = "&Nivel de la música al bajar (porcentaje)", Left = 12, Top = 282, AutoSize = true }, nn, act, ok, no, test });
-                tipo.TabIndex = 0; crit.TabIndex = 1; bc.TabIndex = 2; intro.TabIndex = 3; bi.TabIndex = 4; nv.TabIndex = 5; duck.TabIndex = 6; nn.TabIndex = 7; act.TabIndex = 8; ok.TabIndex = 9; no.TabIndex = 10; test.TabIndex = 11;
+                var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Left = 12, Top = 560, Width = 130, Height = 40, AccessibleName = "Aceptar" };
+                var no = new Button { Text = "Cancelar", DialogResult = DialogResult.Cancel, Left = 150, Top = 560, Width = 130, Height = 40, AccessibleName = "Cancelar" };
+                var ctrls = new List<Control> { new Label { Text = "&Tipo de intro", Left = 12, Top = 10, AutoSize = true }, tipo, new Label { Text = "Para Artista o Carpeta, escribe el nombre. Para Canción, elige el archivo.", Left = 12, Top = 68, AutoSize = true }, crit, bc, new Label { Text = "Archivo de la intro", Left = 12, Top = 126, AutoSize = true }, intro, bi, new Label { Text = "&Volumen de la intro (100 es normal)", Left = 12, Top = 184, AutoSize = true }, nv, duck, new Label { Text = "&Nivel de la música al bajar (porcentaje)", Left = 12, Top = 282, AutoSize = true }, nn, act, lblDias };
+                ctrls.AddRange(dias); ctrls.AddRange(new Control[] { hora, new Label { Text = "De, hora y minutos", Left = 12, Top = 474, AutoSize = true }, nhi, nmi, new Label { Text = "A, hora y minutos", Left = 240, Top = 474, AutoSize = true }, nhf, nmf, ok, no, test });
+                f.Controls.AddRange(ctrls.ToArray());
+                tipo.TabIndex = 0; crit.TabIndex = 1; bc.TabIndex = 2; intro.TabIndex = 3; bi.TabIndex = 4; nv.TabIndex = 5; duck.TabIndex = 6; nn.TabIndex = 7; act.TabIndex = 8; ok.TabIndex = 20; no.TabIndex = 21; test.TabIndex = 22;
                 f.AcceptButton = ok; f.CancelButton = no;
                 while (true)
                 {
@@ -697,7 +730,12 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                     if (r != DialogResult.OK) return false;
                     if (crit.Text.Trim().Length == 0) { Aviso("Falta decir a qué canción, artista o carpeta se aplica.", true); continue; }
                     if (intro.Text.Length == 0) { Aviso("Falta elegir el archivo de la intro.", true); continue; }
-                    p[0] = tipo.SelectedItem.ToString(); p[1] = crit.Text.Trim().Replace("|", " "); p[2] = intro.Text; p[3] = ((int)nv.Value).ToString(); p[4] = duck.Checked ? "1" : "0"; p[5] = ((int)nn.Value).ToString(); p[6] = act.Checked ? "1" : "0"; return true;
+                    var ds = new char[7]; for (int k = 0; k < 7; k++) ds[k] = dias[k].Checked ? '1' : '0';
+                    if (!dias.Any(x => x.Checked)) { Aviso("Elige al menos un día de la semana.", true); continue; }
+                    p[0] = tipo.SelectedItem.ToString(); p[1] = crit.Text.Trim().Replace("|", " "); p[2] = intro.Text; p[3] = ((int)nv.Value).ToString(); p[4] = duck.Checked ? "1" : "0"; p[5] = ((int)nn.Value).ToString(); p[6] = act.Checked ? "1" : "0";
+                    p[7] = new string(ds); p[8] = hora.Checked ? ((int)nhi.Value).ToString("00") + ":" + ((int)nmi.Value).ToString("00") : ""; p[9] = hora.Checked ? ((int)nhf.Value).ToString("00") + ":" + ((int)nmf.Value).ToString("00") : "";
+                    if (p[6] == "1") { var cho = IntroChoque(p, editando); if (cho != null) { Aviso("Choca en días y horas con otra intro activa: " + cho + ". Cambia los días o el horario.", true); continue; } }
+                    return true;
                 }
             }
         }
@@ -712,8 +750,8 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             f.Controls.Add(introOn);
             f.Controls.Add(L("Intros. Cada uno pone una intro encima del arranque de una canción, de un artista o de una carpeta. Gana la más específica: canción, luego artista, luego carpeta."));
             lbIntro = new ListBox { Width = 780, Height = 220, IntegralHeight = false, AccessibleName = "Lista de intros. Insert añade, F2 edita, Suprimir elimina" }; f.Controls.Add(lbIntro);
-            Action añadir = () => { var p = new string[] { "Canción", "", "", "100", "1", "40", "1" }; if (EditarIntro(this, "Añadir intro", p)) { cfg.Intros.Add(string.Join("|", p)); cfg.Guardar(); RefillIntros(); lbIntro.SelectedIndex = cfg.Intros.Count - 1; Aviso("Intro añadida.", true); } };
-            Action editar = () => { int s = lbIntro.SelectedIndex; if (s < 0) { Aviso("No hay intros. Usa Añadir intro.", true); return; } var p = IntroParts(s); if (EditarIntro(this, "Editar intro", p)) { cfg.Intros[s] = string.Join("|", p); cfg.Guardar(); RefillIntros(); Aviso("Intro guardada.", true); } };
+            Action añadir = () => { var p = new string[] { "Canción", "", "", "100", "1", "40", "1", "1111111", "", "" }; if (EditarIntro(this, "Añadir intro", p, -1)) { cfg.Intros.Add(string.Join("|", p)); cfg.Guardar(); RefillIntros(); lbIntro.SelectedIndex = cfg.Intros.Count - 1; Aviso("Intro añadida.", true); } };
+            Action editar = () => { int s = lbIntro.SelectedIndex; if (s < 0) { Aviso("No hay intros. Usa Añadir intro.", true); return; } var p = IntroParts(s); if (EditarIntro(this, "Editar intro", p, s)) { cfg.Intros[s] = string.Join("|", p); cfg.Guardar(); RefillIntros(); Aviso("Intro guardada.", true); } };
             Action eliminar = () => { int s = lbIntro.SelectedIndex; if (s < 0) return; if (MessageBox.Show(this, "¿Eliminar este intro?", "Eliminar intro", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return; cfg.Intros.RemoveAt(s); cfg.Guardar(); RefillIntros(); Aviso("Intro eliminada.", true); };
             lbIntro.KeyDown += (o, e) => { if (e.KeyCode == Keys.Insert) { añadir(); e.SuppressKeyPress = true; } else if (e.KeyCode == Keys.F2 || e.KeyCode == Keys.Enter) { editar(); e.SuppressKeyPress = true; } else if (e.KeyCode == Keys.Delete) { eliminar(); e.SuppressKeyPress = true; } };
             var r = Row(); r.Controls.Add(B("&Añadir intro", (o, e) => añadir())); r.Controls.Add(B("&Editar intro", (o, e) => editar())); r.Controls.Add(B("E&liminar intro", (o, e) => eliminar()));
@@ -729,13 +767,14 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             for (int i = 0; i < cfg.Intros.Count; i++)
             {
                 var p = IntroParts(i); if (p[6] != "1") continue; int rank = 99;
+                int dow = ((int)DateTime.Now.DayOfWeek + 6) % 7; if (p[7].Length > dow && p[7][dow] != '1') continue;
+                if (p[8].Length > 0 || p[9].Length > 0) { int mnow = DateTime.Now.Hour * 60 + DateTime.Now.Minute; if (mnow < IntroMin(p[8], 0) || mnow >= IntroMin(p[9], 1440)) continue; }
                 if (p[0] == "Canción" && string.Equals(p[1], path, StringComparison.OrdinalIgnoreCase)) rank = 0;
                 else if (p[0] == "Artista" && artist.Length > 0 && string.Equals(p[1], artist, StringComparison.OrdinalIgnoreCase)) rank = 1;
                 else if (p[0].StartsWith("Carpeta") && folder.Length > 0 && string.Equals(p[1], folder, StringComparison.OrdinalIgnoreCase)) rank = 2;
                 if (rank < bestRank) { bestRank = rank; best = i; }
             }
-            if (best < 0) return; var q = IntroParts(best);
-            if (!File.Exists(q[2])) { Aviso("No se encontró el archivo de la intro de " + name + ".", true); return; }
+            if (best < 0) return; var q = IntroParts(best);            if (!File.Exists(q[2])) { Aviso("No se encontró el archivo de la intro de " + name + ".", true); return; }
             int v, n; int.TryParse(q[3], out v); int.TryParse(q[5], out n);
             eng.Intro.Stop(); eng.Intro.Volume = v / 100f; eng.IntroDuck = q[4] == "1"; eng.IntroLevel = n / 100f; eng.Intro.Enqueue(q[2]);
             Aviso("Intro automática: " + Path.GetFileNameWithoutExtension(q[2]), false);
@@ -780,9 +819,9 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 fs.Controls.Add(B("&Buscar actualización ahora", (o, e) => { UpdateDialog(); }));
                 fs.Controls.Add(B("Abrir la carpeta de &configuración", (o, e) => { try { Directory.CreateDirectory(Ajustes.Dir); System.Diagnostics.Process.Start(Ajustes.Dir); } catch { } }));
                 fd.Controls.Add(new Label { Text = "Los dispositivos de micrófono y de salida se eligen en sus secciones.", AutoSize = true });
-                fd.Controls.Add(B("Ir a &Micrófonos", (o, e) => { GoTabD(dlg, "Micrófonos"); }));
-                fd.Controls.Add(B("Ir a &Salidas de audio", (o, e) => { GoTabD(dlg, "Salidas de audio"); }));
-                fd.Controls.Add(B("Ir a &Entradas remotas", (o, e) => { GoTabD(dlg, "Entradas remotas"); }));
+                fd.Controls.Add(B("Ir a &Micrófonos", (o, e) => { GoTabD(dlg, "Entradas"); }));
+                fd.Controls.Add(B("Ir a &Salidas de audio", (o, e) => { GoTabD(dlg, "Salidas"); }));
+                fd.Controls.Add(B("Ir a &Entradas remotas", (o, e) => { GoTabD(dlg, "Entradas"); }));
                 var cerrar = B("&Cerrar configuración", (o, e) => dlg.Close()); fd.Controls.Add(cerrar); fs.Controls.Add(B("C&errar configuración", (o, e) => dlg.Close()));
                 tc.TabPages.Add(sis); tc.TabPages.Add(dis); dlg.Controls.Add(tc);
                 dlg.KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape) dlg.Close(); };
@@ -791,7 +830,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             }
         }
         TabControl tabsX; TabControl cfgTc;
-        void GoTabD(Form dlg, string name) { foreach (TabPage t in tabsX.TabPages) if (t.Text == name) { GoTab(name); return; } if (cfgTc != null) foreach (TabPage t in cfgTc.TabPages) if (t.Text == name) { GoTab(name); return; } GoTabD(dlg, name); }
+        void GoTabD(Form dlg, string name) { foreach (TabPage t in tabsX.TabPages) if (t.Text == name) { GoTab(name); return; } if (cfgTc != null) foreach (TabPage t in cfgTc.TabPages) if (t.Text == name) { GoTab(name); return; } }
         void GoTab(string name)
         {
             if (name == "Planificador de eventos") { PlanificadorDlg(); return; }
@@ -889,7 +928,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             eng.Main.Volume = cfg.MainVol / 100f; eng.Aux.Volume = cfg.AuxVol / 100f;
             eng.Main.FadeIn = (float)cfg.MainFi; eng.Main.FadeOut = (float)cfg.MainFo; eng.Aux.FadeIn = (float)cfg.AuxFi; eng.Aux.FadeOut = (float)cfg.AuxFo; eng.Main.Overlap = (float)cfg.MainOv; eng.Aux.Overlap = (float)cfg.AuxOv;
             eng.Main.Repeat = cfg.MainRepeat; eng.Aux.Repeat = cfg.AuxRepeat;
-            eng.DuckOnJingle = cfg.DuckJingle; eng.DuckOnMic = cfg.DuckMic; eng.DuckLevel = cfg.DuckPct / 100f; eng.VoiceDuck = cfg.VoiceDuck; eng.VoiceDb = cfg.VoiceDb; for (int q = 0; q < 4; q++) eng.Mics[q].Gain = cfg.MicGains[q] / 100f; eng.MasterVolume = cfg.MasterVol / 100f;
+            eng.DuckOnJingle = cfg.DuckJingle; eng.DuckOnMic = cfg.DuckMic; eng.DuckLevel = cfg.DuckPct / 100f; eng.BufferMs = BufMs(); eng.VoiceDuck = cfg.VoiceDuck; eng.VoiceDb = cfg.VoiceDb; for (int q = 0; q < 4; q++) eng.Mics[q].Gain = cfg.MicGains[q] / 100f; eng.MasterVolume = cfg.MasterVol / 100f;
             eng.Rec.Folder = cfg.RecFolder; eng.Rec.Formato = cfg.RecFmt; eng.Rec.Kbps = cfg.RecKbps; eng.Rec.SplitMin = cfg.RecSplit; eng.RecSinProc = cfg.RecSinProc; eng.EmiSinProc = cfg.EmiSinProc;
             var s = eng.Strm; if (!s.Running) { s.Kind = cfg.StKind; s.Host = cfg.StHost; s.Port = cfg.StPort; s.Mount = cfg.StMount; s.User = cfg.StUser; s.Pass = stPass.Text; s.Ssl = cfg.StSsl; s.Name = cfg.StName; s.Genre = cfg.StGenre; s.Url = cfg.StUrl; s.Kbps = cfg.StKbps; }
             eng.SilenceOn = cfg.SilOn; eng.SilenceDb = cfg.SilDb; eng.SilenceSecs = cfg.SilSecs; eng.EmergencyFile = cfg.SilFile;
@@ -1008,6 +1047,8 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         string Tiempo(double s) { int t = (int)Math.Round(s); return (t / 60) + " minutos " + (t % 60) + " segundos"; }
         void Buscar(Deck d, double delta) { if (!d.Active) { Aviso(d.Name + " no está sonando.", true); return; } if (d.Seek(delta)) Aviso((delta > 0 ? "Adelantado " : "Atrasado ") + Math.Abs((int)delta) + " segundos. Va en " + Tiempo(d.Position) + ".", true); }
         void MarcarCue(Deck d) { if (!d.Active) { Aviso(d.Name + " no está sonando. El cue se marca sobre la pista que suena.", true); return; } d.CuePoint = d.Position; Aviso("Cue marcado en " + Tiempo(d.CuePoint) + ".", true); }
+        int SaltoSeg() { var s = G("saltoSegTxt", "5 segundos"); int n; if (!int.TryParse(s.Split(' ')[0], out n)) n = 5; if (s.IndexOf("minuto") >= 0) n *= 60; return n; }
+        int BufMs() { var s = G("bufferMs", "50 milisegundos"); int n; if (!int.TryParse(s.Split(' ')[0], out n)) n = 50; return Math.Max(20, Math.Min(1000, n)); }
         void IrCue(Deck d) { if (d.CuePoint < 0 || !d.Active) { Aviso("No hay punto de cue en la pista actual.", true); return; } d.SeekTo(d.CuePoint); Aviso("Vuelve al cue, " + Tiempo(d.CuePoint) + ".", true); }
         Deck DeckActual() { bool aux = (lbAux != null && lbAux.ContainsFocus) || (cfgTc != null && cfgTc.SelectedTab != null && cfgTc.SelectedTab.Text == "Auxiliar"); return aux ? eng.Aux : eng.Main; }
         protected override bool ProcessCmdKey(ref Message msg, Keys k)
@@ -1019,6 +1060,8 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (k == (Keys.Control | Keys.Alt | Keys.U)) { UpdateDialog(); return true; }
             if (k == (Keys.Control | Keys.Shift | Keys.A)) { AnadirActual(); return true; }
             if (k == (Keys.Control | Keys.Shift | Keys.Right)) { Buscar(DeckActual(), 10); return true; }
+            if (k == (Keys.Control | Keys.PageDown)) { Buscar(DeckActual(), SaltoSeg()); return true; }
+            if (k == (Keys.Control | Keys.PageUp)) { Buscar(DeckActual(), -SaltoSeg()); return true; }
             if (k == (Keys.Control | Keys.Shift | Keys.Left)) { Buscar(DeckActual(), -10); return true; }
             if (k == (Keys.Control | Keys.L)) { GoTab("Intros automáticos"); if (lbIntro != null) lbIntro.Focus(); return true; }
             if ((k == Keys.N || k == Keys.Q || k == (Keys.Shift | Keys.Q)) && !(ActiveControl is TextBox) && !(ActiveControl is ComboBox) && !(ActiveControl is NumericUpDown) && (!(ActiveControl is ListBox) || ActiveControl == lbMain || ActiveControl == lbAux))
