@@ -240,7 +240,7 @@ namespace OLProducciones.Broadcast
         void AlternarLinea(int k)
         {
             var fs = eng.Sources.Fuentes; if (k >= fs.Length) { Aviso("La línea " + (k + 1) + " no tiene entrada. Añade una en Entradas remotas.", true); return; }
-            fs[k].Abierta = !fs[k].Abierta; Aviso("Línea " + (k + 1) + (fs[k].Abierta ? " al aire." : " cerrada."), true);
+            fs[k].Abierta = !fs[k].Abierta; if (fs[k] is EntradaRemota) VozTrasCambio(fs[k].Abierta); Aviso("Línea " + (k + 1) + (fs[k].Abierta ? " al aire." : " cerrada."), true);
         }
         void RefrescarMicLin()
         {
@@ -259,6 +259,9 @@ namespace OLProducciones.Broadcast
             if (cbPag != null) for (int i = 0; i < 8; i++) { string nm = (i + 1) + " - " + (G("pisPag" + i, "").Length > 0 ? G("pisPag" + i, "") : "Página " + (i + 1)); if ((string)cbPag.Items[i] != nm) cbPag.Items[i] = nm; }
         }
         bool PlanActivo() { return G("planOn", "1") == "1"; }
+        bool LineaAbierta() { foreach (var f in eng.Sources.Fuentes) if (f is EntradaRemota && f.Abierta) return true; return false; }
+        // El atenuador por voz se activa solo al abrir un micrófono o una línea y se apaga al cerrar el último.
+        void VozTrasCambio(bool abierta) { if (abierta) voiceChk.Checked = true; else if (!eng.MicAnyOpen && !LineaAbierta()) voiceChk.Checked = false; }
         void RefrescarPlanBtn() { if (btnPlanOn != null) { btnPlanOn.Text = PlanActivo() ? "Desactivar planificador" : "Activar planificador"; btnPlanOn.AccessibleName = btnPlanOn.Text; } }
         void AlternarPlanificador()
         {
