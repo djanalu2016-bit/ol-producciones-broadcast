@@ -17,10 +17,10 @@ namespace OLProducciones.Broadcast
         TabControl tabs;
         TextBox log, nowMain, nowAux;
         ListBox lbMain, lbAux, lbJingle, lbEvents;
-        NumericUpDown[] outVol = new NumericUpDown[4]; ComboBox[] outDev = new ComboBox[4]; CheckBox[] outMute = new CheckBox[4]; CheckBox[] outOn = new CheckBox[4];
+        Desliz[] outVol = new Desliz[4]; ComboBox[] outDev = new ComboBox[4]; CheckBox[] outMute = new CheckBox[4]; CheckBox[] outOn = new CheckBox[4];
         NumericUpDown mainOv, auxOv, voiceDb, master, mainVol, auxVol, mainFi, mainFo, auxFi, auxFo, duckPct, recSplit, stPort, stKbps, silDb, silSecs, idEvery;
         CheckBox voiceChk, mainRep, auxRep, duckMic, duckJin, hourChk, halfChk, recMp3, stSsl, stAuto, silOn;
-        ComboBox[] micDevs = new ComboBox[4]; CheckBox[] micOpens = new CheckBox[4]; NumericUpDown[] micGains = new NumericUpDown[4]; ComboBox stKind, evKind, recFmt, recCal; CheckBox recDiv, recProc, emiProc;
+        ComboBox[] micDevs = new ComboBox[4]; CheckBox[] micOpens = new CheckBox[4]; Desliz[] micGains = new Desliz[4]; ComboBox stKind, evKind, recFmt, recCal; CheckBox recDiv, recProc, emiProc;
         TextBox recFolder, stHost, stMount, stUser, stPass, stName, stGenre, stUrl, silFile, idFile, evTime, evFile, levels, recState, stState;
         CheckBox[] evDay = new CheckBox[7];
         System.Windows.Forms.Timer tick, sched, updTimer;
@@ -45,7 +45,7 @@ namespace OLProducciones.Broadcast
             var ms = new MenuStrip { AccessibleName = "Menú principal", Dock = DockStyle.Top };
             ConstruirMenus(ms); Controls.Add(ms); MainMenuStrip = ms;
 
-            for (int i = 0; i < 4; i++) { outVol[i] = new NumericUpDown(); outDev[i] = new ComboBox(); outMute[i] = new CheckBox(); outOn[i] = new CheckBox(); }
+            for (int i = 0; i < 4; i++) { outVol[i] = new Desliz(); outDev[i] = new ComboBox(); outMute[i] = new CheckBox(); outOn[i] = new CheckBox(); }
             RefreshDevices();
             tabs.TabPages.Add(DeckPage("Principal", eng.Main, cfg.MainList, out lbMain, out nowMain, out mainVol, out mainFi, out mainFo, out mainRep));
             tabs.TabPages.Add(JinglePage());
@@ -80,6 +80,9 @@ namespace OLProducciones.Broadcast
         Label L(string t) { return new Label { Text = t, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }; }
         Button B(string t, EventHandler h) { var b = new Button { Text = t, AutoSize = true, MinimumSize = new Size(0, 40), Margin = new Padding(3), AccessibleName = t.Replace("&", "") }; b.Click += h; return b; }
         CheckBox C(string t, bool v, EventHandler h = null) { var c = new CheckBox { Text = t, AutoSize = true, Checked = v, Margin = new Padding(3, 6, 3, 3), AccessibleName = t.Replace("&", "") }; c.CheckedChanged += h ?? ((o, e) => ApplyAll()); return c; }
+        /// <summary>Deslizador accesible: flechas de 1 en 1, Re Pág y Av Pág de 10 en 10, Inicio y Fin a los extremos. El lector dice el nombre y el valor.</summary>
+        Desliz D(string name, int min, int max, int val)
+        { var s = new Desliz { Minimum = min, Maximum = max, SmallChange = 1, LargeChange = 10, TickFrequency = 10, Width = 320, Height = 45, AccessibleName = name, Margin = new Padding(3), TabStop = true }; s.Value = val; s.ValueChanged += (o, e) => ApplyAll(); return s; }
         NumericUpDown N(string name, decimal min, decimal max, decimal val, int dec = 0, decimal step = 1)
         { var n = new NumericUpDown { Minimum = min, Maximum = max, Value = val, DecimalPlaces = dec, Increment = step, Width = 140, AccessibleName = name, Margin = new Padding(3) }; n.ValueChanged += (o, e) => ApplyAll(); return n; }
         TextBox T(string name, string v, int w = 460, bool pass = false) { var t = new TextBox { Text = v, Width = w, AccessibleName = name, Margin = new Padding(3), UseSystemPasswordChar = false }; return t; }
@@ -265,7 +268,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 var r = Row();
                 var op = C(nm + " al &aire (Control, Mayúsculas y " + (q + 1) + ")", false, (o, e) => { eng.Mics[k].Open = micOpens[k].Checked; if (!loading) { if (micOpens[k].Checked) voiceChk.Checked = true; else if (!eng.MicAnyOpen) voiceChk.Checked = false; } Aviso(nm + (micOpens[k].Checked ? " al aire." : " cerrado."), false); });
                 op.AccessibleName = nm + " al aire"; micOpens[q] = op; r.Controls.Add(op);
-                r.Controls.Add(L("Ganancia, en porcentaje (0 a 150)")); micGains[q] = N("Ganancia del " + nm.ToLower() + " en porcentaje", 0, 150, 100); r.Controls.Add(micGains[q]);
+                r.Controls.Add(L("Ganancia, en porcentaje (0 a 150, flechas)")); micGains[q] = D("Ganancia del " + nm.ToLower() + " en porcentaje", 0, 150, 100); r.Controls.Add(micGains[q]);
                 f.Controls.Add(r);
             }
             voiceChk = C("Atenuador por &voz (tecla M): baja la música cuando alguien habla en un micrófono abierto", false, (o, e) => { ApplyAll(); Aviso(voiceChk.Checked ? "Atenuador por voz activado." : "Atenuador por voz apagado.", true); });
@@ -460,7 +463,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 outOn[i] = C("Activar " + nom[i], i == 0);
                 outDev[i] = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 520, AccessibleName = "Dispositivo de " + nom[i] };
                 foreach (var n in devNames) outDev[i].Items.Add(n);
-                outVol[i] = N("Volumen de " + nom[i] + " en porcentaje", 0, 100, 100);
+                outVol[i] = D("Volumen de " + nom[i] + " en porcentaje", 0, 100, 100);
                 outMute[i] = C("Silenciar al abrir el micrófono", i > 0);
             }
             return p;
@@ -1130,5 +1133,14 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 return dlg.ShowDialog(this) == DialogResult.Yes;
             }
         }
+    }
+}
+
+namespace OLProducciones.Broadcast
+{
+    /// <summary>TrackBar cuyo Value es decimal para sustituir a un NumericUpDown sin tocar el resto del código.</summary>
+    class Desliz : System.Windows.Forms.TrackBar
+    {
+        public new decimal Value { get { return base.Value; } set { base.Value = (int)Math.Max(Minimum, Math.Min(Maximum, value)); } }
     }
 }
