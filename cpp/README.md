@@ -17,6 +17,7 @@ Linux con Zig: `pip install ziglang`, luego
 Windows: Visual Studio o MinGW con CMake.
 
 ## Estado
+- procesador de audio (EQ 5 bandas, compresor, limitador; paridad con C# 1.0.34): hecho en `include/olp/procesador_audio.h`, probado con g++ con los mismos resultados que C#; falta conectarlo al motor y a la ventana.
 - json, config, updater: hechos y compilan; falta ejecutarlos en Windows (`olp_pruebas`).
 - audio_engine: mezcla, ganancias, ducking y picos. Falta la salida de dispositivos (PortAudio), decks, micrófonos, codificadores.
 - a11y: nombre accesible para controles con IAccPropServices.
