@@ -31,7 +31,7 @@ namespace OLProducciones.Broadcast
         public MainForm()
         {
             cfg = Ajustes.Cargar(); if (cfg.UpdV < 2) { if (cfg.UpdV < 1 && cfg.UpdMin > 5) cfg.UpdMin = 5; cfg.UpdV = 2; cfg.EmiSinProc = true; cfg.RecSinProc = true; cfg.Guardar(); } Actualizador.Desarrollo = cfg.CanalDesarrollo; PestanasTab.DiceGlobal = s => Aviso(s, true);
-            Text = "Ol Producciones Broadcast " + Actualizador.Texto() + " - Perfil: " + PerfilActivo(); AccessibleName = "Ol Producciones Broadcast, versión " + Actualizador.Texto() + ", perfil " + PerfilActivo();
+            Text = "Ol Producciones Broadcaster " + Actualizador.Texto() + " - Perfil: " + PerfilActivo(); AccessibleName = "Ol Producciones Broadcaster, versión " + Actualizador.Texto() + ", perfil " + PerfilActivo();
             StartPosition = FormStartPosition.CenterScreen; Size = new Size(1280, 900); MinimumSize = new Size(900, 640);
             Font = new Font("Segoe UI", 12f); BackColor = SystemColors.Window; ForeColor = SystemColors.WindowText; KeyPreview = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
@@ -72,7 +72,7 @@ namespace OLProducciones.Broadcast
             updTimer = new System.Windows.Forms.Timer { Interval = 20000 };
             bool primera = true; updTimer.Tick += (o, e) => { SetUpdInterval(); if (primera || cfg.UpdMin > 0 || updPend != null) CheckUpdate(); primera = false; };
             updTimer.Start();
-            Shown += (o, e) => { AnunciarYa("Iniciando Ol Producciones Broadcast"); IniciarOpc(); var tm = new System.Windows.Forms.Timer { Interval = 1500 }; tm.Tick += (o2, e2) => { listo = true; tm.Stop(); DiceVersion(); }; tm.Start(); Aviso("Ol Producciones Broadcast " + Actualizador.Texto() + " listo.", false); };
+            Shown += (o, e) => { AnunciarYa("Iniciando Ol Producciones Broadcaster"); IniciarOpc(); var tm = new System.Windows.Forms.Timer { Interval = 1500 }; tm.Tick += (o2, e2) => { listo = true; tm.Stop(); DiceVersion(); }; tm.Start(); Aviso("Ol Producciones Broadcaster " + Actualizador.Texto() + " listo.", false); };
             FormClosing += (o, e) => { if (!salir && e.CloseReason == CloseReason.UserClosing && G("cierre", "Cerrar el programa").StartsWith("Minimizar")) { e.Cancel = true; ABandeja(); return; } if (!cfgBloqueada) { ApplyAll(); cfg.Guardar(); } eng.Shutdown(); };
         }
 
@@ -352,6 +352,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         // ---------- entradas remotas, retransmision y DTMF ----------
         ListBox lbSrc, lbTone; ComboBox srcKind, srcDev, toneKey; TextBox srcName, srcUrl, toneFile, srcState; CheckBox srcDuck, srcOpen;
         readonly Dictionary<IFuenteAudio, WaveInEvent> caps = new Dictionary<IFuenteAudio, WaveInEvent>();
+        readonly EntradaRemota[] linEntrada = new EntradaRemota[4]; readonly WaveInEvent[] linCap = new WaveInEvent[4]; readonly string[] srcDevLinea = new string[4]; readonly bool[] linAbierta = { true, true, true, true }; readonly HashSet<IFuenteAudio> fuentesLinea = new HashSet<IFuenteAudio>(); ComboBox[] linDevCmb = new ComboBox[4];
 
         TabPage RemotePage()
         {
@@ -387,6 +388,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             tonosCtl.Add(rb);
             foreach (var t in cfg.Tonos) { var x = t.Split(new[] { '|' }, 2); if (x.Length == 2 && x[0].Length == 1) try { eng.Disparador.Asignar(x[0][0], x[1]); } catch { } }
             ReloadTones();
+            AplicarLineas();
             foreach (var s in cfg.Fuentes) { var x = s.Split('|'); if (x.Length >= 4) AddSource(x[0] == "R" ? 0 : 1, x[1], x[2], x[3] == "1", false); }
             return p;
         }
@@ -417,7 +419,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         IFuenteAudio SelSrc() { int i = lbSrc == null ? -1 : lbSrc.SelectedIndex; var a = eng.Sources.Fuentes; return i >= 0 && i < a.Length ? a[i] : null; }
         void ReloadTones() { lbTone.Items.Clear(); foreach (char c in DetectorDtmf.TeclasValidas) { var a = eng.Disparador.Obtener(c); if (a != null) lbTone.Items.Add("Tecla " + c + ": " + Path.GetFileName(a)); } }
         void SaveTones() { cfg.Tonos.Clear(); foreach (char c in DetectorDtmf.TeclasValidas) { var a = eng.Disparador.Obtener(c); if (a != null) cfg.Tonos.Add(c + "|" + a); } cfg.Guardar(); ReloadTones(); }
-        void SaveSources() { cfg.Fuentes.Clear(); foreach (var s in eng.Sources.Fuentes) { var r = s as Retransmision; var m = s as IMarcaDucking; string d = m != null && m.Ducking ? "1" : "0"; if (r != null && r.Nombre.StartsWith("Evento ")) continue; if (r != null) cfg.Fuentes.Add("R|" + r.Nombre + "|" + r.Url + "|" + d); else if (srcDevOf.ContainsKey(s)) cfg.Fuentes.Add("E|" + s.Nombre + "|" + srcDevOf[s] + "|" + d); } cfg.Guardar(); }
+        void SaveSources() { cfg.Fuentes.Clear(); foreach (var s in eng.Sources.Fuentes) { if (fuentesLinea.Contains(s)) continue; var r = s as Retransmision; var m = s as IMarcaDucking; string d = m != null && m.Ducking ? "1" : "0"; if (r != null && r.Nombre.StartsWith("Evento ")) continue; if (r != null) cfg.Fuentes.Add("R|" + r.Nombre + "|" + r.Url + "|" + d); else if (srcDevOf.ContainsKey(s)) cfg.Fuentes.Add("E|" + s.Nombre + "|" + srcDevOf[s] + "|" + d); } cfg.Guardar(); }
         readonly Dictionary<IFuenteAudio, string> srcDevOf = new Dictionary<IFuenteAudio, string>();
         void RefreshSrcList() { lbSrc.Items.Clear(); foreach (var s in eng.Sources.Fuentes) lbSrc.Items.Add(s.Nombre + (s.Abierta ? ", al aire" : ", cerrada") + (s.Activa ? ", recibiendo audio" : ", sin audio")); }
         void AddSource(int kind, string name, string target, bool duck, bool save)
@@ -474,7 +476,46 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             devNames.Clear(); devNames.Add("(Ninguna)"); devNames.Add("(Predeterminada de Windows)");
             for (int i = 0; i < WaveOut.DeviceCount; i++) devNames.Add(WaveOut.GetCapabilities(i).ProductName);
             for (int i = 0; i < 4; i++) { string sel = Convert.ToString(outDev[i].SelectedItem); outDev[i].Items.Clear(); foreach (var n in devNames) outDev[i].Items.Add(n); int ix = outDev[i].Items.IndexOf(sel); outDev[i].SelectedIndex = ix >= 0 ? ix : 0; }
-            Aviso("Dispositivos de salida encontrados: " + (devNames.Count - 2) + ".", true);
+            for (int q = 0; q < 4; q++)
+            {
+                if (micDevs[q] != null) { string sel = Convert.ToString(micDevs[q].SelectedItem); micDevs[q].Items.Clear(); micDevs[q].Items.Add("(Ninguno)"); micDevs[q].Items.Add("(Predeterminado de Windows)"); for (int i = 0; i < WaveInEvent.DeviceCount; i++) micDevs[q].Items.Add(WaveInEvent.GetCapabilities(i).ProductName); int ix = micDevs[q].Items.IndexOf(sel); micDevs[q].SelectedIndex = ix >= 0 ? ix : 0; }
+                if (linDevCmb[q] != null) { string sel2 = Convert.ToString(linDevCmb[q].SelectedItem); linDevCmb[q].Items.Clear(); LinDevItems(linDevCmb[q]); int ix2 = linDevCmb[q].Items.IndexOf(sel2); linDevCmb[q].SelectedIndex = ix2 >= 0 ? ix2 : 0; }
+            }
+            ApplyMic(); AplicarLineas();
+            Aviso("Dispositivos de salida encontrados: " + (devNames.Count - 2) + ". Dispositivos de entrada: " + WaveInEvent.DeviceCount + ".", true);
+        }
+
+        // ---------- líneas de entrada 1 a 4: dispositivo fijo por línea (Configuración, Entradas, Líneas de Entrada) ----------
+        void LinDevItems(ComboBox c) { c.Items.Add("Sin dispositivo"); c.Items.Add("(Predeterminado de Windows)"); for (int i = 0; i < WaveInEvent.DeviceCount; i++) c.Items.Add(WaveInEvent.GetCapabilities(i).ProductName); }
+        void QuitarLinea(int q)
+        {
+            var w = linCap[q]; if (w != null) { try { w.StopRecording(); w.Dispose(); } catch { } linCap[q] = null; }
+            var en = linEntrada[q]; if (en != null) { try { en.Detener(); } catch { } try { eng.Sources.Quitar(en); } catch { } fuentesLinea.Remove(en); linEntrada[q] = null; }
+            srcDevLinea[q] = "";
+        }
+        void AplicarLineas()
+        {
+            for (int q = 0; q < 4; q++)
+            {
+                string n = G("linDev" + (q + 1), "");
+                if (n.Length == 0 || n == "Sin dispositivo") { if (linEntrada[q] != null) QuitarLinea(q); continue; }
+                if (linEntrada[q] != null && srcDevLinea[q] == n) continue;
+                QuitarLinea(q);
+                int dev = -1;
+                if (!n.StartsWith("(Predeterminado"))
+                {
+                    dev = -2; for (int i = 0; i < WaveInEvent.DeviceCount; i++) if (WaveInEvent.GetCapabilities(i).ProductName == n) { dev = i; break; }
+                    if (dev < 0) { Aviso("La línea " + (q + 1) + " tiene elegido un dispositivo que ya no existe: " + n + ".", true); continue; }
+                }
+                var en = new EntradaRemota("Línea " + (q + 1)) { Ducking = false, Abierta = linAbierta[q] };
+                en.Aviso += s => Aviso("Línea " + (q + 1) + ": " + s, false);
+                var wi = new WaveInEvent { DeviceNumber = dev, WaveFormat = new WaveFormat(44100, 16, 2), BufferMilliseconds = 40 };
+                var cap2 = en; wi.DataAvailable += (o, a) => { try { cap2.Alimentar(a.Buffer, a.BytesRecorded, wi.WaveFormat); } catch { } };
+                try { eng.Sources.Insertar(q, en); } catch { try { eng.Sources.Agregar(en); } catch { continue; } }
+                en.Iniciar(); fuentesLinea.Add(en); linEntrada[q] = en; linCap[q] = wi; srcDevLinea[q] = n;
+                try { wi.StartRecording(); } catch (Exception ex) { Aviso("No se pudo abrir la línea " + (q + 1) + ": " + ex.Message, true); }
+            }
+            try { RefreshSrcList(); } catch { }
         }
 
         TabPage RecPage()
@@ -528,10 +569,10 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         {
             var p = Page("Monitor de niveles"); var f = Col(p); monP2 = Page("Detector de silencio"); var f2 = Col(monP2);
             
-            silOn = C("Avisar si hay silencio en la emisión", true); f2.Controls.Add(silOn);
+            silOn = C("Avisar si hay silencio en la retransmisión", true); f2.Controls.Add(silOn);
             f2.Controls.Add(L("Se considera silencio por debajo de estos decibeles (por ejemplo -55)")); silDb = N("Umbral de silencio en decibeles", -90, -10, -55); f2.Controls.Add(silDb);
             f2.Controls.Add(L("Avisar después de cuántos segundos de silencio")); silSecs = N("Segundos de silencio antes de avisar", 3, 600, 15); f2.Controls.Add(silSecs);
-            f2.Controls.Add(L("Archivo de emergencia que suena solo si hay silencio (opcional)")); var r = Row(); silFile = T("Archivo de emergencia", "", 520); r.Controls.Add(silFile);
+            f2.Controls.Add(L("Archivo de emergencia que suena solo si la retransmisión se queda en silencio (opcional)")); var r = Row(); silFile = T("Archivo de emergencia", "", 520); r.Controls.Add(silFile);
             r.Controls.Add(B("Elegir archivo de &emergencia", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) silFile.Text = dlg.FileName; })); f2.Controls.Add(r);
             f.Controls.Add(L("Las entradas remotas y el detector de tonos DTMF todavía no están en esta primera versión."));
             return p;
@@ -794,7 +835,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
 
         void OpenSettingsOld()
         {
-            using (var dlg = new Form { Text = "Configuración - Ol Producciones Broadcast", AccessibleName = "Configuración", StartPosition = FormStartPosition.CenterParent, Size = new Size(720, 460), Font = Font, KeyPreview = true, ShowInTaskbar = false })
+            using (var dlg = new Form { Text = "Configuración - Ol Producciones Broadcaster", AccessibleName = "Configuración", StartPosition = FormStartPosition.CenterParent, Size = new Size(720, 460), Font = Font, KeyPreview = true, ShowInTaskbar = false })
             {
                 var tc = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Secciones de configuración" };
                 var sis = new TabPage("Sistema") { AccessibleName = "Sistema" }; var dis = new TabPage("Dispositivos") { AccessibleName = "Dispositivos" };
@@ -998,7 +1039,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (!listo || cfg.SinVoz || IsDisposed) return;
             if ((DateTime.Now - verDicha).TotalSeconds < 5) return;
             if ((eng.AnyEnc() || eng.Rec.Running) && !Voz.Hay) return;
-            verDicha = DateTime.Now; Anunciar("Ol Producciones Broadcast, versión " + Actualizador.Texto() + ".");
+            verDicha = DateTime.Now; Anunciar("Ol Producciones Broadcaster, versión " + Actualizador.Texto() + ".");
         }
         protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); desactivada = DateTime.Now; }
         protected override void OnActivated(EventArgs e)
@@ -1085,7 +1126,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 else
                 {
                     var fs = eng.Sources.Fuentes; int ix = n - 5;
-                    if (ix < fs.Length) { fs[ix].Abierta = !fs[ix].Abierta; RefreshSrcList(); Aviso("Línea " + n + ", " + fs[ix].Nombre + (fs[ix].Abierta ? ", al aire." : ", cerrada."), true); }
+                    if (ix < fs.Length) { fs[ix].Abierta = !fs[ix].Abierta; if (ix < 4 && fs[ix] == linEntrada[ix]) linAbierta[ix] = fs[ix].Abierta; RefreshSrcList(); Aviso("Línea " + n + ", " + fs[ix].Nombre + (fs[ix].Abierta ? ", al aire." : ", cerrada."), true); }
                     else Aviso("No hay línea " + n + " configurada.", true);
                 }
                 return true;
@@ -1108,7 +1149,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (k == (Keys.Control | Keys.V) && PegarArchivos()) return true;
             if (k == (Keys.Control | Keys.X) && CopiarCortarLista(true)) return true;
             if (k == (Keys.Control | Keys.C) && CopiarCortarLista(false)) return true;
-            if (k == (Keys.Control | Keys.Shift | Keys.V)) { Aviso("Ol Producciones Broadcast, versión " + Actualizador.Texto() + ".", true); return true; }
+            if (k == (Keys.Control | Keys.Shift | Keys.V)) { Aviso("Ol Producciones Broadcaster, versión " + Actualizador.Texto() + ".", true); return true; }
             if (k == (Keys.Control | Keys.Shift | Keys.R)) { BotonesRDlg(); return true; }
             if (k >= (Keys.Shift | Keys.F1) && k <= (Keys.Shift | Keys.F10)) { PlayJingle((int)(k & Keys.KeyCode) - (int)Keys.F1); return true; }
             if (k == Keys.F1) { AbrirAyuda(); return true; }
@@ -1167,7 +1208,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         }
         bool PreguntarActualizar(Actualizador.Datos d)
         {
-            string msg = "Hay una versión nueva de Ol Producciones Broadcast: " + d.Nombre + ". Ya se descargó y se comprobó que es oficial." + (string.IsNullOrEmpty(d.Notas) ? "" : "\r\nNovedades: " + d.Notas) + "\r\nAl instalar, el programa se cierra y se abre solo. Elige Instalar ahora o Posponer.";
+            string msg = "Hay una versión nueva de Ol Producciones Broadcaster: " + d.Nombre + ". Ya se descargó y se comprobó que es oficial." + (string.IsNullOrEmpty(d.Notas) ? "" : "\r\nNovedades: " + d.Notas) + "\r\nAl instalar, el programa se cierra y se abre solo. Elige Instalar ahora o Posponer.";
             using (var dlg = new Form { Text = "Actualización disponible", AccessibleName = "Actualización disponible", StartPosition = FormStartPosition.CenterParent, Size = new Size(640, 340), Font = Font, KeyPreview = true, ShowInTaskbar = false, MinimizeBox = false })
             {
                 var tb = new TextBox { Multiline = true, ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = "Aviso de actualización", BackColor = SystemColors.Window, TabIndex = 0, Text = msg };
