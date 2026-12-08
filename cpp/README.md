@@ -54,3 +54,6 @@ El motor de efectos en C++ (filtros IIR, compresor, limitador, duck, convolució
 
 ## Paridad 1.0.45 (pendiente en C++)
 - F4 genera también tonos MF (R1: 700 a 1700 Hz, dígitos 0-9, K y S): la ventanita tiene selector DTMF/MF y la lista de teclas cambia según el tipo (DetectorMf.Frecuencias + GeneradorDtmf de dos frecuencias; Engine.Tono(tecla, ms, mf)). F5 (silencios) sin cambios.
+
+## Paridad 1.0.46 (pendiente en C++)
+- Aviso de apertura más fiable: ya no se anuncia en el instante de mostrar la ventana (la notificación UIA podía perderse antes de que el lector se enganchara al proceso); ahora, 2 s después de abrir, se anuncia una sola vez "Iniciando Ol Producciones Broadcaster, versión X, listo." (sustituye al aviso de versión del arranque).
