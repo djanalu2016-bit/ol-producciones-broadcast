@@ -57,3 +57,6 @@ El motor de efectos en C++ (filtros IIR, compresor, limitador, duck, convolució
 
 ## Paridad 1.0.46 (pendiente en C++)
 - Aviso de apertura más fiable: ya no se anuncia en el instante de mostrar la ventana (la notificación UIA podía perderse antes de que el lector se enganchara al proceso); ahora, 2 s después de abrir, se anuncia una sola vez "Iniciando Ol Producciones Broadcaster, versión X, listo." (sustituye al aviso de versión del arranque).
+
+## Paridad 1.0.47 (pendiente en C++)
+- El atenuador por voz (tecla M) también vigila las líneas: VoiceActive mira las EntradaRemota abiertas con nivel sobre el umbral, no solo los micrófonos. Abrir una línea activa solo el atenuador y cerrar el último micrófono o línea lo apaga (VozTrasCambio en las cuatro vías: casilla de micrófono, casilla de fuente al aire, Control+Mayúsculas+5-8 y AlternarLinea).
