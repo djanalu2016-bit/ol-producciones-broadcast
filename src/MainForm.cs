@@ -824,7 +824,10 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             {
                 var tb = new TextBox { Multiline = true, ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = "Resultado de la búsqueda de actualizaciones", BackColor = SystemColors.Window, TabIndex = 0, Text = "Versión instalada: " + Actualizador.Texto() + "\r\nBuscando una versión nueva..." };
                 var cerrar = new Button { Text = "&Cerrar", Dock = DockStyle.Bottom, Height = 44, DialogResult = DialogResult.Cancel, AccessibleName = "Cerrar", TabIndex = 1 };
-                dlg.Controls.Add(tb); dlg.Controls.Add(cerrar); dlg.CancelButton = cerrar;
+                var instalarYa = new Button { Text = "&Instalar ahora", Dock = DockStyle.Bottom, Height = 44, AccessibleName = "Instalar ahora", TabIndex = 1, Visible = false };
+                cerrar.TabIndex = 2; cerrar.Text = "&Más tarde"; cerrar.AccessibleName = "Más tarde. Cierra esta ventana sin instalar; el programa te volverá a avisar";
+                instalarYa.Click += (o, e) => { dlg.Close(); BeginInvoke((Action)(() => TryInstall(true))); };
+                dlg.Controls.Add(tb); dlg.Controls.Add(instalarYa); dlg.Controls.Add(cerrar); dlg.CancelButton = cerrar;
                 dlg.KeyDown += (o, e) => { if (e.KeyCode == Keys.Escape) dlg.Close(); };
                 Action<string> say = s => { try { if (!dlg.IsDisposed) dlg.BeginInvoke((Action)(() => { tb.Text = "Versión instalada: " + Actualizador.Texto() + "\r\n" + s; tb.SelectionStart = 0; tb.SelectionLength = 0; if (!cfg.SinVoz) Anunciar(s); })); } catch { } };
                 dlg.Shown += (o, e) => tb.Focus();
@@ -837,9 +840,8 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                         say("Hay una versión nueva: " + d.Nombre + ". Descargando y comprobando que sea oficial...");
                         string r = Actualizador.Descargar(d);
                         if (r == null) { say(Actualizador.Estado); return; }
-                        BeginInvoke((Action)(() => { updPend = d; updPath = r; }));
-                        say("La versión " + d.Nombre + " está lista. Cierra esta ventana. Se instalará cuando no estés transmitiendo ni grabando, y el programa se abrirá solo.");
-                        BeginInvoke((Action)(() => { updTimer.Interval = 5000; }));
+                        BeginInvoke((Action)(() => { updPend = d; updPath = r; updPospuesto = DateTime.Now.AddMinutes(30); instalarYa.Visible = true; instalarYa.Focus(); }));
+                        say("La versión " + d.Nombre + " está lista y comprobada. Elige Instalar ahora, o Más tarde para que el programa te vuelva a avisar. No se cerrará nada sin que lo confirmes.");
                     }
                     catch (Exception ex) { say("No se pudo buscar: " + ex.Message); }
                 });
@@ -1074,14 +1076,37 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 catch (Exception ex) { try { BeginInvoke((Action)(() => { if (!updAvisoFallo) { Aviso("Actualizaciones: no se pudo comprobar. " + ex.Message, true); updAvisoFallo = true; } updBusy = false; })); } catch { updBusy = false; } }
             });
         }
-        void TryInstall()
+        DateTime updPospuesto = DateTime.MinValue; bool updPreguntando = false;
+        void TryInstall(bool confirmado = false)
         {
+            if (updPend == null || updPath == null) return;
             // Nunca se interrumpe una emisión o una grabación: se espera a que terminen.
-            if (eng.AnyEnc() || eng.Rec.Running) { Aviso("Hay una versión nueva (" + updPend.Nombre + "). Se instalará cuando termine la transmisión o la grabación.", false); return; }
-            Aviso("Instalando la versión " + updPend.Nombre + ". El programa se abrirá solo.", true);
+            if (eng.AnyEnc() || eng.Rec.Running) { Aviso("Hay una versión nueva (" + updPend.Nombre + "). Se te preguntará para instalarla cuando termine la transmisión o la grabación.", false); return; }
+            if (!confirmado)
+            {
+                if (updPreguntando || DateTime.Now < updPospuesto) return;
+                updPreguntando = true;
+                bool si = PreguntarActualizar(updPend);
+                updPreguntando = false;
+                if (!si) { updPospuesto = DateTime.Now.AddMinutes(30); Aviso("Actualización pospuesta. Se te volverá a avisar en treinta minutos.", true); return; }
+            }
+            Aviso("Instalando la versión " + updPend.Nombre + ". El programa se cerrará y se abrirá solo.", true);
             ApplyAll(); cfg.Guardar();
             try { Actualizador.Lanzar(updPath); } catch { Aviso("No se pudo iniciar la actualización.", false); return; }
             var t = new System.Windows.Forms.Timer { Interval = 2500 }; t.Tick += (o, e) => Close(); t.Start();
+        }
+        bool PreguntarActualizar(Actualizador.Datos d)
+        {
+            string msg = "Hay una versión nueva de Ol Producciones Broadcast: " + d.Nombre + ". Ya se descargó y se comprobó que es oficial." + (string.IsNullOrEmpty(d.Notas) ? "" : "\r\nNovedades: " + d.Notas) + "\r\nAl instalar, el programa se cierra y se abre solo. Elige Instalar ahora o Posponer.";
+            using (var dlg = new Form { Text = "Actualización disponible", AccessibleName = "Actualización disponible", StartPosition = FormStartPosition.CenterParent, Size = new Size(640, 340), Font = Font, KeyPreview = true, ShowInTaskbar = false, MinimizeBox = false })
+            {
+                var tb = new TextBox { Multiline = true, ReadOnly = true, Dock = DockStyle.Fill, AccessibleName = "Aviso de actualización", BackColor = SystemColors.Window, TabIndex = 0, Text = msg };
+                var si = new Button { Text = "&Instalar ahora", Dock = DockStyle.Bottom, Height = 44, DialogResult = DialogResult.Yes, AccessibleName = "Instalar ahora", TabIndex = 1 };
+                var no = new Button { Text = "&Posponer treinta minutos", Dock = DockStyle.Bottom, Height = 44, DialogResult = DialogResult.No, AccessibleName = "Posponer treinta minutos", TabIndex = 2 };
+                dlg.Controls.Add(tb); dlg.Controls.Add(si); dlg.Controls.Add(no); dlg.CancelButton = no;
+                dlg.Shown += (o, e) => { tb.SelectionStart = 0; tb.SelectionLength = 0; tb.Focus(); if (!cfg.SinVoz) Anunciar("Actualización disponible. Versión " + d.Nombre + ". Elige Instalar ahora o Posponer."); };
+                return dlg.ShowDialog(this) == DialogResult.Yes;
+            }
         }
     }
 }
