@@ -72,7 +72,7 @@ namespace OLProducciones.Broadcast
             updTimer = new System.Windows.Forms.Timer { Interval = 20000 };
             bool primera = true; updTimer.Tick += (o, e) => { SetUpdInterval(); if (primera || cfg.UpdMin > 0 || updPend != null) CheckUpdate(); primera = false; };
             updTimer.Start();
-            Shown += (o, e) => { IniciarOpc(); var tm = new System.Windows.Forms.Timer { Interval = 1500 }; tm.Tick += (o2, e2) => { listo = true; tm.Stop(); DiceVersion(); }; tm.Start(); Aviso("Ol Producciones Broadcast " + Actualizador.Texto() + " listo.", false); };
+            Shown += (o, e) => { AnunciarYa("Iniciando Ol Producciones Broadcast"); IniciarOpc(); var tm = new System.Windows.Forms.Timer { Interval = 1500 }; tm.Tick += (o2, e2) => { listo = true; tm.Stop(); DiceVersion(); }; tm.Start(); Aviso("Ol Producciones Broadcast " + Actualizador.Texto() + " listo.", false); };
             FormClosing += (o, e) => { if (!salir && e.CloseReason == CloseReason.UserClosing && G("cierre", "Cerrar el programa").StartsWith("Minimizar")) { e.Cancel = true; ABandeja(); return; } if (!cfgBloqueada) { ApplyAll(); cfg.Guardar(); } eng.Shutdown(); };
         }
 
@@ -958,7 +958,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         {
             if (!listo || cfg.SinVoz || IsDisposed) return;
             if ((DateTime.Now - verDicha).TotalSeconds < 5) return;
-            if ((eng.AnyEnc() || eng.Rec.Running) && !Voz.Hay && !Voz.Puente) return;
+            if ((eng.AnyEnc() || eng.Rec.Running) && !Voz.Hay) return;
             verDicha = DateTime.Now; Anunciar("Ol Producciones Broadcast, versión " + Actualizador.Texto() + ".");
         }
         protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); desactivada = DateTime.Now; }
@@ -967,16 +967,18 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             base.OnActivated(e);
             if (desactivada != DateTime.MinValue && (DateTime.Now - desactivada).TotalSeconds >= 1) { desactivada = DateTime.MinValue; BeginInvoke((Action)(() => DiceVersion())); }
         }
+        bool Uia(string s)
+        {
+            if (IsDisposed || !IsHandleCreated) return false;
+            AccessibilityObject.RaiseAutomationNotification(System.Windows.Forms.Automation.AutomationNotificationKind.ActionCompleted, System.Windows.Forms.Automation.AutomationNotificationProcessing.ImportantMostRecent, s); return true;
+        }
         void Anunciar(string s)
         {
             if (!listo) return;
-            try
-            {
-                if (Voz.Puente && Voz.HablarPorPuente(s)) return;
-                if (Voz.Hay) { AccessibilityObject.RaiseAutomationNotification(System.Windows.Forms.Automation.AutomationNotificationKind.ActionCompleted, System.Windows.Forms.Automation.AutomationNotificationProcessing.ImportantMostRecent, s); return; }
-            }
-            catch { }
+            try { Voz.Hablar(s, Uia); } catch { }
         }
+        /// <summary>Aviso inmediato al abrir el programa, antes de que "listo" sea verdadero.</summary>
+        void AnunciarYa(string s) { try { if (!cfg.SinVoz) Voz.Hablar(s, Uia); } catch { } }
         void AbrirAyuda()
         {
             try { if (ayudaMenu != null && MainMenuStrip != null) { MainMenuStrip.Focus(); ayudaMenu.Select(); ayudaMenu.ShowDropDown(); if (ayudaMenu.DropDownItems.Count > 0) ayudaMenu.DropDownItems[0].Select(); } } catch { }
