@@ -82,22 +82,84 @@ namespace OLProducciones.Broadcast
             lb.DragEnter += (o, e) => { e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; };
             lb.DragDrop += (o, e) => { var fs = e.Data.GetData(DataFormats.FileDrop) as string[]; if (fs == null) return; var l = SoloAudio(fs).ToList(); if (l.Count == 0) { Aviso("No hay archivos de audio en lo que soltaste.", true); return; } add(l); };
         }
-        // Control más V: pega en la lista que tiene el foco (o en la pestaña actual) los archivos copiados en el Explorador.
+        // ---------- cortar, copiar y pegar dentro de las listas y desde el Explorador ----------
+        List<string> portap = new List<string>(); List<int> portapIdx = new List<int>(); ListBox portapOrigen; bool portapCorte;
+        ListBox ListaEnfocada() { var ac = ActiveControl as ListBox; return (ac != null && (ac == lbMain || ac == lbAux || ac == lbJingle)) ? ac : null; }
+        string NombreLista(ListBox lb) { return lb == lbAux ? "Auxiliar" : lb == lbJingle ? "Sintonías" : "Principal"; }
+        List<string> RutasDe(ListBox lb) { return lb == lbJingle ? cfg.Jingles : lb == lbAux ? eng.Aux.Items : eng.Main.Items; }
+        Deck DeckDeLista(ListBox lb) { return lb == lbJingle ? null : lb == lbAux ? eng.Aux : eng.Main; }
+        void RehacerLista(ListBox lb) { var r = RutasDe(lb); lb.BeginUpdate(); lb.Items.Clear(); foreach (var s in r) lb.Items.Add(Path.GetFileName(s)); lb.EndUpdate(); }
+        void GuardarListas(ListBox lb) { if (lb == lbJingle) cfg.Guardar(); else SaveLists(); }
+
+        // Control X y Control C en una lista: guardan lo seleccionado; Control X no lo quita hasta pegar.
+        bool CopiarCortarLista(bool cortar)
+        {
+            var lb = ListaEnfocada(); if (lb == null) return false;
+            var ids = lb.SelectedIndices.Cast<int>().OrderBy(x => x).ToList();
+            if (ids.Count == 0) { Aviso("No hay nada seleccionado en " + NombreLista(lb) + ".", true); return true; }
+            var r = RutasDe(lb); portap = ids.Where(x => x < r.Count).Select(x => r[x]).ToList(); portapIdx = ids.Where(x => x < r.Count).ToList(); portapOrigen = lb; portapCorte = cortar;
+            try { var c = new System.Collections.Specialized.StringCollection(); foreach (var s in portap) if (File.Exists(s)) c.Add(s); if (c.Count > 0) Clipboard.SetFileDropList(c); } catch { }
+            int n = portap.Count; Aviso(n + (n == 1 ? " archivo " : " archivos ") + (cortar ? "cortado" : "copiado") + (n == 1 ? "" : "s") + " de " + NombreLista(lb) + ". Ve a la lista de destino y pulsa Control V; se pone en la posición del elemento enfocado.", true);
+            return true;
+        }
+
+        // Inserta rutas en la lista, en la posición dada. Ajusta el índice del reproductor para no perder la pista que suena.
+        int InsertarEn(ListBox lb, int pos, List<string> rutas, int sonandoK)
+        {
+            var r = RutasDe(lb); var d = DeckDeLista(lb);
+            if (pos < 0 || pos > r.Count) pos = r.Count;
+            r.InsertRange(pos, rutas);
+            if (d != null) { if (sonandoK >= 0) d.Index = pos + sonandoK; else if (d.Index >= pos) d.Index += rutas.Count; }
+            RehacerLista(lb);
+            if (rutas.Count > 0 && pos < lb.Items.Count) { lb.ClearSelected(); for (int q = pos; q < pos + rutas.Count && q < lb.Items.Count; q++) lb.SetSelected(q, true); lb.SelectedIndex = pos; }
+            GuardarListas(lb);
+            return pos;
+        }
+
+        string PosTxt(ListBox lb, int pos, int n) { return " en la posición " + (pos + 1) + (pos + n < lb.Items.Count ? ", antes de " + Path.GetFileName(RutasDe(lb)[pos + n]) : ", al final") + "."; }
+
+        // Control V: primero lo cortado o copiado dentro del programa; si no, archivos copiados en el Explorador.
         bool PegarArchivos()
         {
             var ac = ActiveControl;
             if (ac is TextBoxBase || ac is ComboBox || ac is NumericUpDown) return false;
-            if (!Clipboard.ContainsFileDropList()) return false;
-            string[] fs; try { var c = Clipboard.GetFileDropList(); fs = new string[c.Count]; c.CopyTo(fs, 0); } catch { return false; }
+            var lb = ListaEnfocada();
+            string[] fs = new string[0]; bool hayClip = false;
+            try { if (Clipboard.ContainsFileDropList()) { var c = Clipboard.GetFileDropList(); fs = new string[c.Count]; c.CopyTo(fs, 0); hayClip = true; } } catch { }
+            if (lb == null)
+            {
+                string t = tabs.SelectedTab == null ? "Principal" : tabs.SelectedTab.Text; lb = t == "Auxiliar" ? lbAux : t == "Sintonías" ? lbJingle : lbMain;
+                if (ac != null && !(ac is ListBox) && !hayClip && portap.Count == 0) return false;
+            }
+            string destino = NombreLista(lb);
+            bool interno = portap.Count > 0 && (!hayClip || (fs.Length == portap.Count(x => File.Exists(x)) && portap.Where(x => File.Exists(x)).SequenceEqual(fs)));
+            int pos = lb.SelectedIndex >= 0 ? lb.SelectedIndex : lb.Items.Count;
+            if (interno)
+            {
+                var rutas = new List<string>(portap); int sonandoK = -1;
+                if (portapCorte && portapOrigen != null)
+                {
+                    var ro = RutasDe(portapOrigen); var dO = DeckDeLista(portapOrigen); int quitadosAntes = 0; var borrar = new List<int>();
+                    for (int k = 0; k < portapIdx.Count; k++) { int ix = portapIdx[k]; if (ix >= 0 && ix < ro.Count && ro[ix] == portap[k]) borrar.Add(ix); else { int f = ro.IndexOf(portap[k]); if (f >= 0 && !borrar.Contains(f)) borrar.Add(f); } }
+                    borrar = borrar.Distinct().OrderBy(x => x).ToList();
+                    if (dO != null && dO.Index >= 0 && borrar.Contains(dO.Index)) sonandoK = Math.Max(0, portap.IndexOf(ro[dO.Index]));
+                    int idxDeck = dO != null ? dO.Index : -1;
+                    foreach (var ix in borrar.OrderByDescending(x => x)) { ro.RemoveAt(ix); if (ix < pos && portapOrigen == lb) quitadosAntes++; if (dO != null && idxDeck > ix) dO.Index--; }
+                    if (sonandoK >= 0 && dO != null) { /* el índice se fija al insertar */ }
+                    pos -= quitadosAntes; if (pos < 0) pos = 0;
+                    if (portapOrigen != lb) { RehacerLista(portapOrigen); GuardarListas(portapOrigen); }
+                    portap = new List<string>(); portapIdx = new List<int>();
+                    if (sonandoK >= 0 && DeckDeLista(lb) != dO) sonandoK = -1;
+                }
+                int p2 = InsertarEn(lb, pos, rutas, sonandoK);
+                int n = rutas.Count; Aviso(n + (n == 1 ? " archivo movido a " : " archivos movidos a ") + destino + PosTxt(lb, p2, n).Replace("posición", "posición"), true);
+                return true;
+            }
+            if (!hayClip) { if (ac is ListBox) { Aviso("No hay nada que pegar. Copia archivos en el Explorador, o corta pistas con Control X.", true); return true; } return false; }
             var l = SoloAudio(fs).ToList();
-            string destino = ac == lbAux ? "Auxiliar" : ac == lbJingle ? "Sintonías" : ac == lbMain ? "Principal" : (tabs.SelectedTab == null ? "Principal" : tabs.SelectedTab.Text);
-            if (destino != "Auxiliar" && destino != "Sintonías") destino = "Principal";
             if (l.Count == 0) { Aviso("Lo copiado no tiene archivos de audio. No se agregó nada a " + destino + ".", true); return true; }
-            int ign = fs.Length - l.Count;
-            int n = l.Count;
-            if (destino == "Sintonías") { foreach (var x in l) { cfg.Jingles.Add(x); lbJingle.Items.Add(Path.GetFileName(x)); } cfg.Guardar(); }
-            else { var d = destino == "Auxiliar" ? eng.Aux : eng.Main; var lb = destino == "Auxiliar" ? lbAux : lbMain; foreach (var x in l) { d.Items.Add(x); lb.Items.Add(Path.GetFileName(x)); } SaveLists(); }
-            Aviso(n + (n == 1 ? " archivo agregado a " : " archivos agregados a ") + destino + "." + (ign > 0 && fs.Length == l.Count ? "" : ""), true);
+            int p3 = InsertarEn(lb, pos, l, -1); int m = l.Count;
+            Aviso(m + (m == 1 ? " archivo agregado a " : " archivos agregados a ") + destino + PosTxt(lb, p3, m), true);
             return true;
         }
         void AnadirDeck(Deck d, ListBox lb, IEnumerable<string> fs)
