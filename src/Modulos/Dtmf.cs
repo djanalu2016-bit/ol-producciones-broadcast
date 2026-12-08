@@ -251,6 +251,12 @@ namespace OLProducciones.Broadcast
             inc1 = 2 * Math.PI * b / 44100.0; inc2 = 2 * Math.PI * a / 44100.0;
             quedan = Math.Max(1, (int)(44100.0 * ms / 1000.0));
         }
+        /// <summary>Tono de dos frecuencias cualesquiera (sirve para MF).</summary>
+        public GeneradorDtmf(double f1, double f2, int ms)
+        {
+            inc1 = 2 * Math.PI * f1 / 44100.0; inc2 = 2 * Math.PI * f2 / 44100.0;
+            quedan = Math.Max(1, (int)(44100.0 * ms / 1000.0));
+        }
         public int Read(float[] buffer, int offset, int count)
         {
             int frames = count / 2, n = 0;
