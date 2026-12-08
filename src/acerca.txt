@@ -1,4 +1,4 @@
-Ol Producciones Broadcast
+Ol Producciones Broadcaster
 
 Programa de automatización de radio para Windows, hecho para usarse con lector de pantalla.
 
