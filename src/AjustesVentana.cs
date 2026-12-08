@@ -34,7 +34,6 @@ namespace OLProducciones.Broadcast
                 var fx = eng.Sources.Fx[q]; string P = "lin" + (q + 1); fx.DspOn = GB(P + "Dsp", false); fx.GateOn = GB(P + "GateOn", false); fx.GateThr = -GI(P + "GateThr", 45); fx.GateRel = GI(P + "GateRel", 200);
                 fx.DelOn = GB(P + "DelOn", false); fx.AjustarEco(GI(P + "DelMs", 300)); fx.DelFb = GI(P + "DelFb", 30) / 100f; fx.DelMix = GI(P + "DelMix", 30) / 100f; fx.RevOn = GB(P + "RevOn", false); fx.RevSize = GI(P + "RevSize", 50) / 100f; fx.RevMix = GI(P + "RevMix", 25) / 100f;
                             }
-            { var pk = PresetsProcesador.Claves; var pv = PresetsProcesador.Valores[0]; var eqg = new double[5]; for (int i = 0; i < 5; i++) eqg[i] = GI(pk[i], pv[i]); eng.Proc.Configurar(eqg, GI("paThr", pv[5]), GI("paRatio", pv[6]), GI("paAtk", pv[7]), GI("paRel", pv[8]), GI("paMk", pv[9]), GI("paCeil", pv[10])); eng.Proc.On = GB("paOn", false); }
             string modo = G("tonosModo", "DTMF"); if (eng.tapD != null) { eng.tapD.On = modo != "MF"; eng.tapM.On = modo != "DTMF"; }
             eng.Dtmf.UmbralAmplitud = GI("tonosUmbral", 20) / 1000.0; eng.Mf.UmbralAmplitud = GI("tonosUmbral", 20) / 1000.0 * 1.5; eng.Dtmf.BloquesParaConfirmar = eng.Mf.BloquesParaConfirmar = GI("tonosBloques", 2); eng.Dtmf.DominanciaMinima = eng.Mf.DominanciaMinima = GI("tonosDom", 20) / 10.0;
             Deck.SilThr = GB("omitirSil", false) ? GI("umbralSil", 50) : -1f;
@@ -260,13 +259,13 @@ namespace OLProducciones.Broadcast
                     if (primero) st.TabPages.Insert(0, np); else st.TabPages.Add(np);
                 };
                 string[] modos = { "Lector de pantalla", "Pitidos", "Ambos" };
-                // Accesibilidad
-                var t = Sub(Top(tc, "Accesibilidad"), "Accesibilidad");
-                var p = SubP(t, "Fin de canción"); OChk(p, "finOn", "Activar aviso de fin de canción", false); ONum(p, "finSeg", "Antelación, en segundos", 1, 60, 5); OCmb(p, "finModo", "Modo de aviso", modos, "Lector de pantalla");
+                // Accesibilidad (grupo dentro de Sistema)
+                var tAcc = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Accesibilidad" };
+                var p = SubP(tAcc, "Fin de canción"); OChk(p, "finOn", "Activar aviso de fin de canción", false); ONum(p, "finSeg", "Antelación, en segundos", 1, 60, 5); OCmb(p, "finModo", "Modo de aviso", modos, "Lector de pantalla");
                 ONum(p, "finVol", "Volumen de pitidos, porcentaje", 0, 100, 50);
-                p = SubP(t, "Próximo evento"); OChk(p, "evOn", "Activar aviso del próximo evento programado", false); ONum(p, "evVol", "Volumen de pitidos, porcentaje", 0, 100, 50); ONum(p, "evMin", "Antelación del próximo evento, minutos", 0, 59, 0); ONum(p, "evSeg", "Antelación del próximo evento, segundos", 0, 59, 30); ONum(p, "evIMin", "Intervalo de avisos del próximo evento, minutos", 0, 59, 0); ONum(p, "evISeg", "Intervalo de avisos del próximo evento, segundos (0 avisa una sola vez)", 0, 59, 0); OCmb(p, "evModo", "Modo de aviso", modos, "Lector de pantalla");
+                p = SubP(tAcc, "Próximo evento"); OChk(p, "evOn", "Activar aviso del próximo evento programado", false); ONum(p, "evVol", "Volumen de pitidos, porcentaje", 0, 100, 50); ONum(p, "evMin", "Antelación del próximo evento, minutos", 0, 59, 0); ONum(p, "evSeg", "Antelación del próximo evento, segundos", 0, 59, 30); ONum(p, "evIMin", "Intervalo de avisos del próximo evento, minutos", 0, 59, 0); ONum(p, "evISeg", "Intervalo de avisos del próximo evento, segundos (0 avisa una sola vez)", 0, 59, 0); OCmb(p, "evModo", "Modo de aviso", modos, "Lector de pantalla");
                 ONota(p, "Avisa antes de cualquier evento de la programación.");
-                p = SubP(t, "Pautas publicitarias"); OChk(p, "pubOn", "Activar avisos de pautas publicitarias", false); OCmb(p, "pubModo", "Modo de aviso", modos, "Lector de pantalla"); ONum(p, "pubVol", "Volumen de pitidos, porcentaje", 0, 100, 50);
+                p = SubP(tAcc, "Pautas publicitarias"); OChk(p, "pubOn", "Activar avisos de pautas publicitarias", false); OCmb(p, "pubModo", "Modo de aviso", modos, "Lector de pantalla"); ONum(p, "pubVol", "Volumen de pitidos, porcentaje", 0, 100, 50);
                 ONum(p, "pubN", "Pautas por hora, de 1 a 4", 1, 4, 1); var nCtl = p.Controls[p.Controls.Count - 1] as NumericUpDown; var pubCtl = new List<Control>[4];
                 int[] pm = { 25, 30, 15, 45 }, pd = { 5, 4, 4, 4 };
                 for (int q = 0; q < 4; q++) { pubCtl[q] = new List<Control>(); int c0 = p.Controls.Count; ONum(p, "pubM" + q, "Minuto de inicio de la pauta " + (q + 1), 0, 59, pm[q]); ONum(p, "pubD" + q, "Duración de la pauta " + (q + 1) + ", minutos", 1, 59, pd[q]); for (int z = c0; z < p.Controls.Count; z++) pubCtl[q].Add(p.Controls[z]); }
@@ -274,11 +273,11 @@ namespace OLProducciones.Broadcast
                 Action pubVis = () => { int n = GI("pubN", 1); for (int q = 0; q < 4; q++) foreach (var cc in pubCtl[q]) cc.Enabled = q < n; };
                 if (nCtl != null) nCtl.ValueChanged += (o, e) => pubVis(); pubVis();
                 ONota(p, "Los avisos se repiten cada intervalo desde el preaviso hasta que empieza la pauta. Sólo se usan las pautas habilitadas según Pautas por hora.");
-                // AutoIntros
-                var tIa = Sub(Top(tc, "Intros automáticos"), "Intros automáticos"); p = SubP(tIa, "Activación"); var ai = new CheckBox { Text = "Activar intros automáticos", Checked = cfg.IntrosOn, AutoSize = true, AccessibleName = "Activar intros automáticos" }; ai.CheckedChanged += (o, e) => { cfg.IntrosOn = ai.Checked; cfg.Guardar(); if (introOn != null) introOn.Checked = ai.Checked; }; p.Controls.Add(ai);
-                traer(tIa, "Lista de intros", aj("Intros automáticos").Controls.Cast<Control>().ToArray(), false, false);
-                // Ducking
-                p = Pan(Top(tc, "Ducking")); ONota(p, "Pulsa M para activar o desactivar el atenuador de voz.");
+                // Locuciones: intros automáticos, toks horarios y locuciones horarias
+                var tLoc = Sub(Top(tc, "Locuciones"), "Locuciones"); p = SubP(tLoc, "Intros automáticos"); var ai = new CheckBox { Text = "Activar intros automáticos", Checked = cfg.IntrosOn, AutoSize = true, AccessibleName = "Activar intros automáticos" }; ai.CheckedChanged += (o, e) => { cfg.IntrosOn = ai.Checked; cfg.Guardar(); if (introOn != null) introOn.Checked = ai.Checked; }; p.Controls.Add(ai);
+                traer(tLoc, "Lista de intros", aj("Intros automáticos").Controls.Cast<Control>().ToArray(), false, false);
+                // Ducking (grupo dentro de Sistema)
+                var tpDuck = new TabPage("Ducking") { AccessibleName = "Ducking" }; p = Pan(tpDuck); ONota(p, "Pulsa M para activar o desactivar el atenuador de voz.");
                 OLink(p, "Nivel de la música con atenuador activo, porcentaje", duckPct, 0, 100);
                 ONum(p, "duckManBaja", "Manual: tiempo de bajada, en milisegundos", 20, 5000, 80); ONum(p, "duckManSube", "Manual: tiempo de subida, en milisegundos", 20, 5000, 150);
                 OLinkChk(p, "Activar atenuación automática por voz", voiceChk); OLink(p, "Automática: umbral de voz, en dBFS", voiceDb, -80, 0);
@@ -287,7 +286,7 @@ namespace OLProducciones.Broadcast
                 // Encoders
                 EncodersTab(Top(tc, "Encoders"), dlg);
                 // Fundidos
-                t = Sub(Top(tc, "Fundidos"), "Fundidos"); p = SubP(t, "Reproductor principal");
+                var t = Sub(Top(tc, "Fundidos"), "Fundidos"); p = SubP(t, "Reproductor principal");
                 OLink(p, "Fundido de entrada, en segundos", mainFi, 0, 20, 1, 0.5m); OLink(p, "Fundido de salida, en segundos", mainFo, 0, 20, 1, 0.5m); OLink(p, "Solapamiento, en segundos", mainOv, 0, 20, 1, 0.5m);
                 OCmb(p, "curva", "Tipo de curva de fundido", new[] { "Lineal", "Equipotencia", "Logarítmica" }, "Lineal");
                 OChk(p, "omitirSil", "Omitir silencios al principio y al final de las pistas", false); ONum(p, "umbralSil", "Umbral de silencio, en dBFS negativos", 20, 90, 50);
@@ -315,12 +314,12 @@ namespace OLProducciones.Broadcast
                     int ll = q; p.Controls.Add(B("Ajustar &compuerta de la línea " + q, (o, e) => EfectoDlg(dlg, "Compuerta de la línea " + ll, "lin" + ll + "Gate", 0))); p.Controls.Add(B("Ajustar &delay de la línea " + q, (o, e) => EfectoDlg(dlg, "Delay de la línea " + ll, "lin" + ll + "Del", 1))); p.Controls.Add(B("Ajustar &reverb de la línea " + q, (o, e) => EfectoDlg(dlg, "Reverb de la línea " + ll, "lin" + ll + "Rev", 2)));
                    
                     p.Controls.Add(B("Configurar detector &DTMF y MF", (o, e) => TonosDlg(dlg))); }
-                // Locuciones horarias
-                p = Pan(Top(tc, "Locuciones horarias")); ODir(p, "locCarpeta", "Carpeta de locuciones (hXXmYY.mp3)"); OChk(p, "locOn", "Activar locuciones horarias automáticas", false);
+                // Toks horarios y locuciones horarias (dentro de Locuciones)
+                p = SubP(tLoc, "Toks horarios"); OChk(p, "tok29", "Emitir toks a los 29:55", false); OChk(p, "tok59", "Emitir toks a los 59:55", false); OFileSel(p, "tokFile", "Archivo de toks horarios"); ONum(p, "tokVol", "Volumen de toks, porcentaje", 0, 150, 100);
+                p = SubP(tLoc, "Locuciones horarias"); ODir(p, "locCarpeta", "Carpeta de locuciones (hXXmYY.mp3)"); OChk(p, "locOn", "Activar locuciones horarias automáticas", false);
                 OCmb(p, "tokHora", "Tok horario antes de la locución", Toks.Nombres, "Sin tok"); OCmb(p, "locFmt", "Formato de locución horaria", new[] { "24 horas", "12 horas" }, "24 horas");
                 p.Controls.Add(new Label { Text = "Minutos de las locuciones automáticas, separados por comas (por ejemplo 0,30)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
                 var tmn = new TextBox { Width = 200, Text = G("locMin", "0"), AccessibleName = "Minutos de las locuciones automáticas" }; tmn.Leave += (o, e) => S("locMin", tmn.Text.Trim()); p.Controls.Add(tmn);
-                OChk(p, "tok29", "Emitir toks a los 29:55", false); OChk(p, "tok59", "Emitir toks a los 59:55", false); OFileSel(p, "tokFile", "Archivo de toks horarios"); ONum(p, "tokVol", "Volumen de toks, porcentaje", 0, 150, 100);
                 p.Controls.Add(B("&Gestionar exclusiones", (o, e) => ExclusionesDlg(dlg)));
                 p.Controls.Add(B("&Probar la locución de la hora actual", (o, e) => SpeakTime()));
                 ONota(p, "Puedes usar tus propias locuciones: elige tu carpeta y pon en ella un audio por cada hora y minuto, llamado hHHmMM, por ejemplo h07m30 para las 7:30, en mp3, wav, m4a, aac, wma o flac. Si no cambias la carpeta, se usan las voces que trae el programa. La tecla H dice la hora con estas mismas locuciones y el mismo formato de 12 o 24 horas; si no hay archivo para esa hora, la dice el lector de pantalla.");
@@ -332,21 +331,6 @@ namespace OLProducciones.Broadcast
                     }
                 // Preescucha
                 p = Pan(Top(tc, "Preescucha")); OChk(p, "preOn", "Activar dispositivo de preescucha", true); OCmb(p, "preDev", "Dispositivo de preescucha", Dispositivos(false), "Sin dispositivo"); ODes(p, "preVol", "Volumen de preescucha en porcentaje", 0, 100, 50);
-                p = Pan(Top(tc, "Procesador de audio")); ONota(p, "Procesador propio de la mezcla de salida: ecualizador de cinco bandas, compresor y limitador final. Solo afecta a lo que lleva procesamiento: la salida de audio y, si lo has marcado, la emisión y la grabación con procesamiento. Está apagado por defecto.");
-                OChk(p, "paOn", "Activar el procesador de audio", false);
-                var paN = new Dictionary<string, NumericUpDown>(); bool paBusy = false;
-                Action<string, string, int, int> pn = (k, t2, mn, mx) => { var pv0 = PresetsProcesador.Valores[0]; int d0 = pv0[Array.IndexOf(PresetsProcesador.Claves, k)]; p.Controls.Add(new Label { Text = t2, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var n = new NumericUpDown { Minimum = mn, Maximum = mx, Value = Math.Max(mn, Math.Min(mx, GI(k, d0))), Width = 160, AccessibleName = t2 }; n.ValueChanged += (o, e) => { if (paBusy) return; S(k, ((int)n.Value).ToString()); }; p.Controls.Add(n); paN[k] = n; };
-                p.Controls.Add(new Label { Text = "Preset", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
-                var paC = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380, AccessibleName = "Preset" }; paC.Items.AddRange(PresetsProcesador.Nombres); int pi0 = Array.IndexOf(PresetsProcesador.Nombres, G("paPreset", PresetsProcesador.Nombres[0])); paC.SelectedIndex = pi0 < 0 ? 0 : pi0; p.Controls.Add(paC);
-                p.Controls.Add(B("&Aplicar el preset elegido", (o, e) => { int ix = paC.SelectedIndex; var v = PresetsProcesador.Valores[ix]; paBusy = true; for (int i = 0; i < v.Length; i++) { var n = paN[PresetsProcesador.Claves[i]]; n.Value = Math.Max(n.Minimum, Math.Min(n.Maximum, v[i])); cfg.Opc[PresetsProcesador.Claves[i]] = v[i].ToString(); } paBusy = false; S("paPreset", PresetsProcesador.Nombres[ix]); Aviso("Preset aplicado: " + PresetsProcesador.Nombres[ix] + ".", true); }));
-                ONota(p, "Ecualizador. Cada banda sube o baja entre menos 12 y 12 decibelios.");
-                for (int i = 0; i < 5; i++) pn("paEq" + i, "Ecualizador, " + ProcesadorAudio.NombresBandas[i] + ", en dB", -12, 12);
-                ONota(p, "Compresor.");
-                pn("paThr", "Compresor, umbral, en dB", -40, 0); pn("paRatio", "Compresor, relación, a 1", 1, 20); pn("paAtk", "Compresor, ataque, en milisegundos", 1, 200); pn("paRel", "Compresor, liberación, en milisegundos", 10, 2000); pn("paMk", "Compresor, ganancia de salida, en dB", 0, 18);
-                ONota(p, "Limitador final.");
-                pn("paCeil", "Limitador, techo, en dB", -12, 0);
-                p.Controls.Add(B("&Consultar reducción actual", (o, e) => Aviso("Compresor: " + eng.Proc.GrComp.ToString("0.0") + " dB de reducción, máximo " + eng.Proc.MaxGrComp.ToString("0.0") + ". Limitador: " + eng.Proc.GrLim.ToString("0.0") + " dB, máximo " + eng.Proc.MaxGrLim.ToString("0.0") + ". Procesador " + (eng.Proc.On ? "activado." : "desactivado."), true)));
-                p.Controls.Add(B("&Restablecer máximos", (o, e) => { eng.Proc.ResetMax(); Aviso("Máximos restablecidos.", true); }));
                 ONota(p, "Con una pista elegida en la lista de Principal o Auxiliar, pulsa W para preescucharla por este dispositivo, y W otra vez para detener.");
                 // Sistema
                 t = Sub(Top(tc, "Salidas de audio"), "Salidas de audio");
@@ -389,6 +373,9 @@ namespace OLProducciones.Broadcast
                 p.Controls.Add(B("&Buscar actualización ahora", (o, e) => UpdateDialog()));
                 p.Controls.Add(B("Crear copia de &seguridad", (o, e) => CopiaSeg(dlg, true))); p.Controls.Add(B("&Restaurar copia de seguridad", (o, e) => CopiaSeg(dlg, false)));
                 p.Controls.Add(B("Abrir la carpeta de &configuración", (o, e) => { try { Directory.CreateDirectory(Ajustes.Dir); System.Diagnostics.Process.Start(Ajustes.Dir); } catch { } }));
+                var pAcc = new TabPage("Accesibilidad") { AccessibleName = "Accesibilidad" }; pAcc.Controls.Add(tAcc); t.TabPages.Add(pAcc);
+                t.TabPages.Add(tpDuck);
+                var pVst = VstPage(); pVst.Text = "VST"; pVst.AccessibleName = "VST"; t.TabPages.Add(pVst);
                 traer(t, "Registro de avisos", aj("Registro").Controls.Cast<Control>().ToArray(), false, false);
                 
                 var cerrar = new Panel { Dock = DockStyle.Bottom, Height = 56 };
@@ -406,7 +393,7 @@ namespace OLProducciones.Broadcast
                 dlg.FormClosing += (o, e) => { AplicarSalidas(); cfgTc = null; foreach (var m in movidos) { m.Item3.Controls.Remove(m.Item1); if (m.Item2 != null) m.Item2.Controls.Add(m.Item1); } foreach (var tp in propios) { tc.TabPages.Remove(tp); tp.Controls.Clear(); } foreach (var tp in ajenas) { tc.TabPages.Remove(tp); tabsX.TabPages.Add(tp); } };
                 dlg.Controls.Add(tc); dlg.Controls.Add(cerrar);
                 dlg.KeyDown += (o, e) => { if (e.Control && e.KeyCode == Keys.K) { e.SuppressKeyPress = true; OpenPisadores(); } };
-                Aviso("Configuración. Pestañas por orden alfabético, empezando por Accesibilidad.", true);
+                Aviso("Configuración. Pestañas por orden alfabético, empezando por " + tc.TabPages[0].Text + ".", true);
                 dlg.Shown += (o, e) => { if (selTab != null) foreach (TabPage tp in tc.TabPages) if (tp.Text == selTab) tc.SelectedTab = tp; tc.Focus(); };
                 var res = dlg.ShowDialog(this);
                 if (res != DialogResult.OK && copia != null)
