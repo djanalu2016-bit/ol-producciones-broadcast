@@ -983,14 +983,23 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         {
             try { if (ayudaMenu != null && MainMenuStrip != null) { MainMenuStrip.Focus(); ayudaMenu.Select(); ayudaMenu.ShowDropDown(); if (ayudaMenu.DropDownItems.Count > 0) ayudaMenu.DropDownItems[0].Select(); } } catch { }
         }
+        static readonly string[] ExtLoc = { ".mp3", ".wav", ".m4a", ".aac", ".wma", ".flac" };
+        // Archivo de la locución horaria propia: hHHmMM con cualquier formato de audio común; respeta el formato de 12 o 24 horas.
+        string ArchivoHora(DateTime n)
+        {
+            string dir = CarpetaLoc(); if (dir.Length == 0) return "";
+            int h = G("locFmt", "24 horas").StartsWith("12") ? (n.Hour % 12 == 0 ? 12 : n.Hour % 12) : n.Hour;
+            string b = "h" + h.ToString("00") + "m" + n.Minute.ToString("00");
+            foreach (var x in ExtLoc) { string f = Path.Combine(dir, b + x); if (File.Exists(f)) return f; }
+            return "";
+        }
         void SpeakTime()
         {
             var n = DateTime.Now;
             try
             {
-                string dir = CarpetaLoc();
-                string f = dir.Length > 0 ? Path.Combine(dir, "h" + n.Hour.ToString("00") + "m" + n.Minute.ToString("00") + ".mp3") : "";
-                if (f.Length > 0 && File.Exists(f)) { eng.Jingle.Enqueue(f); return; }
+                string f = ArchivoHora(n);
+                if (f.Length > 0) { eng.Jingle.Enqueue(f); return; }
             }
             catch { }
             Aviso("Son las " + n.ToString("HH:mm") + ".", true);
