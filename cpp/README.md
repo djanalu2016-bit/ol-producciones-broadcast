@@ -51,3 +51,6 @@ El motor de efectos en C++ (filtros IIR, compresor, limitador, duck, convolució
 
 ## Paridad 1.0.44 (pendiente en C++)
 - Atajos globales nuevos: F2 abre el Planificador de eventos, F3 activa o desactiva los eventos (aviso "Eventos activados / desactivados"), F4 abre el generador de tonos DTMF (tecla y duración; sale mezclado en la emisión, clase GeneradorDtmf) y F5 genera silencio en toda la salida durante los segundos elegidos (puerta en la bomba del mezclador).
+
+## Paridad 1.0.45 (pendiente en C++)
+- F4 genera también tonos MF (R1: 700 a 1700 Hz, dígitos 0-9, K y S): la ventanita tiene selector DTMF/MF y la lista de teclas cambia según el tipo (DetectorMf.Frecuencias + GeneradorDtmf de dos frecuencias; Engine.Tono(tecla, ms, mf)). F5 (silencios) sin cambios.
