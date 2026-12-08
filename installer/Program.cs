@@ -10,7 +10,7 @@ using Microsoft.Win32;
 static class Instalador
 {
     const string Nombre = "Ol Producciones Broadcast";
-    const string Version = "1.0.32";
+    const string Version = "1.0.33";
     const string Clave = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\OLProduccionesBroadcast";
     const string Exe = "OlProduccionesBroadcast.exe";
     static bool silencio;
