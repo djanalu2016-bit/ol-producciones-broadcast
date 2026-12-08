@@ -27,14 +27,13 @@ namespace OLProducciones.Broadcast
             eng.FallM = Coef(GI("duckManBaja", 80)); eng.RiseM = Coef(GI("duckManSube", 150));
             eng.FallA = Coef(GI("duckAutoBaja", 100)); eng.RiseA = Coef(GI("duckAutoSube", 500));
             for (int q = 0; q < 4; q++) { eng.Mics[q].Pre = (float)Math.Pow(10, GI("mic" + (q + 1) + "Pre", 0) / 20.0); eng.Sources.PreLinea[q] = (float)Math.Pow(10, GI("lin" + (q + 1) + "Pre", 0) / 20.0); eng.EncExcl[q] = !GB("mic" + (q + 1) + "Enc", true); eng.EncExcl[4 + q] = !GB("lin" + (q + 1) + "Enc", true); if (q == 0) { eng.EncExcl[8] = !GB("encDel", true); eng.EncExcl[9] = !GB("encRev", true); } var mq = eng.Mics[q]; string P = "mic" + (q + 1); mq.DspOn = GB(P + "Dsp", false); mq.GateOn = GB(P + "GateOn", false); mq.GateThr = -GI(P + "GateThr", 45); mq.GateRel = GI(P + "GateRel", 200);
-                mq.DelOn = GB(P + "DelOn", false); mq.AjustarEco(GI(P + "DelMs", 300)); mq.DelFb = GI(P + "DelFb", 30) / 100f; mq.DelMix = GI(P + "DelMix", 30) / 100f; mq.ChoOn = GB(P + "ChoOn", false); mq.ChoDepth = GI(P + "ChoDepth", 50) / 100f; mq.ChoRate = GI(P + "ChoRate", 8) / 10f; mq.ChoMix = GI(P + "ChoMix", 50) / 100f; mq.FlaOn = GB(P + "FlaOn", false); mq.FlaDepth = GI(P + "FlaDepth", 50) / 100f; mq.FlaRate = GI(P + "FlaRate", 3) / 10f; mq.FlaMix = GI(P + "FlaMix", 50) / 100f; mq.RevOn = GB(P + "RevOn", false); mq.RevSize = GI(P + "RevSize", 50) / 100f; mq.RevMix = GI(P + "RevMix", 25) / 100f;
+                mq.DelOn = GB(P + "DelOn", false); mq.AjustarEco(GI(P + "DelMs", 300)); mq.DelFb = GI(P + "DelFb", 30) / 100f; mq.DelMix = GI(P + "DelMix", 30) / 100f; mq.RevOn = GB(P + "RevOn", false); mq.RevSize = GI(P + "RevSize", 50) / 100f; mq.RevMix = GI(P + "RevMix", 25) / 100f;
                 for (int k = 0; k < 10; k++) eng.Ruta[q, k] = !GB("ruta" + q + "_" + k, true); }
             for (int q = 0; q < 4; q++)
             {
                 var fx = eng.Sources.Fx[q]; string P = "lin" + (q + 1); fx.DspOn = GB(P + "Dsp", false); fx.GateOn = GB(P + "GateOn", false); fx.GateThr = -GI(P + "GateThr", 45); fx.GateRel = GI(P + "GateRel", 200);
                 fx.DelOn = GB(P + "DelOn", false); fx.AjustarEco(GI(P + "DelMs", 300)); fx.DelFb = GI(P + "DelFb", 30) / 100f; fx.DelMix = GI(P + "DelMix", 30) / 100f; fx.RevOn = GB(P + "RevOn", false); fx.RevSize = GI(P + "RevSize", 50) / 100f; fx.RevMix = GI(P + "RevMix", 25) / 100f;
-                fx.ChoOn = GB(P + "ChoOn", false); fx.ChoDepth = GI(P + "ChoDepth", 50) / 100f; fx.ChoRate = GI(P + "ChoRate", 8) / 10f; fx.ChoMix = GI(P + "ChoMix", 50) / 100f; fx.FlaOn = GB(P + "FlaOn", false); fx.FlaDepth = GI(P + "FlaDepth", 50) / 100f; fx.FlaRate = GI(P + "FlaRate", 3) / 10f; fx.FlaMix = GI(P + "FlaMix", 50) / 100f;
-            }
+                            }
             { var pk = PresetsProcesador.Claves; var pv = PresetsProcesador.Valores[0]; var eqg = new double[5]; for (int i = 0; i < 5; i++) eqg[i] = GI(pk[i], pv[i]); eng.Proc.Configurar(eqg, GI("paThr", pv[5]), GI("paRatio", pv[6]), GI("paAtk", pv[7]), GI("paRel", pv[8]), GI("paMk", pv[9]), GI("paCeil", pv[10])); eng.Proc.On = GB("paOn", false); }
             string modo = G("tonosModo", "DTMF"); if (eng.tapD != null) { eng.tapD.On = modo != "MF"; eng.tapM.On = modo != "DTMF"; }
             eng.Dtmf.UmbralAmplitud = GI("tonosUmbral", 20) / 1000.0; eng.Mf.UmbralAmplitud = GI("tonosUmbral", 20) / 1000.0 * 1.5; eng.Dtmf.BloquesParaConfirmar = eng.Mf.BloquesParaConfirmar = GI("tonosBloques", 2); eng.Dtmf.DominanciaMinima = eng.Mf.DominanciaMinima = GI("tonosDom", 20) / 10.0;
@@ -310,9 +309,9 @@ namespace OLProducciones.Broadcast
                 ONum(p, "tonosBloques", "Bloques seguidos para confirmar una tecla (cada bloque son 25 milisegundos)", 1, 10, 2);
                 ONum(p, "tonosDom", "Dominancia mínima, en décimas (más alto rechaza más voz y ruido)", 10, 100, 20);
                 foreach (var c0 in tonosCtl) { movidos.Add(Tuple.Create(c0, c0.Parent, (Control)p)); p.Controls.Add(c0); }
-                for (int q = 1; q <= 4; q++) { p = SubP(t, "Línea " + q); ONota(p, "Línea de entrada " + q + ", Control más Mayúsculas más " + (q + 4) + "."); ONum(p, "lin" + q + "Pre", "Preamplificación, en dB", -20, 40, 0); OChk(p, "lin" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay, reverb, coro y flanger)", false); OChk(p, "lin" + q + "Enc", "Enviar línea " + q + " a los encoders", true);
+                for (int q = 1; q <= 4; q++) { p = SubP(t, "Línea " + q); ONota(p, "Línea de entrada " + q + ", Control más Mayúsculas más " + (q + 4) + "."); ONum(p, "lin" + q + "Pre", "Preamplificación, en dB", -20, 40, 0); OChk(p, "lin" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay y reverb)", false); OChk(p, "lin" + q + "Enc", "Enviar línea " + q + " a los encoders", true);
                     int ll = q; p.Controls.Add(B("Ajustar &compuerta de la línea " + q, (o, e) => EfectoDlg(dlg, "Compuerta de la línea " + ll, "lin" + ll + "Gate", 0))); p.Controls.Add(B("Ajustar &delay de la línea " + q, (o, e) => EfectoDlg(dlg, "Delay de la línea " + ll, "lin" + ll + "Del", 1))); p.Controls.Add(B("Ajustar &reverb de la línea " + q, (o, e) => EfectoDlg(dlg, "Reverb de la línea " + ll, "lin" + ll + "Rev", 2)));
-                    p.Controls.Add(B("Ajustar c&oro de la línea " + q, (o, e) => EfectoDlg(dlg, "Coro de la línea " + ll, "lin" + ll + "Cho", 3))); p.Controls.Add(B("Ajustar &flanger de la línea " + q, (o, e) => EfectoDlg(dlg, "Flanger de la línea " + ll, "lin" + ll + "Fla", 4)));
+                   
                     p.Controls.Add(B("Configurar detector &DTMF y MF", (o, e) => TonosDlg(dlg))); }
                 // Locuciones horarias
                 p = Pan(Top(tc, "Locuciones horarias")); ODir(p, "locCarpeta", "Carpeta de locuciones (hXXmYY.mp3)"); OChk(p, "locOn", "Activar locuciones horarias automáticas", false);
@@ -326,9 +325,9 @@ namespace OLProducciones.Broadcast
                 ONota(p, "La locución de las 14:30, por ejemplo, es el archivo h14m30.mp3 de la carpeta. Con formato de 12 horas, las 14:30 usan h02m30.mp3. Suena por el canal de jingles, por encima de la música.");
                 // Micrófonos
                 t = Sub(Top(tc, "Micrófonos"), "Micrófonos"); traer(t, "Abrir y cerrar", new Control[] { ctlMicLin }, true, true); traer(t, "Dispositivos", aj("Micrófonos").Controls.Cast<Control>().ToArray(), true, false);
-                for (int q = 1; q <= 4; q++) { p = SubP(t, "Micrófono " + q); ONum(p, "mic" + q + "Pre", "Preamplificación, en dB", -20, 40, 0); OChk(p, "mic" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay, reverb, coro y flanger)", false); OChk(p, "mic" + q + "Enc", "Enviar micrófono " + q + " a los encoders", true);
+                for (int q = 1; q <= 4; q++) { p = SubP(t, "Micrófono " + q); ONum(p, "mic" + q + "Pre", "Preamplificación, en dB", -20, 40, 0); OChk(p, "mic" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay y reverb)", false); OChk(p, "mic" + q + "Enc", "Enviar micrófono " + q + " a los encoders", true);
                     int qq = q; p.Controls.Add(B("Ajustar &compuerta del micrófono " + q, (o, e) => EfectoDlg(dlg, "Compuerta del micrófono " + qq, "mic" + qq + "Gate", 0))); p.Controls.Add(B("Ajustar &delay del micrófono " + q, (o, e) => EfectoDlg(dlg, "Delay del micrófono " + qq, "mic" + qq + "Del", 1))); p.Controls.Add(B("Ajustar &reverb del micrófono " + q, (o, e) => EfectoDlg(dlg, "Reverb del micrófono " + qq, "mic" + qq + "Rev", 2)));
-                    p.Controls.Add(B("Ajustar c&oro del micrófono " + q, (o, e) => EfectoDlg(dlg, "Coro del micrófono " + qq, "mic" + qq + "Cho", 3))); p.Controls.Add(B("Ajustar &flanger del micrófono " + q, (o, e) => EfectoDlg(dlg, "Flanger del micrófono " + qq, "mic" + qq + "Fla", 4))); }
+                    }
                 // Preescucha
                 var tPl = Sub(Top(tc, "Picos"), "Picos"); p = SubP(tPl, "Monitor de picos"); ONota(p, "Vigila el nivel de la mezcla principal. Los picos se leen con tu lector de pantalla y puedes activar una protección que baja el nivel para que no pase del umbral.");
                 OChk(p, "pkAv", "Avisar de picos con el lector de pantalla", false);
@@ -457,7 +456,6 @@ namespace OLProducciones.Broadcast
                 OChk(p, P + "On", "Activar " + titulo.ToLower(), false);
                 if (tipo == 0) { ONum(p, P + "Thr", "Umbral de la compuerta, en dB negativos", 10, 90, 45); ONum(p, P + "Rel", "Tiempo de cierre, en milisegundos", 10, 2000, 200); }
                 else if (tipo == 1) { ONum(p, P + "Ms", "Tiempo del eco, en milisegundos", 20, 2000, 300); ONum(p, P + "Fb", "Repeticiones, porcentaje", 0, 90, 30); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 30); }
-                else if (tipo >= 3) { ONum(p, P + "Depth", "Profundidad, porcentaje", 0, 100, 50); ONum(p, P + "Rate", "Velocidad, en décimas de hercio", 1, 100, tipo == 3 ? 8 : 3); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 50); }
                 else { ONum(p, P + "Size", "Tamaño de la sala, porcentaje", 0, 100, 50); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 25); }
                 ONota(p, "El efecto solo suena si el micrófono tiene marcado Aplicar procesador de canal.");
                 var c = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Width = 140, Height = 40, AccessibleName = "Aceptar" }; p.Controls.Add(c); f.AcceptButton = c; f.CancelButton = c;
