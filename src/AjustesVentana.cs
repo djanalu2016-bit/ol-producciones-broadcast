@@ -218,6 +218,8 @@ namespace OLProducciones.Broadcast
         void OChk(Control p, string k, string t, bool d) { var c = new CheckBox { Text = t, AutoSize = true, Checked = GB(k, d), Margin = new Padding(3, 8, 3, 3), AccessibleName = t }; c.CheckedChanged += (o, e) => S(k, c.Checked ? "1" : "0"); p.Controls.Add(c); }
         void ONum(Control p, string k, string t, int min, int max, int d)
         { p.Controls.Add(new Label { Text = t, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var n = new NumericUpDown { Minimum = min, Maximum = max, Value = Math.Max(min, Math.Min(max, GI(k, d))), Width = 160, AccessibleName = t }; n.ValueChanged += (o, e) => S(k, ((int)n.Value).ToString()); p.Controls.Add(n); }
+        void ODes(Control p, string k, string t, int min, int max, int d)
+        { p.Controls.Add(new Label { Text = t, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var n = new Desliz { Minimum = min, Maximum = max, SmallChange = 1, LargeChange = 10, TickFrequency = 10, Width = 320, Height = 45, AccessibleName = t, TabStop = true }; n.Value = GI(k, d); n.ValueChanged += (o, e) => S(k, ((int)n.Value).ToString()); p.Controls.Add(n); }
         void OCmb(Control p, string k, string t, string[] items, string d)
         { p.Controls.Add(new Label { Text = t, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var c = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380, AccessibleName = t }; c.Items.AddRange(items); int i = Array.IndexOf(items, G(k, d)); c.SelectedIndex = i < 0 ? 0 : i; c.SelectedIndexChanged += (o, e) => S(k, c.SelectedItem.ToString()); p.Controls.Add(c); }
         void ODir(Control p, string k, string t)
@@ -329,7 +331,7 @@ namespace OLProducciones.Broadcast
                     int qq = q; p.Controls.Add(B("Ajustar &compuerta del micrófono " + q, (o, e) => EfectoDlg(dlg, "Compuerta del micrófono " + qq, "mic" + qq + "Gate", 0))); p.Controls.Add(B("Ajustar &delay del micrófono " + q, (o, e) => EfectoDlg(dlg, "Delay del micrófono " + qq, "mic" + qq + "Del", 1))); p.Controls.Add(B("Ajustar &reverb del micrófono " + q, (o, e) => EfectoDlg(dlg, "Reverb del micrófono " + qq, "mic" + qq + "Rev", 2)));
                     }
                 // Preescucha
-                p = Pan(Top(tc, "Preescucha")); OChk(p, "preOn", "Activar dispositivo de preescucha", true); OCmb(p, "preDev", "Dispositivo de preescucha", Dispositivos(false), "Sin dispositivo"); ONum(p, "preVol", "Volumen de preescucha, porcentaje", 0, 100, 50);
+                p = Pan(Top(tc, "Preescucha")); OChk(p, "preOn", "Activar dispositivo de preescucha", true); OCmb(p, "preDev", "Dispositivo de preescucha", Dispositivos(false), "Sin dispositivo"); ODes(p, "preVol", "Volumen de preescucha en porcentaje", 0, 100, 50);
                 p = Pan(Top(tc, "Procesador de audio")); ONota(p, "Procesador propio de la mezcla de salida: ecualizador de cinco bandas, compresor y limitador final. Solo afecta a lo que lleva procesamiento: la salida de audio y, si lo has marcado, la emisión y la grabación con procesamiento. Está apagado por defecto.");
                 OChk(p, "paOn", "Activar el procesador de audio", false);
                 var paN = new Dictionary<string, NumericUpDown>(); bool paBusy = false;
@@ -350,7 +352,7 @@ namespace OLProducciones.Broadcast
                 t = Sub(Top(tc, "Salidas de audio"), "Salidas de audio");
                 { var dp = new TabPage("Dispositivos") { AccessibleName = "Dispositivos" }; t.TabPages.Add(dp); var st = Sub(dp, "Salidas");
                   var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true }; dp.Controls.Add(top);
-                  top.Controls.Add(new Label { Text = "Volumen general de la emisión, de 0 a 100", AutoSize = true, Margin = new Padding(3, 8, 3, 3) }); movidos.Add(Tuple.Create((Control)master, master.Parent, (Control)top)); top.Controls.Add(master);
+                  top.Controls.Add(new Label { Text = "Volumen general en porcentaje (flechas)", AutoSize = true, Margin = new Padding(3, 8, 3, 3) }); movidos.Add(Tuple.Create((Control)master, master.Parent, (Control)top)); top.Controls.Add(master);
                   top.Controls.Add(B("&Actualizar dispositivos", (o, e) => ActualizarDispositivos()));
                   string[] nsal = { "Master 1", "Master 2", "Monitor 1", "Monitor 2" };
                   for (int q = 0; q < 4; q++) traer(st, nsal[q], new Control[] { outOn[q], new Label { Text = "Dispositivo", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outDev[q], new Label { Text = "Volumen en porcentaje", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outVol[q], outMute[q] }, false, true); }
