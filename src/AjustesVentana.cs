@@ -372,8 +372,8 @@ namespace OLProducciones.Broadcast
                 OChk(p, "iniciarMin", "Iniciar el programa minimizado en la bandeja", false); OChk(p, "iniciarLista", "Iniciar automáticamente la lista principal al abrir el programa", false);
                 p.Controls.Add(new Label { Text = "Cada cuánto buscar actualizaciones", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
                 var iv = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360, AccessibleName = "Cada cuánto buscar actualizaciones" };
-                int[] mins = { 30, 60, 120, 360, 720, 1440, 0 }; string[] nom = { "Cada 30 minutos", "Cada hora", "Cada 2 horas", "Cada 6 horas", "Cada 12 horas", "Cada día", "Solo a mano" };
-                iv.Items.AddRange(nom); int sel = Array.IndexOf(mins, cfg.UpdMin); iv.SelectedIndex = sel < 0 ? 1 : sel;
+                int[] mins = { 5, 15, 30, 60, 120, 360, 720, 1440, 0 }; string[] nom = { "Cada 5 minutos", "Cada 15 minutos", "Cada 30 minutos", "Cada hora", "Cada 2 horas", "Cada 6 horas", "Cada 12 horas", "Cada día", "Solo a mano" };
+                iv.Items.AddRange(nom); int sel = Array.IndexOf(mins, cfg.UpdMin); iv.SelectedIndex = sel < 0 ? 0 : sel;
                 iv.SelectedIndexChanged += (o, e) => { cfg.UpdMin = mins[iv.SelectedIndex]; cfg.Guardar(); SetUpdInterval(); Aviso("Se buscarán actualizaciones: " + nom[iv.SelectedIndex].ToLower() + ".", true); }; p.Controls.Add(iv);
                 var cd = new CheckBox { Text = "Activar canal de desarrollo (usuarios avanzados)", Checked = cfg.CanalDesarrollo, AutoSize = true, AccessibleName = "Activar canal de desarrollo, usuarios avanzados" };
                 cd.CheckedChanged += (o, e) => { cfg.CanalDesarrollo = cd.Checked; Actualizador.Desarrollo = cd.Checked; cfg.Guardar(); }; p.Controls.Add(cd);
