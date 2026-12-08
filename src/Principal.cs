@@ -66,11 +66,11 @@ namespace OLProducciones.Broadcast
             herr.DropDownItems.Add(Mi("Detener &pisador y jingles", () => { eng.Overlay.Stop(); eng.Jingle.Stop(); Aviso("Pisador y jingles detenidos.", true); }, "Control más J"));
             // Ayuda
             var ayu = new ToolStripMenuItem("A&yuda") { AccessibleName = "Ayuda" }; ayudaMenu = ayu;
-            ayu.DropDownItems.Add(Mi("&Tutorial", () => ShowText("Tutorial de Ol Producciones Broadcast", Tutorial()), "F1 abre este menú"));
+            ayu.DropDownItems.Add(Mi("&Tutorial", () => ShowText("Tutorial de Ol Producciones Broadcaster", Tutorial()), "F1 abre este menú"));
             ayu.DropDownItems.Add(Mi("&Atajos de teclado", () => ShowText("Atajos de teclado", KeysText()), "Control más H"));
-            ayu.DropDownItems.Add(Mi("Decir la &versión", () => Aviso("Ol Producciones Broadcast, versión " + Actualizador.Texto() + ".", true), "Control más Mayúsculas más V"));
+            ayu.DropDownItems.Add(Mi("Decir la &versión", () => Aviso("Ol Producciones Broadcaster, versión " + Actualizador.Texto() + ".", true), "Control más Mayúsculas más V"));
             ayu.DropDownItems.Add(Mi("&Buscar actualizaciones", UpdateDialog, "Ctrl+Alt+U"));
-            ayu.DropDownItems.Add(Mi("A&cerca de Ol Producciones Broadcast", () => ShowText("Acerca de Ol Producciones Broadcast", AboutText())));
+            ayu.DropDownItems.Add(Mi("A&cerca de Ol Producciones Broadcaster", () => ShowText("Acerca de Ol Producciones Broadcaster", AboutText())));
             ms.Items.Add(lista); ms.Items.Add(conf); ms.Items.Add(herr); ms.Items.Add(ayu);
         }
         static readonly string[] ExtAudio = { ".mp3", ".wav", ".wma", ".m4a", ".aac", ".flac", ".ogg", ".aif", ".aiff", ".mp2" };
