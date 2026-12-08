@@ -26,7 +26,50 @@ namespace OLProducciones.Broadcast
             try { br = (Environment.Is64BitProcess ? Test64() : Test32()) == 0; } catch { br = false; }
             puente = br;
             nv = br || Proc("nvda");
-            otro = Proc("jfw", "narrator", "zoomtext", "supernova", "dolphin", "nvda_slave") && !nv;
+            jaws = Proc("jfw"); weyes = Proc("weproc", "windoweyes");
+            otro = (jaws || weyes || Proc("narrator", "zoomtext", "zt", "ztcore", "supernova", "snova", "dolphin")) && !nv;
+        }
+        static bool jaws, weyes;
+        /// <summary>Nombre del lector de pantalla activo, o vacío si no se detecta ninguno.</summary>
+        public static string Lector
+        {
+            get
+            {
+                Refrescar();
+                if (nv) return puente ? "NVDA (conexión directa)" : "NVDA";
+                if (jaws) return "JAWS";
+                if (weyes) return "Window-Eyes";
+                if (Proc("supernova", "snova", "dolphin")) return "SuperNova";
+                if (Proc("zoomtext", "zt", "ztcore")) return "ZoomText";
+                if (Proc("narrator")) return "Narrador de Windows";
+                return "";
+            }
+        }
+        static object comJaws, comWe;
+        static object Com(ref object cache, string progId)
+        {
+            if (cache != null) return cache;
+            try { var t = Type.GetTypeFromProgID(progId); if (t != null) cache = Activator.CreateInstance(t); } catch { cache = null; }
+            return cache;
+        }
+        static bool JawsDi(string t)
+        {
+            try { var o = Com(ref comJaws, "FreedomSci.JawsApi"); if (o == null) return false; o.GetType().InvokeMember("SayString", System.Reflection.BindingFlags.InvokeMethod, null, o, new object[] { t, false }); return true; }
+            catch { comJaws = null; return false; }
+        }
+        static bool WeDi(string t)
+        {
+            try { var o = Com(ref comWe, "GWSpeak.Speak"); if (o == null) return false; o.GetType().InvokeMember("Speak", System.Reflection.BindingFlags.InvokeMethod, null, o, new object[] { t }); return true; }
+            catch { comWe = null; return false; }
+        }
+        /// <summary>Habla por el lector activo: NVDA por conexión directa, JAWS y Window-Eyes por su COM; Narrador, ZoomText, SuperNova y cualquier otro por notificación de Automatización (uia). Sin lector no habla.</summary>
+        public static bool Hablar(string t, Func<string, bool> uia)
+        {
+            Refrescar();
+            if (puente && HablarPorPuente(t)) return true;
+            if (jaws && JawsDi(t)) return true;
+            if (weyes && WeDi(t)) return true;
+            try { return uia != null && uia(t); } catch { return false; }
         }
 
         /// <summary>Hay NVDA: puente o proceso nvda.exe.</summary>
