@@ -566,7 +566,7 @@ namespace OLProducciones.Broadcast
         public bool DuckOnMic = true, DuckOnJingle = true; public float DuckLevel = 0.25f;
         public bool SilenceOn = true; public float SilenceDb = -55f; public float SilenceSecs = 15f;
         public string EmergencyFile = "";
-        public volatile float PeakL, PeakR, RmsDb = -90f; public volatile float PkIn, PkOut, PkMax; public volatile int Saturados; public volatile bool Limitar; public volatile bool RecSinProc, EmiSinProc; public volatile float LimTh = 0.8913f; float limG = 1f;
+        public readonly ProcesadorAudio Proc = new ProcesadorAudio(); public volatile float PeakL, PeakR, RmsDb = -90f; public volatile float PkIn, PkOut, PkMax; public volatile int Saturados; public volatile bool Limitar; public volatile bool RecSinProc, EmiSinProc; public volatile float LimTh = 0.8913f; float limG = 1f;
         public void ResetPicos() { PkMax = 0; Saturados = 0; }
         public event Action<string> Alert;
         readonly MixingSampleProvider mixer; float segG = 1f;
@@ -679,6 +679,7 @@ namespace OLProducciones.Broadcast
                     for (int i = 0; i < f.Length; i += 2)
                     {
                         float v = f[i] * MasterVolume * limG, w = f[i + 1] * MasterVolume * limG;
+                        if (Proc.On) Proc.Par(ref v, ref w);
                         // Limitador de seguridad (siempre activo): evita el recorte duro cuando dos canciones suman mas de 0 dBFS en un fundido.
                         { float pk = Math.Max(Math.Abs(v), Math.Abs(w)); float tg = pk > 0.989f ? 0.989f / pk : 1f; if (tg < segG) segG = tg; else segG += (1f - segG) * 0.000227f; v *= segG; w *= segG; }
                         if (v > 1f) v = 1f; else if (v < -1f) v = -1f;
