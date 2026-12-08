@@ -329,23 +329,6 @@ namespace OLProducciones.Broadcast
                     int qq = q; p.Controls.Add(B("Ajustar &compuerta del micrófono " + q, (o, e) => EfectoDlg(dlg, "Compuerta del micrófono " + qq, "mic" + qq + "Gate", 0))); p.Controls.Add(B("Ajustar &delay del micrófono " + q, (o, e) => EfectoDlg(dlg, "Delay del micrófono " + qq, "mic" + qq + "Del", 1))); p.Controls.Add(B("Ajustar &reverb del micrófono " + q, (o, e) => EfectoDlg(dlg, "Reverb del micrófono " + qq, "mic" + qq + "Rev", 2)));
                     }
                 // Preescucha
-                var tPl = Sub(Top(tc, "Picos"), "Picos"); p = SubP(tPl, "Monitor de picos"); ONota(p, "Vigila el nivel de la mezcla principal. Los picos se leen con tu lector de pantalla y puedes activar una protección que baja el nivel para que no pase del umbral.");
-                OChk(p, "pkAv", "Avisar de picos con el lector de pantalla", false);
-                OCmb(p, "pkUmb", "Umbral de aviso", new[] { "-6 dBFS", "-3 dBFS", "-2 dBFS", "-1 dBFS", "-0,5 dBFS" }, "-1 dBFS");
-                OChk(p, "pkLim", "Protección automática: limitar la salida al umbral", false);
-                Func<string, TextBox> ro = nm => { p.Controls.Add(new Label { Text = nm, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var tb = new TextBox { ReadOnly = true, Width = 360, AccessibleName = nm }; p.Controls.Add(tb); return tb; };
-                var tIn = ro("Pico de entrada"); var tOut = ro("Pico de salida"); var tMx = ro("Pico máximo de salida"); var tSa = ro("Bloques saturados");
-                Func<float, string> dbs = x => x < 0.0001f ? "Silencio" : (20 * Math.Log10(x)).ToString("0.0") + " dBFS";
-                var rr = Row(); rr.Controls.Add(B("&Restablecer picos", (o, e) => { eng.ResetPicos(); Aviso("Picos restablecidos.", true); })); rr.Controls.Add(B("&Consultar niveles", (o, e) => Aviso("Entrada " + dbs(eng.PkIn) + ". Salida " + dbs(eng.PkOut) + ". Máximo " + dbs(eng.PkMax) + ". Bloques saturados " + eng.Saturados + ".", true))); p.Controls.Add(rr);
-                var pkT = new System.Windows.Forms.Timer { Interval = 300 }; pkT.Tick += (o, e) => { if (tIn.IsDisposed) { pkT.Stop(); return; } tIn.Text = dbs(eng.PkIn); tOut.Text = dbs(eng.PkOut); tMx.Text = dbs(eng.PkMax); tSa.Text = eng.Saturados.ToString(); }; pkT.Start();
-                p = SubP(tPl, "Picos de encoders"); ONota(p, "Nivel de lo que se envía a cada encoder, después de su volumen y de elegir si lleva el procesado de emisión.");
-                p.Controls.Add(new Label { Text = "Encoder", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var cE = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 400, AccessibleName = "Encoder" }; foreach (var c in cfg.Encoders) cE.Items.Add(c.Nombre); if (cE.Items.Count > 0) cE.SelectedIndex = 0; p.Controls.Add(cE);
-                Func<string, TextBox> ro2 = nm => { p.Controls.Add(new Label { Text = nm, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var tb = new TextBox { ReadOnly = true, Width = 360, AccessibleName = nm }; p.Controls.Add(tb); return tb; };
-                var eR = ro2("Ruta de audio"); var eP = ro2("Pico PCM antes de codificar"); var eM = ro2("Pico máximo enviado"); var eS = ro2("Bloques saturados");
-                Func<float, string> db2 = x => x < 0.0001f ? "Silencio" : (20 * Math.Log10(x)).ToString("0.0") + " dBFS";
-                Func<Enc> eSel = () => cE.SelectedIndex >= 0 && cE.SelectedIndex < cfg.Encoders.Count ? eng.EncGet(cfg.Encoders[cE.SelectedIndex].Id) : null;
-                var r2 = Row(); r2.Controls.Add(B("&Restablecer picos del encoder", (o, e) => { var x = eSel(); if (x != null) { x.PkMax = 0; x.Sat = 0; } Aviso("Picos del encoder restablecidos.", true); })); r2.Controls.Add(B("&Consultar niveles del encoder", (o, e) => { var x = eSel(); Aviso(x == null ? "Ese encoder no ha emitido todavía." : "Pico " + db2(x.Pk) + ". Máximo " + db2(x.PkMax) + ". Bloques saturados " + x.Sat + ".", true); })); p.Controls.Add(r2);
-                var pk2 = new System.Windows.Forms.Timer { Interval = 300 }; pk2.Tick += (o, e) => { if (eR.IsDisposed) { pk2.Stop(); return; } var x = eSel(); eR.Text = cE.SelectedIndex >= 0 ? (cfg.Encoders[cE.SelectedIndex].Dsp ? "Procesada" : "Mezcla completa") : ""; eP.Text = x == null ? "Sin señal activa" : db2(x.Pk); eM.Text = x == null ? "Silencio" : db2(x.PkMax); eS.Text = x == null ? "0" : x.Sat.ToString(); }; pk2.Start();
                 p = Pan(Top(tc, "Preescucha")); OChk(p, "preOn", "Activar dispositivo de preescucha", true); OCmb(p, "preDev", "Dispositivo de preescucha", Dispositivos(false), "Sin dispositivo"); ONum(p, "preVol", "Volumen de preescucha, porcentaje", 0, 100, 50);
                 p = Pan(Top(tc, "Procesador de audio")); ONota(p, "Procesador propio de la mezcla de salida: ecualizador de cinco bandas, compresor y limitador final. Solo afecta a lo que lleva procesamiento: la salida de audio y, si lo has marcado, la emisión y la grabación con procesamiento. Está apagado por defecto.");
                 OChk(p, "paOn", "Activar el procesador de audio", false);
@@ -382,11 +365,15 @@ namespace OLProducciones.Broadcast
                 t = Sub(Top(tc, "Sistema"), "Sistema");
                 p = SubP(t, "Opciones de inicio y actualización");
                 OChk(p, "prioAlta", "Dar al programa prioridad alta sobre otros programas (rendimiento y estabilidad)", false); ONota(p, "Rendimiento y estabilidad: si el audio se corta en un equipo lento, activa la prioridad alta y cierra otros programas.");
-                var voz = new CheckBox { Text = "Avisos con voz: lector de pantalla si hay uno, voz de respaldo si no", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Avisos con voz: lector de pantalla si hay uno, voz de respaldo si no" }; voz.CheckedChanged += (o, e) => { cfg.SinVoz = !voz.Checked; cfg.Guardar(); }; p.Controls.Add(voz);
+                var voz = new CheckBox { Text = "Avisos hablados por el lector de pantalla", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Avisos hablados por el lector de pantalla" }; voz.CheckedChanged += (o, e) => { cfg.SinVoz = !voz.Checked; cfg.Guardar(); }; p.Controls.Add(voz);
                 OChk(p, "minBandeja", "Minimizar a la bandeja del sistema", false); OCmb(p, "cierre", "Al cerrar la ventana o pulsar Alt más F4", new[] { "Cerrar el programa", "Minimizar a la bandeja del sistema" }, "Cerrar el programa");
                 var wc = new CheckBox { Text = "Iniciar automáticamente con Windows", AutoSize = true, Checked = GB("conWindows", false), AccessibleName = "Iniciar automáticamente con Windows" };
                 wc.CheckedChanged += (o, e) => { S("conWindows", wc.Checked ? "1" : "0"); try { using (var rk = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { if (wc.Checked) rk.SetValue("OlProduccionesBroadcast", "\"" + Application.ExecutablePath + "\""); else rk.DeleteValue("OlProduccionesBroadcast", false); } } catch { Aviso("No se pudo cambiar el inicio con Windows.", true); } }; p.Controls.Add(wc);
                 OChk(p, "iniciarMin", "Iniciar el programa minimizado en la bandeja", false); OChk(p, "iniciarLista", "Iniciar automáticamente la lista principal al abrir el programa", false);
+                ONota(p, "Avisos de picos: si el nivel de salida pasa del umbral, el lector de pantalla lo dice. La protección automática, además, baja el nivel para que no lo pase.");
+                OChk(p, "pkAv", "Avisar de picos con el lector de pantalla", false);
+                OCmb(p, "pkUmb", "Umbral de aviso de picos", new[] { "-6 dBFS", "-3 dBFS", "-2 dBFS", "-1 dBFS", "-0,5 dBFS" }, "-1 dBFS");
+                OChk(p, "pkLim", "Protección automática: limitar la salida al umbral de picos", false);
                 p.Controls.Add(new Label { Text = "Cada cuánto buscar actualizaciones", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
                 var iv = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360, AccessibleName = "Cada cuánto buscar actualizaciones" };
                 int[] mins = { 5, 15, 30, 60, 120, 360, 720, 1440, 0 }; string[] nom = { "Cada 5 minutos", "Cada 15 minutos", "Cada 30 minutos", "Cada hora", "Cada 2 horas", "Cada 6 horas", "Cada 12 horas", "Cada día", "Solo a mano" };
@@ -401,8 +388,8 @@ namespace OLProducciones.Broadcast
                 traer(t, "Registro de avisos", aj("Registro").Controls.Cast<Control>().ToArray(), false, false);
                 
                 var cerrar = new Panel { Dock = DockStyle.Bottom, Height = 56 };
-                var bAc = new Button { Text = "&Aceptar", DialogResult = DialogResult.OK, Width = 140, Height = 40, Left = 8, Top = 8, AccessibleName = "Aceptar. Guarda la configuración y cierra la ventana" };
-                var bCa = new Button { Text = "&Cancelar", DialogResult = DialogResult.Cancel, Width = 140, Height = 40, Left = 160, Top = 8, AccessibleName = "Cancelar. Descarta los cambios y cierra la ventana" };
+                var bAc = new Button { Text = "&Aceptar", DialogResult = DialogResult.OK, Width = 140, Height = 40, Left = 8, Top = 8, AccessibleName = "Aceptar" };
+                var bCa = new Button { Text = "&Cancelar", DialogResult = DialogResult.Cancel, Width = 140, Height = 40, Left = 160, Top = 8, AccessibleName = "Cancelar" };
                 cerrar.Controls.Add(bAc); cerrar.Controls.Add(bCa); dlg.AcceptButton = bAc; dlg.CancelButton = bCa;
                 ApplyAll(); cfg.Guardar(); string copia = null; try { copia = File.ReadAllText(Ajustes.RutaAjustes, Encoding.UTF8); } catch { }
                 // Páginas que antes estaban en la ventana principal o en las secciones: ahora viven aquí.
