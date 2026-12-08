@@ -4,7 +4,6 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Speech.Synthesis;
 using System.Threading;
 using System.Windows.Forms;
 using NAudio.Wave;
@@ -54,7 +53,7 @@ namespace OLProducciones.Broadcast
             // La ventana principal sólo lleva las tres listas. Lo demás vive en la ventana de secciones, que se abre desde los menús y los atajos.
             tabsX = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Secciones", Multiline = true, Padding = new Point(14, 8) };
             SchedPage(); tabsX.TabPages.Add(MicPage());
-            tabsX.TabPages.Add(RemotePage()); tabsX.TabPages.Add(OutPage()); tabsX.TabPages.Add(RecPage()); StreamPage(); tabsX.TabPages.Add(MonitorPage()); tabsX.TabPages.Add(monP2); tabsX.TabPages.Add(IntroPage());
+            tabsX.TabPages.Add(RemotePage()); tabsX.TabPages.Add(OutPage()); tabsX.TabPages.Add(RecPage()); StreamPage(); MonitorPage(); tabsX.TabPages.Add(monP2); tabsX.TabPages.Add(IntroPage());
             foreach (TabPage tp0 in tabs.TabPages.Cast<TabPage>().Reverse().ToList()) { tabs.TabPages.Remove(tp0); tabsX.TabPages.Insert(0, tp0); }
             Controls.Remove(tabs); tabs = ConstruirPrincipal(); Controls.Add(tabs); ctlR.Dock = DockStyle.Bottom; ctlR.Parent?.Controls.Remove(ctlR); Controls.Add(ctlR); for (int ri = 0; ri < 10; ri++) { int rk = ri; var cm = new ContextMenuStrip(); cm.Items.Add("Asignar este botón, F2", null, (o, e) => EditarR(rk)); btnR[ri].ContextMenuStrip = cm; } tabs.BringToFront();
             var tpL = Page("Registro"); bottom.Dock = DockStyle.Fill; tpL.Controls.Add(bottom); tabsX.TabPages.Add(tpL);
@@ -525,7 +524,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         TabPage MonitorPage()
         {
             var p = Page("Monitor de niveles"); var f = Col(p); monP2 = Page("Detector de silencio"); var f2 = Col(monP2);
-            levels = RO("Niveles de la emisión", 90); f.Controls.Add(L("Niveles de la emisión (se actualizan cada medio segundo)")); f.Controls.Add(levels);
+            
             silOn = C("Avisar si hay silencio en la emisión", true); f2.Controls.Add(silOn);
             f2.Controls.Add(L("Se considera silencio por debajo de estos decibeles (por ejemplo -55)")); silDb = N("Umbral de silencio en decibeles", -90, -10, -55); f2.Controls.Add(silDb);
             f2.Controls.Add(L("Avisar después de cuántos segundos de silencio")); silSecs = N("Segundos de silencio antes de avisar", 3, 600, 15); f2.Controls.Add(silSecs);
@@ -759,7 +758,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 var sis = new TabPage("Sistema") { AccessibleName = "Sistema" }; var dis = new TabPage("Dispositivos") { AccessibleName = "Dispositivos" };
                 var fs = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; sis.Controls.Add(fs);
                 var fd = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; dis.Controls.Add(fd);
-                var voz = new CheckBox { Text = "Avisos con voz: lector de pantalla si hay uno, voz de respaldo si no", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Avisos con voz: lector de pantalla si hay uno, voz de respaldo si no" };
+                var voz = new CheckBox { Text = "Avisos hablados por el lector de pantalla", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Avisos hablados por el lector de pantalla" };
                 voz.CheckedChanged += (o, e) => { cfg.SinVoz = !voz.Checked; cfg.Guardar(); };
                 fs.Controls.Add(voz);
                 fs.Controls.Add(new Label { Text = "Versión instalada: " + Actualizador.Texto(), AutoSize = true, Margin = new Padding(3, 10, 3, 3) });
@@ -926,7 +925,6 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (srcState != null) { var st = eng.Sources.DescribirEstado(); if (srcState.Text != st) srcState.Text = st; }
             float pl = eng.PeakL, pr = eng.PeakR;
             Func<float, string> d = p => p < 0.0001f ? "silencio" : (20 * Math.Log10(p)).ToString("0") + " dB";
-            levels.Text = "Emisión: izquierdo " + d(pl) + ", derecho " + d(pr) + ", promedio " + Db(eng.RmsDb) + "" + MicsText() + "\r\nTransmisión: " + (eng.AnyEnc() ? "activa" : "apagada") + ". Grabación: " + (eng.Rec.Running ? "activa" : "apagada");
         }
 
         void Schedule()
@@ -950,8 +948,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         // Anuncio para el lector de pantalla (NVDA, JAWS, Narrador) por notificación UIA: una sola vez, sin voz propia.
         bool listo;
         string CarpetaLoc() { string v; return cfg.Opc.TryGetValue("locCarpeta", out v) && v.Length > 0 ? v : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Locuciones"); }
-        SpeechSynthesizer vozRespaldo;
-        // Un solo emisor de voz por aviso: NVDA (puente o notificación UIA) si está activo; voz de respaldo solo si no hay lector.
+        // Un solo emisor de voz por aviso: el lector de pantalla (NVDA por puente o notificación UIA). El programa no trae voz propia: sin lector no habla.
         DateTime verDicha = DateTime.MinValue, desactivada = DateTime.MinValue;
         // Dice la versión instalada, breve y sin sonido propio si hay transmisión o grabación en curso.
         void DiceVersion()
@@ -974,8 +971,6 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             {
                 if (Voz.Puente && Voz.HablarPorPuente(s)) return;
                 if (Voz.Hay) { AccessibilityObject.RaiseAutomationNotification(System.Windows.Forms.Automation.AutomationNotificationKind.ActionCompleted, System.Windows.Forms.Automation.AutomationNotificationProcessing.ImportantMostRecent, s); return; }
-                if (vozRespaldo == null) { vozRespaldo = new SpeechSynthesizer(); foreach (var v in vozRespaldo.GetInstalledVoices()) if (v.VoiceInfo.Culture.TwoLetterISOLanguageName == "es") { vozRespaldo.SelectVoice(v.VoiceInfo.Name); break; } }
-                vozRespaldo.SpeakAsyncCancelAll(); vozRespaldo.SpeakAsync(s);
             }
             catch { }
         }
