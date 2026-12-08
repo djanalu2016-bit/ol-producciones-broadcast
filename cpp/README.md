@@ -19,6 +19,8 @@ Windows: Visual Studio o MinGW con CMake.
 ## Estado
 - procesador de audio (EQ 5 bandas, compresor, limitador; paridad con C# 1.0.34): hecho en `include/olp/procesador_audio.h`, probado con g++ con los mismos resultados que C#; falta conectarlo al motor y a la ventana.
 - Sin coro ni flanger (quitados en C# 1.0.35 a petición de Ana): el port C++ no los incluye. Efectos de canal: compuerta, eco y reverb.
+- Paridad 1.0.36: sin monitor de niveles (ni pantalla ni voz) ni pestaña Picos; avisos de picos, umbral y protección automática en Configuración > Sistema; los botones Aceptar y Cancelar tienen solo ese nombre accesible, sin descripción.
+- Paridad 1.0.37: los avisos hablados salen solo por el lector de pantalla (NVDA por su API y notificación UIA); sin sintetizador propio (no usar SAPI ni voz de respaldo).
 - json, config, updater: hechos y compilan; falta ejecutarlos en Windows (`olp_pruebas`).
 - audio_engine: mezcla, ganancias, ducking y picos. Falta la salida de dispositivos (PortAudio), decks, micrófonos, codificadores.
 - a11y: nombre accesible para controles con IAccPropServices.
