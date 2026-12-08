@@ -82,6 +82,24 @@ namespace OLProducciones.Broadcast
             lb.DragEnter += (o, e) => { e.Effect = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None; };
             lb.DragDrop += (o, e) => { var fs = e.Data.GetData(DataFormats.FileDrop) as string[]; if (fs == null) return; var l = SoloAudio(fs).ToList(); if (l.Count == 0) { Aviso("No hay archivos de audio en lo que soltaste.", true); return; } add(l); };
         }
+        // Control más V: pega en la lista que tiene el foco (o en la pestaña actual) los archivos copiados en el Explorador.
+        bool PegarArchivos()
+        {
+            var ac = ActiveControl;
+            if (ac is TextBoxBase || ac is ComboBox || ac is NumericUpDown) return false;
+            if (!Clipboard.ContainsFileDropList()) return false;
+            string[] fs; try { var c = Clipboard.GetFileDropList(); fs = new string[c.Count]; c.CopyTo(fs, 0); } catch { return false; }
+            var l = SoloAudio(fs).ToList();
+            string destino = ac == lbAux ? "Auxiliar" : ac == lbJingle ? "Sintonías" : ac == lbMain ? "Principal" : (tabs.SelectedTab == null ? "Principal" : tabs.SelectedTab.Text);
+            if (destino != "Auxiliar" && destino != "Sintonías") destino = "Principal";
+            if (l.Count == 0) { Aviso("Lo copiado no tiene archivos de audio. No se agregó nada a " + destino + ".", true); return true; }
+            int ign = fs.Length - l.Count;
+            int n = l.Count;
+            if (destino == "Sintonías") { foreach (var x in l) { cfg.Jingles.Add(x); lbJingle.Items.Add(Path.GetFileName(x)); } cfg.Guardar(); }
+            else { var d = destino == "Auxiliar" ? eng.Aux : eng.Main; var lb = destino == "Auxiliar" ? lbAux : lbMain; foreach (var x in l) { d.Items.Add(x); lb.Items.Add(Path.GetFileName(x)); } SaveLists(); }
+            Aviso(n + (n == 1 ? " archivo agregado a " : " archivos agregados a ") + destino + "." + (ign > 0 && fs.Length == l.Count ? "" : ""), true);
+            return true;
+        }
         void AnadirDeck(Deck d, ListBox lb, IEnumerable<string> fs)
         {
             int n = 0; foreach (var x in fs) { d.Items.Add(x); lb.Items.Add(Path.GetFileName(x)); n++; }
