@@ -22,6 +22,8 @@ Windows: Visual Studio o MinGW con CMake.
 - Paridad 1.0.36: sin monitor de niveles (ni pantalla ni voz) ni pestaña Picos; avisos de picos, umbral y protección automática en Configuración > Sistema; los botones Aceptar y Cancelar tienen solo ese nombre accesible, sin descripción.
 - Paridad 1.0.37: los avisos hablados salen solo por el lector de pantalla (NVDA por su API y notificación UIA); sin sintetizador propio (no usar SAPI ni voz de respaldo).
 - Paridad 1.0.38: micrófono con ganancia 0 a 150 % y preamplificación -24 a +24 dB; volúmenes de salida accesibles como "Volumen de Master 1 en porcentaje"; salidas Master 1/2 y Monitor 1/2 con Activar, dispositivo, volumen y silenciar al abrir micrófono (Master); enrutado por salida; preescucha con dispositivo y volumen. Sin medidores ni coro/flanger.
+- Paridad 1.0.39: volumen de Master 1/2, Monitor 1/2 (0-100) y ganancia de micrófono (0-150) son deslizadores nativos (control trackbar de Win32, TBS_HORZ, paso 1, página 10, Inicio/Fin) con nombre accesible y valor, por ejemplo "Volumen de Master 1 en porcentaje"; en C++ usar msctls_trackbar32 con IAccPropServices para el nombre.
+- Stream: eliminado por orden de Ana (repositorio, código y builds); ya no forma parte del plan.
 - json, config, updater: hechos y compilan; falta ejecutarlos en Windows (`olp_pruebas`).
 - audio_engine: mezcla, ganancias, ducking y picos. Falta la salida de dispositivos (PortAudio), decks, micrófonos, codificadores.
 - a11y: nombre accesible para controles con IAccPropServices.
