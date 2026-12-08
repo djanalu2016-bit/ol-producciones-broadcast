@@ -569,7 +569,7 @@ namespace OLProducciones.Broadcast
         public volatile float PeakL, PeakR, RmsDb = -90f; public volatile float PkIn, PkOut, PkMax; public volatile int Saturados; public volatile bool Limitar; public volatile float LimTh = 0.8913f; float limG = 1f;
         public void ResetPicos() { PkMax = 0; Saturados = 0; }
         public event Action<string> Alert;
-        readonly MixingSampleProvider mixer;
+        readonly MixingSampleProvider mixer; float segG = 1f;
         readonly List<OutDev> outs = new List<OutDev>();
         readonly object outLock = new object();
         Thread pump; volatile bool run;
@@ -679,6 +679,8 @@ namespace OLProducciones.Broadcast
                     for (int i = 0; i < f.Length; i += 2)
                     {
                         float v = f[i] * MasterVolume * limG, w = f[i + 1] * MasterVolume * limG;
+                        // Limitador de seguridad (siempre activo): evita el recorte duro cuando dos canciones suman mas de 0 dBFS en un fundido.
+                        { float pk = Math.Max(Math.Abs(v), Math.Abs(w)); float tg = pk > 0.989f ? 0.989f / pk : 1f; if (tg < segG) segG = tg; else segG += (1f - segG) * 0.000227f; v *= segG; w *= segG; }
                         if (v > 1f) v = 1f; else if (v < -1f) v = -1f;
                         if (w > 1f) w = 1f; else if (w < -1f) w = -1f;
                         f[i] = v; f[i + 1] = w;
