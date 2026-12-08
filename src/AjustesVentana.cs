@@ -113,7 +113,7 @@ namespace OLProducciones.Broadcast
                 string k = now.ToString("yyyyMMddHHmm");
                 if (k != lastLoc)
                 {
-                    foreach (var s in G("locMin", "0").Split(',')) { int mn; if (int.TryParse(s.Trim(), out mn) && mn == now.Minute) { lastLoc = k; int h = G("locFmt", "24 horas").StartsWith("12") ? (now.Hour % 12 == 0 ? 12 : now.Hour % 12) : now.Hour; string f = Path.Combine(CarpetaLoc(), "h" + h.ToString("00") + "m" + now.Minute.ToString("00") + ".mp3"); if (File.Exists(f)) { var tk = Toks.Ruta(G("tokHora", "Sin tok")); if (tk != null) eng.Jingle.Enqueue(tk); eng.Jingle.Enqueue(f); } else Aviso("No se encontró la locución " + Path.GetFileName(f) + ".", true); } }
+                    foreach (var s in G("locMin", "0").Split(',')) { int mn; if (int.TryParse(s.Trim(), out mn) && mn == now.Minute) { lastLoc = k; string f = ArchivoHora(now); if (f.Length > 0) { var tk = Toks.Ruta(G("tokHora", "Sin tok")); if (tk != null) eng.Jingle.Enqueue(tk); eng.Jingle.Enqueue(f); } else Aviso("No se encontró la locución de las " + now.ToString("HH:mm") + " en la carpeta de locuciones.", true); } }
                 }
             }
             if (now.Second >= 55 && now.Second <= 57 && !Excluido(now.AddSeconds(5)) && ((now.Minute == 29 && GB("tok29", false)) || (now.Minute == 59 && GB("tok59", false))))
@@ -320,6 +320,8 @@ namespace OLProducciones.Broadcast
                 var tmn = new TextBox { Width = 200, Text = G("locMin", "0"), AccessibleName = "Minutos de las locuciones automáticas" }; tmn.Leave += (o, e) => S("locMin", tmn.Text.Trim()); p.Controls.Add(tmn);
                 OChk(p, "tok29", "Emitir toks a los 29:55", false); OChk(p, "tok59", "Emitir toks a los 59:55", false); OFileSel(p, "tokFile", "Archivo de toks horarios"); ONum(p, "tokVol", "Volumen de toks, porcentaje", 0, 150, 100);
                 p.Controls.Add(B("&Gestionar exclusiones", (o, e) => ExclusionesDlg(dlg)));
+                p.Controls.Add(B("&Probar la locución de la hora actual", (o, e) => SpeakTime()));
+                ONota(p, "Puedes usar tus propias locuciones: elige tu carpeta y pon en ella un audio por cada hora y minuto, llamado hHHmMM, por ejemplo h07m30 para las 7:30, en mp3, wav, m4a, aac, wma o flac. Si no cambias la carpeta, se usan las voces que trae el programa. La tecla H dice la hora con estas mismas locuciones y el mismo formato de 12 o 24 horas; si no hay archivo para esa hora, la dice el lector de pantalla.");
                 ONota(p, "La locución de las 14:30, por ejemplo, es el archivo h14m30.mp3 de la carpeta. Con formato de 12 horas, las 14:30 usan h02m30.mp3. Suena por el canal de jingles, por encima de la música.");
                 // Micrófonos
                 t = Sub(Top(tc, "Micrófonos"), "Micrófonos"); traer(t, "Abrir y cerrar", new Control[] { ctlMicLin }, true, true); traer(t, "Dispositivos", aj("Micrófonos").Controls.Cast<Control>().ToArray(), true, false);
