@@ -6,9 +6,9 @@
     <AssemblyName>OlProduccionesBroadcast</AssemblyName>
     <RootNamespace>OLProducciones.Broadcast</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.0.43</Version>
+    <Version>1.0.44</Version>
     <Nullable>disable</Nullable>
-    <Product>Ol Producciones Broadcast</Product>
+    <Product>Ol Producciones Broadcaster</Product>
     <Company>Ol Producciones</Company>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
