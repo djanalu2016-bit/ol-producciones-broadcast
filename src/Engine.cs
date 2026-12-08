@@ -572,6 +572,11 @@ namespace OLProducciones.Broadcast
         public void ResetPicos() { PkMax = 0; Saturados = 0; }
         public event Action<string> Alert;
         readonly MixingSampleProvider mixer; float segG = 1f;
+        volatile int silGen;
+        /// <summary>Emite silencio en toda la salida (aire, encoders y retransmisiones) durante ms milisegundos.</summary>
+        public void GenerarSilencio(int ms) { int q = (int)(ms * 44.1); if (q > silGen) silGen = q; }
+        /// <summary>Mezcla un tono DTMF en la salida.</summary>
+        public void TonoDtmf(char tecla, int ms) { try { mixer.AddMixerInput(new GeneradorDtmf(tecla, ms)); } catch (Exception ex) { var h = Alert; if (h != null) h(ex.Message); } }
         readonly List<OutDev> outs = new List<OutDev>();
         readonly object outLock = new object();
         Thread pump; volatile bool run;
@@ -674,7 +679,7 @@ namespace OLProducciones.Broadcast
                     bool vz = VoiceActive() && !(DuckOnMic && MicAnyOpen);
                     if (vz) target = AutoLevel;
                     duck += (target - duck) * (target < duck ? (vz ? FallA : FallM) : (vz ? RiseA : RiseM));
-                    mixer.Read(f, 0, f.Length); if (raw.Length != f.Length) raw = new float[f.Length]; Array.Copy(f, raw, f.Length);
+                    mixer.Read(f, 0, f.Length); if (silGen > 0) { Array.Clear(f, 0, f.Length); silGen -= frames; } if (raw.Length != f.Length) raw = new float[f.Length]; Array.Copy(f, raw, f.Length);
                     float pl = 0, pr = 0; double sum = 0; float pin = 0;
                     for (int i = 0; i < f.Length; i++) { float a = Math.Abs(f[i]) * MasterVolume; if (a > pin) pin = a; }
                     float need = Limitar && pin > LimTh ? LimTh / pin : 1f; if (need < limG) limG = need; else limG = Math.Min(1f, limG + 0.0005f * (f.Length / 2f) / 441f * 10f); if (!Limitar) limG = 1f;
