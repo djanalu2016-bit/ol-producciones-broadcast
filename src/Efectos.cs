@@ -33,6 +33,28 @@ namespace OLProducciones.Broadcast
             }
         }
     }
+    /// <summary>Chorus o flanger: linea de retardo modulada por un LFO senoidal; mezcla sobre el propio buffer. Codigo original.</summary>
+    class ModFx
+    {
+        readonly int baseMs; float[] l = new float[1], r = new float[1]; int pos; double fase;
+        public ModFx(int baseMs) { this.baseMs = baseMs; }
+        public void Procesar(float[] b, int o, int n, float velHz, float profMs, float fb, float mix)
+        {
+            int need = (int)((baseMs + profMs + 2) * 44.1f) + 4;
+            if (l.Length != need) { l = new float[need]; r = new float[need]; pos = 0; }
+            double inc = velHz / 44100.0;
+            for (int i = 0; i < n; i += 2)
+            {
+                fase += inc; if (fase >= 1) fase -= 1;
+                float mod = (float)(Math.Sin(2 * Math.PI * fase) * 0.5 + 0.5);
+                int ret = 1 + (int)((baseMs + mod * profMs) * 44.1f);
+                int rp = pos - ret; if (rp < 0) rp += l.Length;
+                float dl = l[rp], dr = r[rp];
+                l[pos] = b[o + i] + dl * fb; r[pos] = b[o + i + 1] + dr * fb; pos = (pos + 1) % l.Length;
+                b[o + i] += dl * mix; b[o + i + 1] += dr * mix;
+            }
+        }
+    }
     class Reverb
     {
         static readonly int[] cl = { 1116, 1188, 1277, 1356 }, al = { 556, 441 };
@@ -65,15 +87,17 @@ namespace OLProducciones.Broadcast
     /// <summary>Cadena de efectos de un canal (se usa en las lineas de entrada).</summary>
     public class CanalFx
     {
-        public bool DspOn, GateOn, DelOn, RevOn;
-        public float GateThr = -45f, DelFb = 0.3f, DelMix = 0.3f, RevSize = 0.5f, RevMix = 0.25f; public int GateRel = 200;
+        public bool DspOn, GateOn, DelOn, RevOn, ChoOn, FlaOn;
+        public float GateThr = -45f, DelFb = 0.3f, DelMix = 0.3f, RevSize = 0.5f, RevMix = 0.25f, ChoVel = 0.8f, ChoProf = 10f, ChoMix = 0.3f, FlaVel = 0.5f, FlaProf = 3f, FlaFb = 0.4f, FlaMix = 0.4f; public int GateRel = 200;
         public RetornoFx RetDel, RetRev;
-        readonly Compuerta gate = new Compuerta(); readonly Eco eco = new Eco(); readonly Reverb rev = new Reverb();
+        readonly Compuerta gate = new Compuerta(); readonly Eco eco = new Eco(); readonly Reverb rev = new Reverb(); readonly ModFx coro = new ModFx(15), flan = new ModFx(2);
         public void AjustarEco(int ms) { eco.Ajustar(ms); }
         public void Procesar(float[] b, int n)
         {
             if (!DspOn) return;
             if (GateOn) gate.Procesar(b, 0, n, GateThr, GateRel);
+            if (ChoOn) coro.Procesar(b, 0, n, ChoVel, ChoProf, 0f, ChoMix);
+            if (FlaOn) flan.Procesar(b, 0, n, FlaVel, FlaProf, FlaFb, FlaMix);
             var tmp = new float[n]; Array.Copy(b, 0, tmp, 0, n);
             if (DelOn && RetDel != null) eco.Procesar(tmp, n, DelFb, DelMix, RetDel.Asegurar(n));
             if (RevOn && RetRev != null) rev.Procesar(tmp, n, RevSize, RevMix, RetRev.Asegurar(n));
