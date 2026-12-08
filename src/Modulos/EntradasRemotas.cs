@@ -352,12 +352,16 @@ namespace OLProducciones.Broadcast
         private readonly List<IFuenteAudio> _fuentes = new List<IFuenteAudio>();
         private readonly object _lock = new object();
         private float[] _tmp = new float[4096];
-        public readonly CanalFx[] Fx = new CanalFx[] { new CanalFx(), new CanalFx(), new CanalFx(), new CanalFx() }; public readonly float[][] Linea = new float[4][]; public readonly float[] PreLinea = new float[] { 1f, 1f, 1f, 1f };
+        public readonly CanalFx[] Fx = new CanalFx[] { new CanalFx(), new CanalFx(), new CanalFx(), new CanalFx() }; public readonly float[][] Linea = new float[4][]; public readonly float[] PreLinea = new float[] { 1f, 1f, 1f, 1f }; public readonly float[] GainLinea = new float[] { 1f, 1f, 1f, 1f };
         private readonly WaveFormat _formato = FormatoSalida.Crear();
 
         public WaveFormat WaveFormat { get { return _formato; } }
 
         public int Cantidad { get { lock (_lock) { return _fuentes.Count; } } }
+
+        /// <summary>Nivel RMS en dBFS de las retransmisiones abiertas (para el detector de silencio, que solo vigila retransmisiones).</summary>
+        public float RmsRetransDb { get; private set; } = -99f;
+        public bool HayRetransAbierta { get; private set; }
 
         public IFuenteAudio[] Fuentes { get { lock (_lock) { return _fuentes.ToArray(); } } }
 
@@ -385,6 +389,20 @@ namespace OLProducciones.Broadcast
         public bool Quitar(IFuenteAudio fuente)
         {
             lock (_lock) { return _fuentes.Remove(fuente); }
+        }
+
+        /// <summary>Inserta una fuente en una posición concreta: las líneas 1 a 4 con dispositivo propio ocupan las posiciones 0 a 3.</summary>
+        public void Insertar(int pos, IFuenteAudio fuente)
+        {
+            if (fuente == null) throw new ArgumentNullException("fuente");
+            lock (_lock)
+            {
+                if (_fuentes.Contains(fuente)) return;
+                if (_fuentes.Count >= MaximoFuentes)
+                    throw new InvalidOperationException("Ya hay " + MaximoFuentes + " fuentes. No se pueden agregar más.");
+                if (pos < 0) pos = 0; if (pos > _fuentes.Count) pos = _fuentes.Count;
+                _fuentes.Insert(pos, fuente);
+            }
         }
 
         /// <summary>Verdadero si alguna fuente con marca de ducking está abierta, sonando y con nivel mayor que cero.</summary>
@@ -419,6 +437,7 @@ namespace OLProducciones.Broadcast
             if (n <= 0) return 0;
             Array.Clear(dest, off, n);
             IFuenteAudio[] fs = Fuentes;
+            double sumRet = 0; int nRet = 0; bool hayRet = false;
             lock (_lock)
             {
                 if (_tmp.Length < n) _tmp = new float[n];
@@ -426,14 +445,16 @@ namespace OLProducciones.Broadcast
                 foreach (IFuenteAudio f in fs)
                 {
                     int k = f.Leer(_tmp, n);
-                    float pre = idx < 4 ? PreLinea[idx] : 1f;
+                    float pre = idx < 4 ? PreLinea[idx] * GainLinea[idx] : 1f;
                     for (int i = 0; i < k; i++) _tmp[i] *= pre;
                     if (idx < 4 && Fx[idx].DspOn) { if (k < n) Array.Clear(_tmp, k, n - k); Fx[idx].Procesar(_tmp, n); }
                     for (int i = 0; i < k; i++) dest[off + i] += _tmp[i];
                     if (idx < 4) { if (Linea[idx] == null || Linea[idx].Length != n) Linea[idx] = new float[n]; Array.Copy(_tmp, Linea[idx], Math.Min(k, n)); for (int i = Math.Max(0, k); i < n; i++) Linea[idx][i] = 0f; }
+                    if (f is Retransmision && f.Abierta) { hayRet = true; for (int i = 0; i < k; i++) sumRet += (double)_tmp[i] * _tmp[i]; nRet += k; }
                     idx++;
                 }
                 for (int z = idx; z < 4; z++) Linea[z] = null;
+                HayRetransAbierta = hayRet; RmsRetransDb = hayRet && nRet > 0 ? (float)(10 * Math.Log10(sumRet / nRet + 1e-12)) : -99f;
             }
             for (int i = 0; i < n; i++)
             {
