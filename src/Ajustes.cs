@@ -35,7 +35,7 @@ namespace OLProducciones.Broadcast
         public bool HourSpeech, HalfHour; public int IdEvery; public string IdFile = "";
         public string[] OutDev = new string[] { "", "(Ninguna)", "(Ninguna)", "(Ninguna)" };
         public int[] OutVol = new int[] { 100, 100, 100, 100 };
-        public bool[] OutOn; public bool[] OutMute = new bool[] { false, true, true, true };
+        public bool[] OutOn; public bool[] OutMute = new bool[] { false, false, false, false };
         public int MasterVol = 100;
         public string MicDev = "(Ninguno)"; public int MicGain = 100; public bool DuckMic = true, DuckJingle = true; public int DuckPct = 25;
         public int MainVol = 100, AuxVol = 100, JingleVol = 100; public double MainFi = 2, MainFo = 3, AuxFi = 1, AuxFo = 2;
@@ -84,7 +84,7 @@ namespace OLProducciones.Broadcast
             if (OutDev == null || OutDev.Length != 4) OutDev = new string[] { "", "(Ninguna)", "(Ninguna)", "(Ninguna)" };
             if (OutVol == null || OutVol.Length != 4) OutVol = new int[] { 100, 100, 100, 100 };
             if (OutOn == null || OutOn.Length != 4) { OutOn = new bool[4]; for (int oi = 0; oi < 4; oi++) OutOn[oi] = OutDev[oi] != "(Ninguna)"; }
-            if (OutMute == null || OutMute.Length != 4) OutMute = new bool[] { false, true, true, true };
+            if (OutMute == null || OutMute.Length != 4) OutMute = new bool[] { false, false, false, false };
             if (string.IsNullOrEmpty(RecFolder)) RecFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Ol Producciones Broadcast", "Grabaciones");
             return this;
         }
