@@ -18,24 +18,6 @@ namespace OLProducciones.Broadcast
             }
         }
     }
-    class Modulado
-    {
-        readonly float[] l = new float[4096], r = new float[4096]; int pos; double ph; float fl, fr;
-        /// <summary>Coro (flanger=false) o flanger (true). Modifica b en sitio.</summary>
-        public void Procesar(float[] b, int o, int n, bool flanger, float depth, float rateHz, float mix)
-        {
-            double baseMs = flanger ? 3 : 20, dMs = (flanger ? 2.5 : 6) * depth; float fb = flanger ? 0.5f : 0f; double inc = 2 * Math.PI * rateHz / 44100.0;
-            for (int i = 0; i < n; i += 2)
-            {
-                double dl = (baseMs + dMs * (1 + Math.Sin(ph)) * 0.5) * 44.1, dr = (baseMs + dMs * (1 + Math.Sin(ph + 1.5)) * 0.5) * 44.1; ph += inc; if (ph > 1e6) ph = 0;
-                l[pos] = b[o + i] + fl * fb; r[pos] = b[o + i + 1] + fr * fb;
-                fl = Tomar(l, dl); fr = Tomar(r, dr);
-                b[o + i] = b[o + i] * (1 - mix * 0.5f) + fl * mix; b[o + i + 1] = b[o + i + 1] * (1 - mix * 0.5f) + fr * mix;
-                pos = (pos + 1) & 4095;
-            }
-        }
-        float Tomar(float[] buf, double d) { double p = pos - d; while (p < 0) p += 4096; int i0 = (int)p; float fr = (float)(p - i0); return buf[i0 & 4095] * (1 - fr) + buf[(i0 + 1) & 4095] * fr; }
-    }
     class Eco
     {
         float[] l = new float[1], r = new float[1]; int pos;
@@ -83,16 +65,14 @@ namespace OLProducciones.Broadcast
     /// <summary>Cadena de efectos de un canal (se usa en las lineas de entrada).</summary>
     public class CanalFx
     {
-        public bool DspOn, GateOn, DelOn, RevOn, ChoOn, FlaOn;
-        public float GateThr = -45f, DelFb = 0.3f, DelMix = 0.3f, RevSize = 0.5f, RevMix = 0.25f, ChoDepth = 0.5f, ChoRate = 0.8f, ChoMix = 0.5f, FlaDepth = 0.5f, FlaRate = 0.3f, FlaMix = 0.5f; public int GateRel = 200;
+        public bool DspOn, GateOn, DelOn, RevOn;
+        public float GateThr = -45f, DelFb = 0.3f, DelMix = 0.3f, RevSize = 0.5f, RevMix = 0.25f; public int GateRel = 200;
         public RetornoFx RetDel, RetRev;
-        readonly Compuerta gate = new Compuerta(); readonly Eco eco = new Eco(); readonly Reverb rev = new Reverb(); readonly Modulado cho = new Modulado(), fla = new Modulado();
+        readonly Compuerta gate = new Compuerta(); readonly Eco eco = new Eco(); readonly Reverb rev = new Reverb();
         public void AjustarEco(int ms) { eco.Ajustar(ms); }
         public void Procesar(float[] b, int n)
         {
             if (!DspOn) return;
-            if (ChoOn) cho.Procesar(b, 0, n, false, ChoDepth, ChoRate, ChoMix);
-            if (FlaOn) fla.Procesar(b, 0, n, true, FlaDepth, FlaRate, FlaMix);
             if (GateOn) gate.Procesar(b, 0, n, GateThr, GateRel);
             var tmp = new float[n]; Array.Copy(b, 0, tmp, 0, n);
             if (DelOn && RetDel != null) eco.Procesar(tmp, n, DelFb, DelMix, RetDel.Asegurar(n));
