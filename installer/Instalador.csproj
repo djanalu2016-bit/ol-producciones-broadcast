@@ -6,7 +6,7 @@
     <AssemblyName>Instalar-Ol-Producciones-Broadcast</AssemblyName>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <Version>1.0.43</Version>
-    <Product>Ol Producciones Broadcast</Product>
+    <Product>Ol Producciones Broadcaster</Product>
     <Company>Ol Producciones</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
