@@ -297,9 +297,32 @@ namespace OLProducciones.Broadcast
             if (Dice != null) Dice("Pestaña " + SelectedTab.Text);
             if (Principal) { foreach (Control c in SelectedTab.Controls) if (c is ListBox) { c.Focus(); break; } }
         }
+        public static Action<string> DiceGlobal;
+        static string Ini(string t)
+        {
+            t = (t ?? "").Replace("&", "").Trim(); if (t.Length == 0) return "";
+            string d = t.Substring(0, 1).Normalize(System.Text.NormalizationForm.FormD); return d.Substring(0, 1).ToUpperInvariant();
+        }
+        // Una letra salta a la siguiente pestaña cuyo nombre empieza por ella y la anuncia.
+        bool Saltar(char c)
+        {
+            int n = TabPages.Count; if (n < 2) return false; string L = c.ToString().ToUpperInvariant();
+            for (int i = 1; i <= n; i++)
+            {
+                int j = (SelectedIndex + i) % n;
+                if (Ini(TabPages[j].Text) == L)
+                {
+                    SelectedIndex = j; var d = Dice ?? DiceGlobal; if (d != null) d("Pestaña " + SelectedTab.Text);
+                    if (Principal) { foreach (Control x in SelectedTab.Controls) if (x is ListBox) { break; } }
+                    return true;
+                }
+            }
+            return false;
+        }
         bool EnLista() { var f = FindForm(); return Principal && f != null && f.ActiveControl is ListBox && SelectedTab != null && SelectedTab.Contains(f.ActiveControl); }
         protected override bool ProcessCmdKey(ref Message msg, Keys k)
         {
+            if (Focused && (k & Keys.Modifiers) == 0 && k >= Keys.A && k <= Keys.Z && Saltar((char)k)) return true;
             if (!Principal) return base.ProcessCmdKey(ref msg, k);
             bool aqui = Focused || EnLista();
             if (aqui)
