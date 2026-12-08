@@ -566,7 +566,7 @@ namespace OLProducciones.Broadcast
         public bool DuckOnMic = true, DuckOnJingle = true; public float DuckLevel = 0.25f;
         public bool SilenceOn = true; public float SilenceDb = -55f; public float SilenceSecs = 15f;
         public string EmergencyFile = "";
-        public volatile float PeakL, PeakR, RmsDb = -90f; public volatile float PkIn, PkOut, PkMax; public volatile int Saturados; public volatile bool Limitar; public volatile bool RecSinProc; public volatile float LimTh = 0.8913f; float limG = 1f;
+        public volatile float PeakL, PeakR, RmsDb = -90f; public volatile float PkIn, PkOut, PkMax; public volatile int Saturados; public volatile bool Limitar; public volatile bool RecSinProc, EmiSinProc; public volatile float LimTh = 0.8913f; float limG = 1f;
         public void ResetPicos() { PkMax = 0; Saturados = 0; }
         public event Action<string> Alert;
         readonly MixingSampleProvider mixer; float segG = 1f;
@@ -711,7 +711,10 @@ namespace OLProducciones.Broadcast
                     if (Rec.Running || Strm.Running || Srv.Running || AnyEnc())
                     {
                         var copy = (byte[])pcm.Clone();
-                        if (AnyEx(k => EncExcl[k])) { var ef = Restar(k => EncExcl[k]); for (int i = 0; i < ef.Length; i += 2) { short a1 = (short)(ef[i] * 32767f), a2 = (short)(ef[i + 1] * 32767f); int kk = (i / 2) * 4; copy[kk] = (byte)a1; copy[kk + 1] = (byte)(a1 >> 8); copy[kk + 2] = (byte)a2; copy[kk + 3] = (byte)(a2 >> 8); } } if (Rec.Running) { byte[] rc = copy; if (RecSinProc && !AnyEx(k => EncExcl[k])) { rc = new byte[pcm.Length]; for (int i = 0; i + 1 < raw.Length && (i / 2) * 4 + 3 < rc.Length; i += 2) { float rl = raw[i], rr = raw[i + 1]; if (rl > 1f) rl = 1f; else if (rl < -1f) rl = -1f; if (rr > 1f) rr = 1f; else if (rr < -1f) rr = -1f; short r1 = (short)(rl * 32767f), r2 = (short)(rr * 32767f); int kq = (i / 2) * 4; rc[kq] = (byte)r1; rc[kq + 1] = (byte)(r1 >> 8); rc[kq + 2] = (byte)r2; rc[kq + 3] = (byte)(r2 >> 8); } } Rec.Push(rc); } if (Strm.Running) Strm.Push(copy); if (Srv.Running) Srv.Push((byte[])copy.Clone()); EncPush(pcm, copy); }
+                        if (AnyEx(k => EncExcl[k])) { var ef = Restar(k => EncExcl[k]); for (int i = 0; i < ef.Length; i += 2) { short a1 = (short)(ef[i] * 32767f), a2 = (short)(ef[i + 1] * 32767f); int kk = (i / 2) * 4; copy[kk] = (byte)a1; copy[kk + 1] = (byte)(a1 >> 8); copy[kk + 2] = (byte)a2; copy[kk + 3] = (byte)(a2 >> 8); } } byte[] rawPcm = null;
+                        if ((RecSinProc || EmiSinProc) && !AnyEx(k => EncExcl[k])) { rawPcm = new byte[pcm.Length]; for (int i = 0; i + 1 < raw.Length && (i / 2) * 4 + 3 < rawPcm.Length; i += 2) { float rl = raw[i], rr = raw[i + 1]; if (rl > 1f) rl = 1f; else if (rl < -1f) rl = -1f; if (rr > 1f) rr = 1f; else if (rr < -1f) rr = -1f; short r1 = (short)(rl * 32767f), r2 = (short)(rr * 32767f); int kq = (i / 2) * 4; rawPcm[kq] = (byte)r1; rawPcm[kq + 1] = (byte)(r1 >> 8); rawPcm[kq + 2] = (byte)r2; rawPcm[kq + 3] = (byte)(r2 >> 8); } }
+                        byte[] em = (EmiSinProc && rawPcm != null) ? rawPcm : copy;
+                        if (Rec.Running) Rec.Push((RecSinProc && rawPcm != null) ? rawPcm : copy); if (Strm.Running) Strm.Push(em); if (Srv.Running) Srv.Push((byte[])em.Clone()); EncPush((EmiSinProc && rawPcm != null) ? rawPcm : pcm, em); }
                     Silence();
                 }
                 catch { }
