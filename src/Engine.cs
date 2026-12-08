@@ -259,9 +259,9 @@ namespace OLProducciones.Broadcast
         WaveInEvent wi; BufferedWaveProvider buf; ISampleProvider src;
         public volatile bool Open;
         public float Gain = 1f, Pre = 1f;
-        public bool DspOn, GateOn, DelOn, RevOn; public float GateThr = -45f, DelFb = 0.3f, DelMix = 0.3f, RevSize = 0.5f, RevMix = 0.25f; public int GateRel = 200;
+        public bool DspOn, GateOn, DelOn, RevOn, ChoOn, FlaOn; public float GateThr = -45f, DelFb = 0.3f, DelMix = 0.3f, RevSize = 0.5f, RevMix = 0.25f, ChoVel = 0.8f, ChoProf = 10f, ChoMix = 0.3f, FlaVel = 0.5f, FlaProf = 3f, FlaFb = 0.4f, FlaMix = 0.4f; public int GateRel = 200;
         
-        public RetornoFx RetDel, RetRev; readonly Compuerta gate = new Compuerta(); readonly Eco eco = new Eco(); readonly Reverb rev = new Reverb(); public void AjustarEco(int ms) { eco.Ajustar(ms); }
+        public RetornoFx RetDel, RetRev; readonly Compuerta gate = new Compuerta(); readonly Eco eco = new Eco(); readonly Reverb rev = new Reverb(); readonly ModFx coro = new ModFx(15), flan = new ModFx(2); public void AjustarEco(int ms) { eco.Ajustar(ms); }
         public volatile float Peak;
         public string Error = "";
         public bool Running { get { return wi != null; } }
@@ -300,6 +300,8 @@ namespace OLProducciones.Broadcast
             {
                 var tmp = new float[c]; Array.Copy(b, o, tmp, 0, c);
                 if (GateOn) { gate.Procesar(b, o, c, GateThr, GateRel); Array.Copy(b, o, tmp, 0, c); }
+                if (ChoOn) coro.Procesar(b, o, c, ChoVel, ChoProf, 0f, ChoMix);
+                if (FlaOn) flan.Procesar(b, o, c, FlaVel, FlaProf, FlaFb, FlaMix);
                 if (DelOn && RetDel != null) eco.Procesar(tmp, c, DelFb, DelMix, RetDel.Asegurar(c));
                 if (RevOn && RetRev != null) rev.Procesar(tmp, c, RevSize, RevMix, RetRev.Asegurar(c));
             }
@@ -726,12 +728,12 @@ namespace OLProducciones.Broadcast
 
         void Silence()
         {
-            if (!SilenceOn) { silentFor = 0; alerted = false; return; }
-            if (RmsDb < SilenceDb) silentFor += 0.02f; else { if (silentFor > 1f && alerted) { alerted = false; var h = Alert; if (h != null) h("Volvió el sonido."); } silentFor = 0; }
+            if (!SilenceOn || !Sources.HayRetransAbierta) { silentFor = 0; alerted = false; return; }
+            if (Sources.RmsRetransDb < SilenceDb) silentFor += 0.02f; else { if (silentFor > 1f && alerted) { alerted = false; var h = Alert; if (h != null) h("Volvió el sonido de la retransmisión."); } silentFor = 0; }
             if (silentFor >= SilenceSecs && !alerted)
             {
                 alerted = true;
-                var h = Alert; if (h != null) h("Alerta: hay silencio en la emisión desde hace " + (int)SilenceSecs + " segundos.");
+                var h = Alert; if (h != null) h("Alerta: hay silencio en la retransmisión desde hace " + (int)SilenceSecs + " segundos.");
                 if (!string.IsNullOrEmpty(EmergencyFile) && File.Exists(EmergencyFile)) { Aux.Stop(); Aux.PlayNow(EmergencyFile); }
             }
         }
