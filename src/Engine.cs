@@ -575,8 +575,8 @@ namespace OLProducciones.Broadcast
         volatile int silGen;
         /// <summary>Emite silencio en toda la salida (aire, encoders y retransmisiones) durante ms milisegundos.</summary>
         public void GenerarSilencio(int ms) { int q = (int)(ms * 44.1); if (q > silGen) silGen = q; }
-        /// <summary>Mezcla un tono DTMF en la salida.</summary>
-        public void TonoDtmf(char tecla, int ms) { try { mixer.AddMixerInput(new GeneradorDtmf(tecla, ms)); } catch (Exception ex) { var h = Alert; if (h != null) h(ex.Message); } }
+        /// <summary>Mezcla un tono DTMF o MF en la salida.</summary>
+        public void Tono(char tecla, int ms, bool mf) { try { double b, a; bool ok = mf ? DetectorMf.Frecuencias(tecla, out b, out a) : DetectorDtmf.Frecuencias(tecla, out b, out a); if (!ok) throw new ArgumentException("Tecla no válida para " + (mf ? "MF" : "DTMF") + ": " + tecla); mixer.AddMixerInput(new GeneradorDtmf(b, a, ms)); } catch (Exception ex) { var h = Alert; if (h != null) h(ex.Message); } }
         readonly List<OutDev> outs = new List<OutDev>();
         readonly object outLock = new object();
         Thread pump; volatile bool run;
