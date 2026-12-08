@@ -346,15 +346,15 @@ namespace OLProducciones.Broadcast
                   var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true }; dp.Controls.Add(top);
                   top.Controls.Add(new Label { Text = "Volumen general en porcentaje (flechas)", AutoSize = true, Margin = new Padding(3, 8, 3, 3) }); movidos.Add(Tuple.Create((Control)master, master.Parent, (Control)top)); top.Controls.Add(master);
                   string[] nsal = { "Master 1", "Master 2", "Monitor 1", "Monitor 2" };
-                  for (int q = 0; q < 4; q++) traer(st, nsal[q], new Control[] { outOn[q], new Label { Text = "Dispositivo", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outDev[q], new Label { Text = "Volumen en porcentaje", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outVol[q], outMute[q] }, false, true);
-                  { var tpAct = new TabPage("Actualizar dispositivos") { AccessibleName = "Actualizar dispositivos" }; st.TabPages.Add(tpAct); var pAct = Pan(tpAct); pAct.Controls.Add(B("&Actualizar dispositivos", (o, e) => ActualizarDispositivos())); ONota(pAct, "Vuelve a leer los dispositivos de audio del equipo y aplica el búfer elegido en Sistema, Rendimiento y estabilidad."); } }
+                  for (int q = 0; q < 4; q++) { var cs = new List<Control> { outOn[q], new Label { Text = "Dispositivo", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outDev[q], new Label { Text = "Volumen en porcentaje", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outVol[q] }; if (q < 2) cs.Add(outMute[q]); traer(st, nsal[q], cs.ToArray(), false, true); }
+                  { var tpAct = new TabPage("Actualizar dispositivos") { AccessibleName = "Actualizar dispositivos" }; st.TabPages.Add(tpAct); var pAct = Pan(tpAct); pAct.Controls.Add(B("&Actualizar dispositivos de audio", (o, e) => ActualizarDispositivos())); } }
                 var rtp = new TabPage("Enrutado") { AccessibleName = "Enrutado" }; t.TabPages.Add(rtp); var rt = Sub(rtp, "Enrutado");
                 string[] sal = { "Master 1", "Master 2", "Monitor 1", "Monitor 2" };
                 for (int q = 0; q < 4; q++)
                 {
                     p = SubP(rt, sal[q]); ONota(p, "Qué entra en " + sal[q] + ". La música, los jingles, los pisadores y los intros siempre entran.");
                     for (int k = 0; k < 10; k++) { string nom2 = k < 4 ? "Micrófono " + (k + 1) : k < 8 ? "Línea de entrada " + (k - 3) : k == 8 ? "Delay" : "Reverb"; OChk(p, "ruta" + q + "_" + k, "Incluir " + nom2 + " en " + sal[q], true); }
-                    OChk(p, "ruta" + q + "_vst", "Incluir VST en " + sal[q] + " (los plugins llegan en la segunda fase)", true);
+                    OChk(p, "ruta" + q + "_vst", "Incluir VST en " + sal[q], true);
                 }
                 t = Sub(Top(tc, "Sistema"), "Sistema");
                 p = SubP(t, "Opciones de inicio y actualización");
