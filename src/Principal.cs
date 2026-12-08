@@ -263,7 +263,7 @@ namespace OLProducciones.Broadcast
         void AlternarPlanificador()
         {
             bool on = !PlanActivo(); S("planOn", on ? "1" : "0"); if (on) plan.Iniciar(); else plan.Detener(); RefrescarPlanBtn();
-            Aviso(on ? "Planificador activado." : "Planificador desactivado. Los eventos no sonarán hasta activarlo.", true);
+            Aviso(on ? "Eventos activados." : "Eventos desactivados. No sonarán hasta activarlos.", true);
         }
         readonly HashSet<string> disparados = new HashSet<string>();
         static string ClaveDisp(ReglaProgramacion r) { return DateTime.Now.ToString("yyyyMMdd") + "|" + r.Hora + "|" + r.Tipo + "|" + r.Archivo; }
