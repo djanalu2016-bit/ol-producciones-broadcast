@@ -29,7 +29,7 @@ namespace OLProducciones.Broadcast
         public string MicDev = "(Ninguno)"; public int MicGain = 100; public bool DuckMic = true, DuckJingle = true; public int DuckPct = 25;
         public int MainVol = 100, AuxVol = 100, JingleVol = 100; public double MainFi = 2, MainFo = 3, AuxFi = 1, AuxFo = 2;
         public bool MainRepeat = true, AuxRepeat;
-        public string RecFolder = ""; public bool RecMp3 = true; public string RecFmt = ""; public int RecKbps = 128, RecSplit = 0;
+        public string RecFolder = ""; public bool RecMp3 = true; public string RecFmt = ""; public int RecKbps = 128, RecSplit = 0; public bool RecSinProc = false;
         public string StKind = "Icecast", StHost = "", StMount = "/stream", StUser = "source", StPassProt = "", StName = "Ol Producciones", StGenre = "Variado", StUrl = "https://olproducciones.com";
         public int StPort = 8000, StKbps = 128; public bool StSsl, StAuto;
         public List<string> Fuentes = new List<string>(), Tonos = new List<string>();
