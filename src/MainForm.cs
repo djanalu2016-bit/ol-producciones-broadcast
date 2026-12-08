@@ -31,7 +31,7 @@ namespace OLProducciones.Broadcast
 
         public MainForm()
         {
-            cfg = Ajustes.Cargar(); Actualizador.Desarrollo = cfg.CanalDesarrollo;
+            cfg = Ajustes.Cargar(); if (cfg.UpdV < 1) { cfg.UpdV = 1; if (cfg.UpdMin > 5 || cfg.UpdMin == 0 && false) cfg.UpdMin = 5; cfg.Guardar(); } Actualizador.Desarrollo = cfg.CanalDesarrollo;
             Text = "Ol Producciones Broadcast " + Actualizador.Texto() + " - Perfil: " + PerfilActivo(); AccessibleName = "Ol Producciones Broadcast, versión " + Actualizador.Texto() + ", perfil " + PerfilActivo();
             StartPosition = FormStartPosition.CenterScreen; Size = new Size(1280, 900); MinimumSize = new Size(900, 640);
             Font = new Font("Segoe UI", 12f); BackColor = SystemColors.Window; ForeColor = SystemColors.WindowText; KeyPreview = true;
@@ -765,8 +765,8 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 fs.Controls.Add(new Label { Text = "Versión instalada: " + Actualizador.Texto(), AutoSize = true, Margin = new Padding(3, 10, 3, 3) });
                 fs.Controls.Add(new Label { Text = "Cada cuánto buscar actualizaciones", AutoSize = true, Margin = new Padding(3, 10, 3, 3) });
                 var iv = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360, AccessibleName = "Cada cuánto buscar actualizaciones" };
-                int[] mins = { 30, 60, 120, 360, 720, 1440, 0 }; string[] nom = { "Cada 30 minutos", "Cada hora", "Cada 2 horas", "Cada 6 horas", "Cada 12 horas", "Cada día", "Solo a mano" };
-                iv.Items.AddRange(nom); int sel = Array.IndexOf(mins, cfg.UpdMin); iv.SelectedIndex = sel < 0 ? 1 : sel;
+                int[] mins = { 5, 15, 30, 60, 120, 360, 720, 1440, 0 }; string[] nom = { "Cada 5 minutos", "Cada 15 minutos", "Cada 30 minutos", "Cada hora", "Cada 2 horas", "Cada 6 horas", "Cada 12 horas", "Cada día", "Solo a mano" };
+                iv.Items.AddRange(nom); int sel = Array.IndexOf(mins, cfg.UpdMin); iv.SelectedIndex = sel < 0 ? 0 : sel;
                 iv.SelectedIndexChanged += (o, e) => { cfg.UpdMin = mins[iv.SelectedIndex]; cfg.Guardar(); SetUpdInterval(); Aviso("Se buscarán actualizaciones: " + nom[iv.SelectedIndex].ToLower() + ".", true); };
                 fs.Controls.Add(iv);
                 var adv = new CheckBox { Text = "Opciones &avanzadas de actualización", AutoSize = true, AccessibleName = "Opciones avanzadas de actualización" };
