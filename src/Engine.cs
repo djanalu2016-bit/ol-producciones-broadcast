@@ -548,6 +548,8 @@ namespace OLProducciones.Broadcast
         public readonly Deck Jingle = new Deck { Name = "Jingles", Auto = false, FadeIn = 0, FadeOut = 0 };
         public readonly Deck Intro = new Deck { Name = "Intros", Auto = false, FadeIn = 0, FadeOut = 0 }; public volatile bool IntroDuck = true; public float IntroLevel = 0.5f;
         public readonly Deck Overlay = new Deck { Name = "Pisadores", Auto = false, FadeIn = 0, FadeOut = 0 };
+        public readonly Deck Voz = new Deck { Name = "Locutor", Auto = false, FadeIn = 0, FadeOut = 0 }; public volatile bool VozDuck = true; public float VozLevel = 0.3f;
+        public readonly Deck Fondo = new Deck { Name = "Fondo del locutor", Auto = false, FadeIn = 0, FadeOut = 0 };
         public readonly MicInput[] Mics = { new MicInput(), new MicInput(), new MicInput(), new MicInput() };
         public MicInput Mic { get { return Mics[0]; } }
         public volatile bool VoiceDuck; public float VoiceDb = -35f; long voiceUntil;
@@ -561,7 +563,7 @@ namespace OLProducciones.Broadcast
         public readonly DisparadorSintonias Disparador = new DisparadorSintonias();
         public float MasterVolume = 1f;
         public float AutoLevel = 0.3f, FallM = 0.12f, RiseM = 0.03f, FallA = 0.12f, RiseA = 0.03f; 
-        public bool DuckOnMic = true, DuckOnJingle = true; public float DuckLevel = 0.25f;
+        public bool DuckOnMic = true, DuckOnJingle = true; public float DuckLevel = 0.25f; public volatile int BufferMs = 120;
         public bool SilenceOn = true; public float SilenceDb = -55f; public float SilenceSecs = 15f;
         public string EmergencyFile = "";
         public volatile float PeakL, PeakR, RmsDb = -90f; public volatile float PkIn, PkOut, PkMax; public volatile int Saturados; public volatile bool Limitar; public volatile bool RecSinProc, EmiSinProc; public volatile float LimTh = 0.8913f; float limG = 1f;
@@ -611,7 +613,7 @@ namespace OLProducciones.Broadcast
             mixer = new MixingSampleProvider(Fmt.F) { ReadFully = true };
             Main.GainExtra = () => duck; Aux.GainExtra = () => duck;
             mixer.AddMixerInput(Main); mixer.AddMixerInput(Aux); mixer.AddMixerInput(Jingle); for (int q = 0; q < 4; q++) { capMic[q] = new Cap(Mics[q]); mixer.AddMixerInput(capMic[q]); }
-            mixer.AddMixerInput(Overlay); mixer.AddMixerInput(Intro);
+            mixer.AddMixerInput(Overlay); mixer.AddMixerInput(Intro); mixer.AddMixerInput(Voz); mixer.AddMixerInput(Fondo);
             tapD = new TapDtmf(Sources, Dtmf); tapM = new TapDtmf(tapD, Mf); mixer.AddMixerInput(tapM);
             for (int q = 0; q < 4; q++) { Mics[q].RetDel = RetDel; Mics[q].RetRev = RetRev; Sources.Fx[q].RetDel = RetDel; Sources.Fx[q].RetRev = RetRev; }
             capDel = new Cap(RetDel); capRev = new Cap(RetRev); mixer.AddMixerInput(capDel); mixer.AddMixerInput(capRev);
@@ -631,7 +633,7 @@ namespace OLProducciones.Broadcast
                     try
                     {
                         var buf = new BufferedWaveProvider(Fmt.F) { DiscardOnBufferOverflow = true, BufferDuration = TimeSpan.FromMilliseconds(1500) };
-                        var wo = new WaveOutEvent { DeviceNumber = t.Item1, DesiredLatency = 120 };
+                        var wo = new WaveOutEvent { DeviceNumber = t.Item1, DesiredLatency = BufferMs };
                         wo.Init(buf); wo.Play();
                         outs.Add(new OutDev { Idx = ix, Out = wo, Buf = buf, Volume = t.Item2, MuteOnMic = t.Item3 });
                     }
@@ -666,6 +668,7 @@ namespace OLProducciones.Broadcast
                     float target = 1f;
                     if ((DuckOnMic && MicAnyOpen) || ((DuckOnJingle && Jingle.Active) || Overlay.Active) || Sources.DuckingActivo || VoiceActive()) target = DuckLevel;
                     if (IntroDuck && Intro.Active) target = Math.Min(target, IntroLevel);
+                    if (VozDuck && Voz.Active) target = Math.Min(target, VozLevel);
                     bool vz = VoiceActive() && !(DuckOnMic && MicAnyOpen);
                     if (vz) target = AutoLevel;
                     duck += (target - duck) * (target < duck ? (vz ? FallA : FallM) : (vz ? RiseA : RiseM));
