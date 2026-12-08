@@ -110,3 +110,5 @@ Versión 1.0.35: se quitaron los efectos coro y flanger de los micrófonos y las
 Versión 1.0.36: se quitó el monitor de niveles (pantalla y voz) y la pestaña Picos. Los avisos de picos, su umbral y la protección automática están ahora en Configuración, pestaña Sistema.
 
 Versión 1.0.37: los avisos hablados salen solo por el lector de pantalla. El programa ya no trae voz propia ni sintetizador: si no hay lector de pantalla, no habla. Los avisos siguen escribiéndose en el registro de avisos.
+
+Versión 1.0.38: micrófonos como en el automatizador de referencia: ganancia de 0 a 150 por ciento y preamplificación de menos 24 a más 24 dB. Los volúmenes de salida se llaman, por ejemplo, "Volumen de Master 1 en porcentaje".
