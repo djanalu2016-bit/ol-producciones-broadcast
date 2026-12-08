@@ -9,7 +9,8 @@ using Microsoft.Win32;
 
 static class Instalador
 {
-    const string Nombre = "Ol Producciones Broadcast";
+    const string Nombre = "Ol Producciones Broadcast"; // carpetas y accesos directos: no cambiar, rompe la cadena de actualización
+    const string Visible = "Ol Producciones Broadcaster"; // nombre que se ve y se oye
     const string Version = "1.0.43";
     const string Clave = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\OLProduccionesBroadcast";
     const string Exe = "OlProduccionesBroadcast.exe";
@@ -21,7 +22,7 @@ static class Instalador
 
     static void Aviso(string t, MessageBoxIcon i = MessageBoxIcon.Information)
     {
-        if (!silencio) MessageBox.Show(t, "Instalador de " + Nombre, MessageBoxButtons.OK, i);
+        if (!silencio) MessageBox.Show(t, "Instalador de " + Visible, MessageBoxButtons.OK, i);
     }
 
     [STAThread]
@@ -45,7 +46,7 @@ static class Instalador
         }
         catch (Exception ex)
         {
-            Aviso("Ocurrió un error: " + ex.Message + "\nNo se terminó. Cierra " + Nombre + " si está abierto y vuelve a intentarlo.", MessageBoxIcon.Error);
+            Aviso("Ocurrió un error: " + ex.Message + "\nNo se terminó. Cierra " + Visible + " si está abierto y vuelve a intentarlo.", MessageBoxIcon.Error);
             return 1;
         }
     }
@@ -80,7 +81,7 @@ static class Instalador
         if (escritorio) Acceso(Escritorio, exe, dest, Nombre);
         using (RegistryKey k = Registry.CurrentUser.CreateSubKey(Clave))
         {
-            k.SetValue("DisplayName", Nombre);
+            k.SetValue("DisplayName", Visible);
             k.SetValue("DisplayVersion", Version);
             k.SetValue("Publisher", "Ol Producciones");
             k.SetValue("InstallLocation", dest);
@@ -133,7 +134,7 @@ static class Instalador
 
     static int Quitar()
     {
-        if (!silencio && MessageBox.Show("Se va a quitar " + Nombre + " de esta computadora. ¿Quieres continuar?", "Instalador de " + Nombre, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return 2;
+        if (!silencio && MessageBox.Show("Se va a quitar " + Visible + " de esta computadora. ¿Quieres continuar?", "Instalador de " + Visible, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return 2;
         CerrarApp();
         try { File.Delete(Escritorio); } catch { }
         try { if (Directory.Exists(MenuInicio)) Directory.Delete(MenuInicio, true); } catch { }
@@ -142,7 +143,7 @@ static class Instalador
         string tmp = Path.Combine(Path.GetTempPath(), "olpb-quitar-" + Guid.NewGuid().ToString("N") + ".exe");
         File.Copy(Application.ExecutablePath, tmp, true);
         Process.Start(new ProcessStartInfo(tmp, "/borrar \"" + Destino + "\"") { UseShellExecute = false, CreateNoWindow = true });
-        Aviso(Nombre + " se quitó. Tus ajustes quedan en la carpeta AppData por si lo vuelves a instalar.");
+        Aviso(Visible + " se quitó. Tus ajustes quedan en la carpeta AppData por si lo vuelves a instalar.");
         return 0;
     }
 
