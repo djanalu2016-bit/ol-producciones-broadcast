@@ -60,3 +60,6 @@ El motor de efectos en C++ (filtros IIR, compresor, limitador, duck, convolució
 
 ## Paridad 1.0.47 (pendiente en C++)
 - El atenuador por voz (tecla M) también vigila las líneas: VoiceActive mira las EntradaRemota abiertas con nivel sobre el umbral, no solo los micrófonos. Abrir una línea activa solo el atenuador y cerrar el último micrófono o línea lo apaga (VozTrasCambio en las cuatro vías: casilla de micrófono, casilla de fuente al aire, Control+Mayúsculas+5-8 y AlternarLinea).
+
+## Paridad 1.0.48 (pendiente en C++)
+- La tecla M alterna el atenuador por voz también con el foco en una lista (antes se excluían las listas y no hacía nada ahí) y el aviso hablado es "Atenuador activado." / "Atenuador desactivado.".
