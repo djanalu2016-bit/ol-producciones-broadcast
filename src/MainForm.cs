@@ -18,7 +18,7 @@ namespace OLProducciones.Broadcast
         TextBox log, nowMain, nowAux;
         ListBox lbMain, lbAux, lbJingle, lbEvents;
         Desliz[] outVol = new Desliz[4]; ComboBox[] outDev = new ComboBox[4]; CheckBox[] outMute = new CheckBox[4]; CheckBox[] outOn = new CheckBox[4];
-        NumericUpDown mainOv, auxOv, voiceDb, master, mainVol, auxVol, mainFi, mainFo, auxFi, auxFo, duckPct, recSplit, stPort, stKbps, silDb, silSecs, idEvery;
+        Desliz master; NumericUpDown mainOv, auxOv, voiceDb, mainVol, auxVol, mainFi, mainFo, auxFi, auxFo, duckPct, recSplit, stPort, stKbps, silDb, silSecs, idEvery;
         CheckBox voiceChk, mainRep, auxRep, duckMic, duckJin, hourChk, halfChk, recMp3, stSsl, stAuto, silOn;
         ComboBox[] micDevs = new ComboBox[4]; CheckBox[] micOpens = new CheckBox[4]; Desliz[] micGains = new Desliz[4]; ComboBox stKind, evKind, recFmt, recCal; CheckBox recDiv, recProc, emiProc;
         TextBox recFolder, stHost, stMount, stUser, stPass, stName, stGenre, stUrl, silFile, idFile, evTime, evFile, levels, recState, stState;
@@ -456,7 +456,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         TabPage OutPage()
         {
             var p = Page("Salidas de audio"); var f = Col(p);
-            master = N("Volumen general, de 0 a 100", 0, 100, 100);
+            master = D("Volumen general en porcentaje", 0, 100, 100);
             string[] nom = { "Master 1", "Master 2", "Monitor 1", "Monitor 2" };
             for (int i = 0; i < 4; i++)
             {
