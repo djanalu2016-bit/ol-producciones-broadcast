@@ -26,6 +26,13 @@ namespace OLProducciones.Broadcast
 
         public const string TeclasValidas = "0123456789*#ABCD";
 
+        /// <summary>Frecuencias baja y alta de una tecla DTMF. False si la tecla no es válida.</summary>
+        public static bool Frecuencias(char tecla, out double baja, out double alta)
+        {
+            for (int f = 0; f < 4; f++) for (int c = 0; c < 4; c++) if (Teclas[f, c] == tecla) { baja = Bajas[f]; alta = Altas[c]; return true; }
+            baja = alta = 0; return false;
+        }
+
         private double[] _bloque = new double[0];
         private int _llenado;
         private int _hz;
@@ -230,6 +237,30 @@ namespace OLProducciones.Broadcast
             if (a == null) return;
             Action<char, string> h = Sintonia;
             if (h != null) h(t, a);
+        }
+    }
+
+    /// <summary>Genera un tono DTMF (tecla y duración) para mezclarlo en la salida, a 44100 Hz estéreo.</summary>
+    public sealed class GeneradorDtmf : NAudio.Wave.ISampleProvider
+    {
+        public NAudio.Wave.WaveFormat WaveFormat { get { return Fmt.F; } }
+        readonly double inc1, inc2; double ang1, ang2; int quedan;
+        public GeneradorDtmf(char tecla, int ms)
+        {
+            double b, a; if (!DetectorDtmf.Frecuencias(tecla, out b, out a)) throw new ArgumentException("Tecla DTMF no válida: " + tecla, "tecla");
+            inc1 = 2 * Math.PI * b / 44100.0; inc2 = 2 * Math.PI * a / 44100.0;
+            quedan = Math.Max(1, (int)(44100.0 * ms / 1000.0));
+        }
+        public int Read(float[] buffer, int offset, int count)
+        {
+            int frames = count / 2, n = 0;
+            for (int i = 0; i < frames && quedan > 0; i++, quedan--, n++)
+            {
+                float v = (float)(0.25 * Math.Sin(ang1) + 0.25 * Math.Sin(ang2));
+                ang1 += inc1; ang2 += inc2;
+                buffer[offset + i * 2] = v; buffer[offset + i * 2 + 1] = v;
+            }
+            return n * 2; // al devolver 0 el mezclador lo quita solo
         }
     }
 }
