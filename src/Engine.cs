@@ -555,7 +555,7 @@ namespace OLProducciones.Broadcast
         public readonly MicInput[] Mics = { new MicInput(), new MicInput(), new MicInput(), new MicInput() };
         public MicInput Mic { get { return Mics[0]; } }
         public volatile bool VoiceDuck; public float VoiceDb = -35f; long voiceUntil;
-        bool VoiceActive() { if (!VoiceDuck) return false; long n = Environment.TickCount; float th = (float)Math.Pow(10, VoiceDb / 20.0); foreach (var x in Mics) if (x.Running && x.Open && x.Peak > th) voiceUntil = n + 1500; return (int)(voiceUntil - n) > 0; }
+        bool VoiceActive() { if (!VoiceDuck) return false; long n = Environment.TickCount; float th = (float)Math.Pow(10, VoiceDb / 20.0); foreach (var x in Mics) if (x.Running && x.Open && x.Peak > th) voiceUntil = n + 1500; foreach (var f in Sources.Fuentes) { var er = f as EntradaRemota; if (er != null && er.Abierta && er.Nivel > th) voiceUntil = n + 1500; } return (int)(voiceUntil - n) > 0; }
         public bool MicAnyOpen { get { foreach (var x in Mics) if (x.Open) return true; return false; } }
         public readonly Recorder Rec = new Recorder();
         public readonly Streamer Strm = new Streamer();
