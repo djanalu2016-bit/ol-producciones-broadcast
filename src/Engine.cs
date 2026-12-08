@@ -260,7 +260,7 @@ namespace OLProducciones.Broadcast
         public volatile bool Open;
         public float Gain = 1f, Pre = 1f;
         public bool DspOn, GateOn, DelOn, RevOn; public float GateThr = -45f, DelFb = 0.3f, DelMix = 0.3f, RevSize = 0.5f, RevMix = 0.25f; public int GateRel = 200;
-        public bool ChoOn, FlaOn; public float ChoDepth = 0.5f, ChoRate = 0.8f, ChoMix = 0.5f, FlaDepth = 0.5f, FlaRate = 0.3f, FlaMix = 0.5f; readonly Modulado cho = new Modulado(), fla = new Modulado();
+        
         public RetornoFx RetDel, RetRev; readonly Compuerta gate = new Compuerta(); readonly Eco eco = new Eco(); readonly Reverb rev = new Reverb(); public void AjustarEco(int ms) { eco.Ajustar(ms); }
         public volatile float Peak;
         public string Error = "";
@@ -299,8 +299,6 @@ namespace OLProducciones.Broadcast
             if (DspOn && Open)
             {
                 var tmp = new float[c]; Array.Copy(b, o, tmp, 0, c);
-                if (ChoOn) { cho.Procesar(b, o, c, false, ChoDepth, ChoRate, ChoMix); }
-                if (FlaOn) { fla.Procesar(b, o, c, true, FlaDepth, FlaRate, FlaMix); }
                 if (GateOn) { gate.Procesar(b, o, c, GateThr, GateRel); Array.Copy(b, o, tmp, 0, c); }
                 if (DelOn && RetDel != null) eco.Procesar(tmp, c, DelFb, DelMix, RetDel.Asegurar(c));
                 if (RevOn && RetRev != null) rev.Procesar(tmp, c, RevSize, RevMix, RetRev.Asegurar(c));
