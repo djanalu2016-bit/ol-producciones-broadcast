@@ -309,7 +309,7 @@ namespace OLProducciones.Broadcast
                 ONum(p, "tonosBloques", "Bloques seguidos para confirmar una tecla (cada bloque son 25 milisegundos)", 1, 10, 2);
                 ONum(p, "tonosDom", "Dominancia mínima, en décimas (más alto rechaza más voz y ruido)", 10, 100, 20);
                 foreach (var c0 in tonosCtl) { movidos.Add(Tuple.Create(c0, c0.Parent, (Control)p)); p.Controls.Add(c0); }
-                for (int q = 1; q <= 4; q++) { p = SubP(t, "Línea " + q); ONota(p, "Línea de entrada " + q + ", Control más Mayúsculas más " + (q + 4) + "."); ONum(p, "lin" + q + "Pre", "Preamplificación, en dB", -20, 40, 0); OChk(p, "lin" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay y reverb)", false); OChk(p, "lin" + q + "Enc", "Enviar línea " + q + " a los encoders", true);
+                for (int q = 1; q <= 4; q++) { p = SubP(t, "Línea " + q); ONota(p, "Línea de entrada " + q + ", Control más Mayúsculas más " + (q + 4) + "."); ONum(p, "lin" + q + "Pre", "Preamplificación, en dB", -24, 24, 0); OChk(p, "lin" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay y reverb)", false); OChk(p, "lin" + q + "Enc", "Enviar línea " + q + " a los encoders", true);
                     int ll = q; p.Controls.Add(B("Ajustar &compuerta de la línea " + q, (o, e) => EfectoDlg(dlg, "Compuerta de la línea " + ll, "lin" + ll + "Gate", 0))); p.Controls.Add(B("Ajustar &delay de la línea " + q, (o, e) => EfectoDlg(dlg, "Delay de la línea " + ll, "lin" + ll + "Del", 1))); p.Controls.Add(B("Ajustar &reverb de la línea " + q, (o, e) => EfectoDlg(dlg, "Reverb de la línea " + ll, "lin" + ll + "Rev", 2)));
                    
                     p.Controls.Add(B("Configurar detector &DTMF y MF", (o, e) => TonosDlg(dlg))); }
@@ -325,7 +325,7 @@ namespace OLProducciones.Broadcast
                 ONota(p, "La locución de las 14:30, por ejemplo, es el archivo h14m30.mp3 de la carpeta. Con formato de 12 horas, las 14:30 usan h02m30.mp3. Suena por el canal de jingles, por encima de la música.");
                 // Micrófonos
                 t = Sub(Top(tc, "Micrófonos"), "Micrófonos"); traer(t, "Abrir y cerrar", new Control[] { ctlMicLin }, true, true); traer(t, "Dispositivos", aj("Micrófonos").Controls.Cast<Control>().ToArray(), true, false);
-                for (int q = 1; q <= 4; q++) { p = SubP(t, "Micrófono " + q); ONum(p, "mic" + q + "Pre", "Preamplificación, en dB", -20, 40, 0); OChk(p, "mic" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay y reverb)", false); OChk(p, "mic" + q + "Enc", "Enviar micrófono " + q + " a los encoders", true);
+                for (int q = 1; q <= 4; q++) { p = SubP(t, "Micrófono " + q); ONum(p, "mic" + q + "Pre", "Preamplificación, en dB", -24, 24, 0); OChk(p, "mic" + q + "Dsp", "Aplicar procesador de canal (compuerta, delay y reverb)", false); OChk(p, "mic" + q + "Enc", "Enviar micrófono " + q + " a los encoders", true);
                     int qq = q; p.Controls.Add(B("Ajustar &compuerta del micrófono " + q, (o, e) => EfectoDlg(dlg, "Compuerta del micrófono " + qq, "mic" + qq + "Gate", 0))); p.Controls.Add(B("Ajustar &delay del micrófono " + q, (o, e) => EfectoDlg(dlg, "Delay del micrófono " + qq, "mic" + qq + "Del", 1))); p.Controls.Add(B("Ajustar &reverb del micrófono " + q, (o, e) => EfectoDlg(dlg, "Reverb del micrófono " + qq, "mic" + qq + "Rev", 2)));
                     }
                 // Preescucha
@@ -353,7 +353,7 @@ namespace OLProducciones.Broadcast
                   top.Controls.Add(new Label { Text = "Volumen general de la emisión, de 0 a 100", AutoSize = true, Margin = new Padding(3, 8, 3, 3) }); movidos.Add(Tuple.Create((Control)master, master.Parent, (Control)top)); top.Controls.Add(master);
                   top.Controls.Add(B("&Actualizar dispositivos", (o, e) => ActualizarDispositivos()));
                   string[] nsal = { "Master 1", "Master 2", "Monitor 1", "Monitor 2" };
-                  for (int q = 0; q < 4; q++) traer(st, nsal[q], new Control[] { outOn[q], new Label { Text = "Dispositivo", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outDev[q], new Label { Text = "Volumen (%)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outVol[q], outMute[q] }, false, true); }
+                  for (int q = 0; q < 4; q++) traer(st, nsal[q], new Control[] { outOn[q], new Label { Text = "Dispositivo", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outDev[q], new Label { Text = "Volumen en porcentaje", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }, outVol[q], outMute[q] }, false, true); }
                 var rtp = new TabPage("Enrutado") { AccessibleName = "Enrutado" }; t.TabPages.Add(rtp); var rt = Sub(rtp, "Enrutado");
                 string[] sal = { "Master 1", "Master 2", "Monitor 1", "Monitor 2" };
                 for (int q = 0; q < 4; q++)
