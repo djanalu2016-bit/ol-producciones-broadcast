@@ -184,7 +184,7 @@ namespace OLProducciones.Broadcast
             f = new FileStream(path, FileMode.Create, FileAccess.Write);
             var info = OggVorbisEncoder.VorbisInfo.InitVariableBitRate(2, 44100, Calidad(kbps));
             os = new OggVorbisEncoder.OggStream(new Random().Next());
-            var cm = new OggVorbisEncoder.Comments(); cm.AddTag("ENCODER", "Ol Producciones Broadcast");
+            var cm = new OggVorbisEncoder.Comments(); cm.AddTag("ENCODER", "Ol Producciones Broadcaster");
             os.PacketIn(OggVorbisEncoder.HeaderPacketBuilder.BuildInfoPacket(info)); os.PacketIn(OggVorbisEncoder.HeaderPacketBuilder.BuildCommentsPacket(cm)); os.PacketIn(OggVorbisEncoder.HeaderPacketBuilder.BuildBooksPacket(info));
             Paginas(true);
             ps = OggVorbisEncoder.ProcessingState.Create(info);
