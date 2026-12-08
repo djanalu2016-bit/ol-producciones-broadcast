@@ -31,13 +31,13 @@ namespace OLProducciones.Broadcast
 
         public MainForm()
         {
-            cfg = Ajustes.Cargar(); if (cfg.UpdV < 1) { cfg.UpdV = 1; if (cfg.UpdMin > 5 || cfg.UpdMin == 0 && false) cfg.UpdMin = 5; cfg.Guardar(); } Actualizador.Desarrollo = cfg.CanalDesarrollo;
+            cfg = Ajustes.Cargar(); if (cfg.UpdV < 2) { if (cfg.UpdV < 1 && cfg.UpdMin > 5) cfg.UpdMin = 5; cfg.UpdV = 2; cfg.EmiSinProc = true; cfg.RecSinProc = true; cfg.Guardar(); } Actualizador.Desarrollo = cfg.CanalDesarrollo; PestanasTab.DiceGlobal = s => Aviso(s, true);
             Text = "Ol Producciones Broadcast " + Actualizador.Texto() + " - Perfil: " + PerfilActivo(); AccessibleName = "Ol Producciones Broadcast, versión " + Actualizador.Texto() + ", perfil " + PerfilActivo();
             StartPosition = FormStartPosition.CenterScreen; Size = new Size(1280, 900); MinimumSize = new Size(900, 640);
             Font = new Font("Segoe UI", 12f); BackColor = SystemColors.Window; ForeColor = SystemColors.WindowText; KeyPreview = true;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-            tabs = new TabControl { Dock = DockStyle.Fill, AccessibleName = "Secciones", Multiline = true, Padding = new Point(14, 8) };
+            tabs = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Secciones", Multiline = true, Padding = new Point(14, 8) };
             var bottom = new Panel { Dock = DockStyle.Bottom, Height = 170 };
             log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, Dock = DockStyle.Fill, AccessibleName = "Registro de avisos y estado", TabIndex = 0 };
             var lg = new Label { Text = "Registro de avisos y estado", Dock = DockStyle.Top, AutoSize = true };
@@ -52,7 +52,7 @@ namespace OLProducciones.Broadcast
             tabs.TabPages.Add(JinglePage());
             tabs.TabPages.Add(DeckPage("Auxiliar", eng.Aux, cfg.AuxList, out lbAux, out nowAux, out auxVol, out auxFi, out auxFo, out auxRep));
             // La ventana principal sólo lleva las tres listas. Lo demás vive en la ventana de secciones, que se abre desde los menús y los atajos.
-            tabsX = new TabControl { Dock = DockStyle.Fill, AccessibleName = "Secciones", Multiline = true, Padding = new Point(14, 8) };
+            tabsX = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Secciones", Multiline = true, Padding = new Point(14, 8) };
             SchedPage(); tabsX.TabPages.Add(MicPage());
             tabsX.TabPages.Add(RemotePage()); tabsX.TabPages.Add(OutPage()); tabsX.TabPages.Add(RecPage()); StreamPage(); tabsX.TabPages.Add(MonitorPage()); tabsX.TabPages.Add(monP2); tabsX.TabPages.Add(IntroPage());
             foreach (TabPage tp0 in tabs.TabPages.Cast<TabPage>().Reverse().ToList()) { tabs.TabPages.Remove(tp0); tabsX.TabPages.Insert(0, tp0); }
@@ -73,7 +73,7 @@ namespace OLProducciones.Broadcast
             updTimer = new System.Windows.Forms.Timer { Interval = 20000 };
             bool primera = true; updTimer.Tick += (o, e) => { SetUpdInterval(); if (primera || cfg.UpdMin > 0 || updPend != null) CheckUpdate(); primera = false; };
             updTimer.Start();
-            Shown += (o, e) => { IniciarOpc(); var tm = new System.Windows.Forms.Timer { Interval = 1500 }; tm.Tick += (o2, e2) => { listo = true; tm.Stop(); }; tm.Start(); Aviso("Ol Producciones Broadcast " + Actualizador.Texto() + " listo.", false); };
+            Shown += (o, e) => { IniciarOpc(); var tm = new System.Windows.Forms.Timer { Interval = 1500 }; tm.Tick += (o2, e2) => { listo = true; tm.Stop(); DiceVersion(); }; tm.Start(); Aviso("Ol Producciones Broadcast " + Actualizador.Texto() + " listo.", false); };
             FormClosing += (o, e) => { if (!salir && e.CloseReason == CloseReason.UserClosing && G("cierre", "Cerrar el programa").StartsWith("Minimizar")) { e.Cancel = true; ABandeja(); return; } if (!cfgBloqueada) { ApplyAll(); cfg.Guardar(); } eng.Shutdown(); };
         }
 
@@ -480,8 +480,8 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             var p = Page("Grabación"); var f = Col(p);
             f.Controls.Add(L("Formato")); recFmt = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Formato de grabación" }; recFmt.Items.AddRange(Recorder.Formatos); recFmt.SelectedIndex = 0; recFmt.SelectedIndexChanged += (o, e) => ApplyAll(); f.Controls.Add(recFmt);
             f.Controls.Add(L("Calidad en kbps (solo formatos con compresión)")); recCal = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Calidad de grabación en kilobits por segundo" }; foreach (var cq0 in Recorder.Calidades) recCal.Items.Add(cq0 + " kbps"); recCal.SelectedIndex = 2; recCal.SelectedIndexChanged += (o, e) => ApplyAll(); f.Controls.Add(recCal);
-            recProc = new CheckBox { Text = "Grabar con procesamiento", AutoSize = true, Checked = true, AccessibleName = "Grabar con procesamiento", AccessibleDescription = "Marcada: graba igual que suena en la salida. Desmarcada: graba la mezcla limpia, sin volumen general ni limitadores.", Margin = new Padding(3, 8, 3, 3) }; recProc.CheckedChanged += (o, e) => ApplyAll(); f.Controls.Add(recProc);
-            emiProc = new CheckBox { Text = "Emitir con procesamiento", AutoSize = true, Checked = true, AccessibleName = "Emitir con procesamiento", AccessibleDescription = "Marcada: la transmisión (servidores y encoders) sale igual que en la salida. Desmarcada: sale la mezcla limpia, sin volumen general ni limitadores.", Margin = new Padding(3, 8, 3, 3) }; emiProc.CheckedChanged += (o, e) => ApplyAll(); f.Controls.Add(emiProc);
+            recProc = new CheckBox { Text = "Grabar con o sin procesamiento", AutoSize = true, Checked = false, AccessibleName = "Grabar con o sin procesamiento", AccessibleDescription = "Marcada: graba igual que suena en la salida. Desmarcada: graba la mezcla limpia, sin volumen general ni limitadores.", Margin = new Padding(3, 8, 3, 3) }; recProc.CheckedChanged += (o, e) => ApplyAll(); f.Controls.Add(recProc);
+            emiProc = new CheckBox { Text = "Emitir con o sin procesamiento", AutoSize = true, Checked = false, AccessibleName = "Emitir con o sin procesamiento", AccessibleDescription = "Marcada: la transmisión (servidores y encoders) sale igual que en la salida. Desmarcada: sale la mezcla limpia, sin volumen general ni limitadores.", Margin = new Padding(3, 8, 3, 3) }; emiProc.CheckedChanged += (o, e) => ApplyAll(); f.Controls.Add(emiProc);
             recDiv = new CheckBox { Text = "Dividir la grabación en archivos", AutoSize = true, AccessibleName = "Dividir la grabación en archivos", Margin = new Padding(3, 8, 3, 3) }; recDiv.CheckedChanged += (o, e) => { recSplit.Enabled = recDiv.Checked; ApplyAll(); }; f.Controls.Add(recDiv); f.Controls.Add(L("Cada cuántos minutos se empieza un archivo nuevo (1 a 600)")); recSplit = N("Minutos de cada archivo, de 1 a 600", 1, 600, 30); recSplit.Enabled = false; f.Controls.Add(recSplit);
             f.Controls.Add(L("Carpeta de las grabaciones")); var r = Row(); recFolder = T("Carpeta de grabaciones", "", 520); r.Controls.Add(recFolder);
             r.Controls.Add(B("Elegir &carpeta", (o, e) => { using (var dlg = new FolderBrowserDialog()) if (dlg.ShowDialog(this) == DialogResult.OK) recFolder.Text = dlg.SelectedPath; })); f.Controls.Add(r);
@@ -755,7 +755,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         {
             using (var dlg = new Form { Text = "Configuración - Ol Producciones Broadcast", AccessibleName = "Configuración", StartPosition = FormStartPosition.CenterParent, Size = new Size(720, 460), Font = Font, KeyPreview = true, ShowInTaskbar = false })
             {
-                var tc = new TabControl { Dock = DockStyle.Fill, AccessibleName = "Secciones de configuración" };
+                var tc = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Secciones de configuración" };
                 var sis = new TabPage("Sistema") { AccessibleName = "Sistema" }; var dis = new TabPage("Dispositivos") { AccessibleName = "Dispositivos" };
                 var fs = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; sis.Controls.Add(fs);
                 var fd = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; dis.Controls.Add(fd);
@@ -952,6 +952,21 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         string CarpetaLoc() { string v; return cfg.Opc.TryGetValue("locCarpeta", out v) && v.Length > 0 ? v : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Locuciones"); }
         SpeechSynthesizer vozRespaldo;
         // Un solo emisor de voz por aviso: NVDA (puente o notificación UIA) si está activo; voz de respaldo solo si no hay lector.
+        DateTime verDicha = DateTime.MinValue, desactivada = DateTime.MinValue;
+        // Dice la versión instalada, breve y sin sonido propio si hay transmisión o grabación en curso.
+        void DiceVersion()
+        {
+            if (!listo || cfg.SinVoz || IsDisposed) return;
+            if ((DateTime.Now - verDicha).TotalSeconds < 5) return;
+            if ((eng.AnyEnc() || eng.Rec.Running) && !Voz.Hay && !Voz.Puente) return;
+            verDicha = DateTime.Now; Anunciar("Ol Producciones Broadcast, versión " + Actualizador.Texto() + ".");
+        }
+        protected override void OnDeactivate(EventArgs e) { base.OnDeactivate(e); desactivada = DateTime.Now; }
+        protected override void OnActivated(EventArgs e)
+        {
+            base.OnActivated(e);
+            if (desactivada != DateTime.MinValue && (DateTime.Now - desactivada).TotalSeconds >= 1) { desactivada = DateTime.MinValue; BeginInvoke((Action)(() => DiceVersion())); }
+        }
         void Anunciar(string s)
         {
             if (!listo) return;
