@@ -112,3 +112,5 @@ Versión 1.0.36: se quitó el monitor de niveles (pantalla y voz) y la pestaña 
 Versión 1.0.37: los avisos hablados salen solo por el lector de pantalla. El programa ya no trae voz propia ni sintetizador: si no hay lector de pantalla, no habla. Los avisos siguen escribiéndose en el registro de avisos.
 
 Versión 1.0.38: micrófonos como en el automatizador de referencia: ganancia de 0 a 150 por ciento y preamplificación de menos 24 a más 24 dB. Los volúmenes de salida se llaman, por ejemplo, "Volumen de Master 1 en porcentaje".
+
+Versión 1.0.39: los volúmenes de Master 1, Master 2, Monitor 1 y Monitor 2 y la ganancia de cada micrófono son deslizadores. Flechas izquierda y derecha (o arriba y abajo) cambian de uno en uno, Re Pág y Av Pág de diez en diez, Inicio y Fin van al mínimo y al máximo. El lector dice el nombre, por ejemplo "Volumen de Master 1 en porcentaje", y el valor.
