@@ -16,3 +16,38 @@ int compareVersions(const std::string& a, const std::string& b) {
   return 0;
 }
 }
+
+#ifdef _WIN32
+#include <olp/http.h>
+#include <olp/sha256.h>
+#include <windows.h>
+#include <shellapi.h>
+namespace olp { std::wstring widen(const std::string&); }
+namespace olp {
+struct ActArgs { HWND hwnd; std::wstring json; std::string instalada; };
+static DWORD WINAPI hiloAct(LPVOID p) {
+  ActArgs* a = (ActArgs*)p;
+  Manifest m = parseManifest(httpGet(a->json + L"?t=" + std::to_wstring(GetTickCount64()), 15000));
+  if (hayActualizacion(a->instalada, m) && !m.url.empty() && !m.sha256.empty()) {
+    std::string bin = httpGet(widen(m.url), 60000);
+    if (!bin.empty() && sha256hex(bin) == m.sha256) {
+      wchar_t tmp[MAX_PATH]; GetTempPathW(MAX_PATH, tmp);
+      std::wstring ruta = std::wstring(tmp) + L"Instalar-Ol-Producciones-" + widen(m.version) + L".exe";
+      HANDLE hf = CreateFileW(ruta.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+      bool bien = false;
+      if (hf != INVALID_HANDLE_VALUE) { DWORD esc = 0; bien = WriteFile(hf, bin.data(), (DWORD)bin.size(), &esc, nullptr) && esc == bin.size(); CloseHandle(hf); }
+      if (bien) {
+        ShellExecuteW(nullptr, L"open", ruta.c_str(), L"/actualizar", nullptr, SW_SHOWNORMAL);
+        PostMessageW(a->hwnd, WM_CLOSE, 0, 0);
+      }
+    }
+  }
+  delete a; return 0;
+}
+void autoActualizarSilencioso(void* hwnd, const std::wstring& jsonUrl, const std::string& instalada) {
+  ActArgs* a = new ActArgs{ (HWND)hwnd, jsonUrl, instalada };
+  HANDLE t = CreateThread(nullptr, 0, hiloAct, a, 0, nullptr);
+  if (t) CloseHandle(t); else delete a;
+}
+}
+#endif
