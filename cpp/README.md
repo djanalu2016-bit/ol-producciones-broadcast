@@ -66,3 +66,6 @@ El motor de efectos en C++ (filtros IIR, compresor, limitador, duck, convolució
 
 ## Paridad 1.0.49 (pendiente en C++)
 - Pestaña Encoders: botones Exportar a un archivo e Importar desde un archivo (JSON con la lista de encoders). Importar reemplaza la lista previa pregunta, desconecta los encoders en emisión cuya configuración cambió o que ya no existen, y anuncia cuántos se importaron. Las contraseñas van cifradas con DPAPI del usuario, así que solo valen en el mismo usuario de Windows.
+
+## Paridad 1.0.50 (pendiente en C++)
+- Corrección: con el reproductor detenido, la lista mostraba la hora del reloj cambiando cada segundo en cada pista y NVDA repetía sin parar la línea seleccionada (el nombre de la canción detenida). Ahora, sin nada en marcha, la columna de hora dice "Detenido" (texto fijo). Con algo sonando, las horas estimadas no cambian.
