@@ -69,3 +69,6 @@ El motor de efectos en C++ (filtros IIR, compresor, limitador, duck, convolució
 
 ## Paridad 1.0.50 (pendiente en C++)
 - Corrección: con el reproductor detenido, la lista mostraba la hora del reloj cambiando cada segundo en cada pista y NVDA repetía sin parar la línea seleccionada (el nombre de la canción detenida). Ahora, sin nada en marcha, la columna de hora dice "Detenido" (texto fijo). Con algo sonando, las horas estimadas no cambian.
+
+## Paridad 1.0.51 (pendiente en C++)
+- Al arrancar una canción a mano en Principal (Enter, P o el botón Reproducir de la lista), la sintonía que estuviera sonando se detiene sola y se anuncia "Sintonía detenida." (CortaSintoniaSiPrincipal). No se aplica al avance automático ni a Auxiliar: las sintonías disparadas por DTMF o entre canciones siguen sonando.
