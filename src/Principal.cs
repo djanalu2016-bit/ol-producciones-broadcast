@@ -360,6 +360,7 @@ namespace OLProducciones.Broadcast
                 double du = Dur(items[i]); string hora, tipo = du < 0 ? "Pista" : (du <= 30 ? "Jingle" : "Música");
                 if (cur >= 0 && i == cur) hora = "Sonando";
                 else if (cur >= 0 && i < cur) hora = "Ya sonó";
+                else if (cur < 0) hora = "Detenido"; // sin nada en marcha la hora estimada sería el reloj andando y NVDA repetiría la línea cada segundo
                 else { hora = "Hora: " + ahora.AddSeconds(acum).ToString("HH:mm:ss"); if (du >= 0) acum += du; }
                 string tx = Path.GetFileName(items[i]) + " | " + (du < 0 ? "--:--" : Mmss(du)) + " | " + hora + " | Tipo de pista: " + tipo;
                 if (!(lb.Items[i] as string == tx)) { bool sel = lb.GetSelected(i); lb.BeginUpdate(); lb.Items[i] = tx; if (sel && !lb.GetSelected(i)) lb.SetSelected(i, true); lb.EndUpdate(); }
