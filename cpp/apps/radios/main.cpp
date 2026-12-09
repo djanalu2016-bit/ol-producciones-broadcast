@@ -1,4 +1,4 @@
-// Ol Producciones (radios), versión C++ para Windows (en construcción, no es la oficial).
+// Ol Producciones (radios), versión C++ oficial para Windows (sustituye a la versión C#).
 // Lista las emisoras del stations.json de la app oficial y las reproduce con Media Foundation (MFPlay).
 #include <windows.h>
 #include <commctrl.h>
@@ -8,6 +8,7 @@
 #include <olp/json.h>
 #include <olp/voz.h>
 #include <olp/a11y.h>
+#include <olp/updater.h>
 #include <string>
 #include <vector>
 #include <thread>
@@ -19,6 +20,8 @@ static IMFPMediaPlayer* player = nullptr;
 static std::vector<Emisora> emisoras;
 static std::wstring actual;
 static const wchar_t* URL_LISTA = L"https://raw.githubusercontent.com/djanalu2016-bit/ol-producciones-app/main/stations.json";
+static const wchar_t* URL_VERSION = L"https://raw.githubusercontent.com/djanalu2016-bit/ol-producciones-app/main/version-windows.json";
+static const char* VERSION = "1.14.0";
 
 class Eventos : public IMFPMediaPlayerCallback {
 public:
@@ -118,7 +121,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
   INITCOMMONCONTROLSEX ic = { sizeof ic, ICC_BAR_CLASSES | ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES }; InitCommonControlsEx(&ic);
   WNDCLASSW wc = {}; wc.lpfnWndProc = proc; wc.hInstance = hi; wc.lpszClassName = L"OlpRadiosCpp"; wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
   RegisterClassW(&wc);
-  hMain = CreateWindowW(wc.lpszClassName, L"Ol Producciones (versión C++ en construcción)", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 720, 520, nullptr, nullptr, hi, nullptr);
+  hMain = CreateWindowW(wc.lpszClassName, L"Ol Producciones", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 720, 520, nullptr, nullptr, hi, nullptr);
   hList = CreateWindowExW(WS_EX_CLIENTEDGE, L"LISTBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY, 8, 8, 100, 100, hMain, (HMENU)100, hi, nullptr);
   olp::setAccessibleName(hList, L"Lista de emisoras. Enter reproduce la elegida, S detiene, F 11 dice qué suena");
   hVol = CreateWindowW(TRACKBAR_CLASSW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | TBS_HORZ, 8, 8, 100, 28, hMain, (HMENU)101, hi, nullptr);
@@ -128,6 +131,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
   olp::setAccessibleName(hEstado, L"Estado");
   SetWindowSubclass(hList, listProc, 1, 0);
   ShowWindow(hMain, show);
+  olp::autoActualizarSilencioso(hMain, URL_VERSION, VERSION);
   std::thread(cargarLista).detach();
   MSG msg; while (GetMessageW(&msg, nullptr, 0, 0)) { if (!IsDialogMessageW(hMain, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); } }
   return 0;
