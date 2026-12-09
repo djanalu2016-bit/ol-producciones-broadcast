@@ -21,7 +21,7 @@ static std::vector<Emisora> emisoras;
 static std::wstring actual;
 static const wchar_t* URL_LISTA = L"https://raw.githubusercontent.com/djanalu2016-bit/ol-producciones-app/main/stations.json";
 static const wchar_t* URL_VERSION = L"https://raw.githubusercontent.com/djanalu2016-bit/ol-producciones-app/main/version-windows.json";
-static const char* VERSION = "1.14.0";
+static const char* VERSION = "1.14.1";
 
 class Eventos : public IMFPMediaPlayerCallback {
 public:
