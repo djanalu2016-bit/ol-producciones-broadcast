@@ -63,3 +63,6 @@ El motor de efectos en C++ (filtros IIR, compresor, limitador, duck, convolució
 
 ## Paridad 1.0.48 (pendiente en C++)
 - La tecla M alterna el atenuador por voz también con el foco en una lista (antes se excluían las listas y no hacía nada ahí) y el aviso hablado es "Atenuador activado." / "Atenuador desactivado.".
+
+## Paridad 1.0.49 (pendiente en C++)
+- Pestaña Encoders: botones Exportar a un archivo e Importar desde un archivo (JSON con la lista de encoders). Importar reemplaza la lista previa pregunta, desconecta los encoders en emisión cuya configuración cambió o que ya no existen, y anuncia cuántos se importaron. Las contraseñas van cifradas con DPAPI del usuario, así que solo valen en el mismo usuario de Windows.
