@@ -85,3 +85,6 @@ A petición de Ana (Telegram 82824965, 82856897, 82860338 y 82863245, 9 de dicie
 
 ## Advertencia de licencia en el instalador de Broadcast
 Detectado (9 de diciembre de 2026): la carpeta `installer/payload-textos/LICENCIA.txt` no estaba copiada en la carga del instalador, así que los instaladores de Broadcast recientes (al menos 1.0.49 a 1.0.51) no incluyen LICENCIA.txt. Pendiente corregirlo en la próxima compilación del instalador de Broadcast. Los instaladores C++ de Radios y TV sí incluyen su LICENCIA.txt.
+
+## 9-dic-2026: se quita el respaldo UIA de los anuncios
+Pedido de Ana: el respaldo UIA (UiaRaiseNotificationEvent) hacía hablar al Narrador de Windows y no le gusta. Ahora `olp::hablar` anuncia SOLO por NVDA si está abierto (nvdaControllerClient); si no, no se dice nada. Afecta a Radios (1.14.1), TV (1.0.1) y Grupo Paso Fino Radio (1.0.1). Broadcaster no usa anuncios hablados, no cambia.
