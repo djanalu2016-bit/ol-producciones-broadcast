@@ -9,7 +9,7 @@ Código original. Licencia: Todos los derechos reservados, titulares Osvaldo Lui
 - `apps/broadcast/`: Ol Producciones Broadcast.
 - `tests/`: pruebas de lógica sin dispositivo ni ventana.
 - `toolchain/`: compilación cruzada a Windows desde Linux con Zig.
-- Pendientes de portar con la misma biblioteca: MultyRadios Ecuador, TV Ecuador y Región Latina Windows. Ol Producciones Editor y Mix los porta el equipo de Osvaldo, con un motor de audio C++ en DLL que se compartirá: `libolp` debe poder usar esa DLL (interfaz C estable `olp_audio_*`) en lugar de su motor propio, por eso el motor se accede solo por `include/olp/audio_engine.h`.
+- Pendientes de portar con la misma biblioteca: Región Latina Windows (radios y TV ya tienen sus apps/radios y apps/tv). Ol Producciones Editor y Mix los porta el equipo de Osvaldo, con un motor de audio C++ en DLL que se compartirá: `libolp` debe poder usar esa DLL (interfaz C estable `olp_audio_*`) en lugar de su motor propio, por eso el motor se accede solo por `include/olp/audio_engine.h`.
 
 ## Compilar
 Linux con Zig: `pip install ziglang`, luego
@@ -72,3 +72,16 @@ El motor de efectos en C++ (filtros IIR, compresor, limitador, duck, convolució
 
 ## Paridad 1.0.51 (pendiente en C++)
 - Al arrancar una canción a mano en Principal (Enter, P o el botón Reproducir de la lista), la sintonía que estuviera sonando se detiene sola y se anuncia "Sintonía detenida." (CortaSintoniaSiPrincipal). No se aplica al avance automático ni a Auxiliar: las sintonías disparadas por DTMF o entre canciones siguen sonando.
+
+## Nuevas apps en C++: Ol Producciones Radios y Ol Producciones TV (en prueba)
+A petición de Ana (Telegram 82824965, 9 de diciembre de 2026), se portan a C++ también las apps de radios y de TV, además del Broadcaster.
+
+- `apps/radios/`: Ol Producciones Radios, versión C++ en construcción. Lista alfabética de emisoras leída de `estaciones.json` (copia local incluida por el instalador; si falta, descarga stations.json del repo ol-producciones-app). Teclas: Enter o P reproducen, S detiene, F11 anuncia la emisora en reproducción; barra deslizadora de volumen; barra de estado con nombres accesibles. Audio con Windows Media Foundation (MFPlay).
+- `apps/tv/`: Ol Producciones TV, versión C++ en construcción. Catálogo incluido (`catalog.json`, instantánea del que usa la app Android): canales, películas, series, muñequitos y canales de muñequitos, con secciones en cuadro combinado y lista; Enter o P reproducen con video en la ventana (Media Foundation), S detiene, F11 anuncia el título en reproducción.
+- Ambas anuncian por el lector de pantalla activo (`libolp/src/voz.cpp`: NVDA por nvdaControllerClient, si no notificación UIA con UiaHostProviderFromHwnd y UiaRaiseNotificationEvent; sin sintetizador propio ni SAPI).
+- Descargas de datos por WinINet (`libolp/src/http.cpp`).
+- Instaladores nativos net48 propios (mismo instalador simple que Broadcast, sin preguntas, con LICENCIA.txt), en preparación: `Instalar-Ol-Producciones-Radios-Cpp.exe` e `Instalar-Ol-Producciones-TV-Cpp.exe`, versión 0.1.0, publicados como pre-release de prueba (no latest). No tocan nada de las versiones C# ni del Broadcaster.
+- Compilan con la cadena Zig; nada probado en Windows real ni con NVDA: la prueba real la hace Ana.
+
+## Advertencia de licencia en el instalador de Broadcast
+Detectado (9 de diciembre de 2026): la carpeta `installer/payload-textos/LICENCIA.txt` no estaba copiada en la carga del instalador, así que los instaladores de Broadcast recientes (al menos 1.0.49 a 1.0.51) no incluyen LICENCIA.txt. Pendiente corregirlo en la próxima compilación del instalador de Broadcast. Los instaladores C++ de Radios y TV sí incluyen su LICENCIA.txt.
