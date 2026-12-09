@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 namespace OLProducciones.Broadcast
@@ -78,9 +79,38 @@ namespace OLProducciones.Broadcast
             Action eliminar = () => { var c = sel(); if (c == null) return; if (MessageBox.Show(dlg, "¿Eliminar el encoder " + c.Nombre + "?", "Eliminar encoder", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return; EncStop(c); cfg.Encoders.Remove(c); cfg.Guardar(); fill(); Aviso("Encoder eliminado.", true); };
             Button btnAlt = null; Action etiqueta = () => { var c = sel(); if (btnAlt != null) btnAlt.Text = c != null && EncOnline(c) ? "&Desconectar" : "&Conectar"; };
             Action alternar = () => { var c = sel(); if (c == null) return; if (EncOnline(c)) { EncStop(c); if (btnAlt != null) btnAlt.Text = "&Conectar"; } else { EncStart(c); Aviso("Conectando " + c.Nombre + ".", true); if (btnAlt != null) btnAlt.Text = "&Desconectar"; } };
+            Action exportar = () =>
+            {
+                using (var d = new SaveFileDialog { Title = "Exportar encoders a un archivo", Filter = "Configuración de encoders (*.json)|*.json", FileName = "encoders-ol-producciones.json" })
+                {
+                    if (d.ShowDialog(dlg) != DialogResult.OK) return;
+                    try { File.WriteAllText(d.FileName, new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Serialize(cfg.Encoders), Encoding.UTF8); Aviso(cfg.Encoders.Count + (cfg.Encoders.Count == 1 ? " encoder exportado en " : " encoders exportados en ") + Path.GetFileName(d.FileName) + ".", true); }
+                    catch (Exception ex) { Aviso("No se pudo exportar: " + ex.Message, true); }
+                }
+            };
+            Action importar = () =>
+            {
+                using (var d = new OpenFileDialog { Title = "Importar encoders desde un archivo", Filter = "Configuración de encoders (*.json)|*.json" })
+                {
+                    if (d.ShowDialog(dlg) != DialogResult.OK) return;
+                    List<EncoderCfg> nuevos = null;
+                    try { nuevos = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<List<EncoderCfg>>(File.ReadAllText(d.FileName, Encoding.UTF8)); } catch (Exception ex) { Aviso("No se pudo leer el archivo: " + ex.Message, true); return; }
+                    if (nuevos == null) { Aviso("Ese archivo no tiene encoders.", true); return; }
+                    if (MessageBox.Show(dlg, "¿Reemplazar los " + cfg.Encoders.Count + " encoders actuales por los " + nuevos.Count + " del archivo? Los que estén emitiendo con otra configuración se desconectarán.", "Importar encoders", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                    var ser = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+                    foreach (var viejo in cfg.Encoders)
+                    {
+                        var x = eng.EncGet(viejo.Id); if (x == null || !x.Running) continue;
+                        var n = nuevos.FirstOrDefault(c => c.Id == viejo.Id);
+                        if (n == null || ser.Serialize(n) != ser.Serialize(viejo)) EncStop(viejo);
+                    }
+                    cfg.Encoders = nuevos; cfg.Guardar(); fill();
+                    Aviso(nuevos.Count + (nuevos.Count == 1 ? " encoder importado." : " encoders importados."), true);
+                }
+            };
             lb.SelectedIndexChanged += (o, e) => etiqueta();
             lb.KeyDown += (o, e) => { if (e.KeyCode == Keys.Insert) { añadir(); e.SuppressKeyPress = true; } else if (e.KeyCode == Keys.F2) { editar(); e.SuppressKeyPress = true; } else if (e.KeyCode == Keys.Delete) { eliminar(); e.SuppressKeyPress = true; } else if (e.KeyCode == Keys.Space) { alternar(); e.SuppressKeyPress = true; } };
-            var r = Row(); r.Controls.Add(B("&Añadir encoder", (o, e) => añadir())); r.Controls.Add(B("&Editar", (o, e) => editar())); r.Controls.Add(B("E&liminar", (o, e) => eliminar())); btnAlt = B("&Conectar", (o, e) => alternar()); r.Controls.Add(btnAlt); etiqueta();
+            var r = Row(); r.Controls.Add(B("&Añadir encoder", (o, e) => añadir())); r.Controls.Add(B("&Editar", (o, e) => editar())); r.Controls.Add(B("E&liminar", (o, e) => eliminar())); btnAlt = B("&Conectar", (o, e) => alternar()); r.Controls.Add(btnAlt); r.Controls.Add(B("E&xportar a un archivo", (o, e) => exportar())); r.Controls.Add(B("&Importar desde un archivo", (o, e) => importar())); etiqueta();
             p.Controls.Add(r);
             OLinkChk(p, "Emitir con o sin procesamiento", emiProc); ONota(p, "Marcada: la transmisión a servidores y encoders sale igual que en la salida principal, con el volumen general y los limitadores. Desmarcada: sale la mezcla limpia, sin volumen general ni limitadores; si pasa de 0 dBFS se corta. La salida a tarjetas de sonido siempre va procesada.");
             ONota(p, "Control más T conecta o desconecta todos los encoders desde cualquier parte.");
