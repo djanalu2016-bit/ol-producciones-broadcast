@@ -19,7 +19,7 @@ Debajo de la lista hay ajustes. Fundido de entrada y de salida, en segundos. Y e
 El Auxiliar funciona igual y sirve para poner cuñas largas o programas sin cortar la música principal.
 
 Parte cuatro. Jingles y cuñas.
-En la sección Sintonías agrega tus archivos, los jingles y cuñas. Los diez primeros se reproducen con las teclas F uno a F diez, desde cualquier sección. Control más J detiene el jingle. Mientras suena un jingle, la música baja sola.
+En la sección Sintonías agrega tus archivos, los jingles y cuñas. Los diez primeros se reproducen con las teclas F uno a F diez, desde cualquier sección. Control más J detiene el jingle. Mientras suena un jingle, la música baja sola. Si arrancas una canción de la lista Principal con Enter, P o el botón Reproducir mientras suena una sintonía, la sintonía se detiene sola.
 
 Parte cinco. Pisadores y efectos de sonido.
 Los pisadores y los efectos de sonido son lo mismo. Control más K los abre. Hay ocho páginas de diez números. Cada número guarda un audio con su nombre y su volumen. Los botones son Añadir pisador, Editar pisador, Eliminar pisador y Aceptar. En la lista, Insertar añade, F2 edita y Suprimir elimina, y antes de eliminar te pregunta. El volumen de cada número se ajusta con F2 sobre ese número. Además hay un volumen general de los pisadores, de cero a ciento cincuenta (cien es normal): está en la cartuchera, en Configuración, y se cambia desde cualquier parte con Control más Mayúsculas más Flecha arriba o abajo, de cinco en cinco. Dentro de la ventana de Control más K también está el campo Volumen general (Alt más V) y vale Control más Flecha arriba o abajo. El volumen final es el del espacio por el general.
