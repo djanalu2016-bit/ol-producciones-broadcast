@@ -8,3 +8,9 @@ Manifest parseManifest(const std::string& jsonText);
 int compareVersions(const std::string& a, const std::string& b);
 inline bool hayActualizacion(const std::string& instalada, const Manifest& m) { return m.ok && compareVersions(m.version, instalada) > 0; }
 }
+namespace olp {
+// Autoactualización silenciosa: en un hilo aparte lee el JSON de versiones (mismo formato que C#),
+// y si hay una versión mayor descarga el instalador, verifica su SHA-256 y lo lanza con /actualizar;
+// después pide cerrar la ventana para que el instalador reemplace los archivos. Sin ventanas ni avisos.
+void autoActualizarSilencioso(void* hwndVentana, const std::wstring& jsonUrl, const std::string& instalada);
+}
