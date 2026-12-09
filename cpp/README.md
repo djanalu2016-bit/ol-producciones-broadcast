@@ -73,14 +73,14 @@ El motor de efectos en C++ (filtros IIR, compresor, limitador, duck, convolució
 ## Paridad 1.0.51 (pendiente en C++)
 - Al arrancar una canción a mano en Principal (Enter, P o el botón Reproducir de la lista), la sintonía que estuviera sonando se detiene sola y se anuncia "Sintonía detenida." (CortaSintoniaSiPrincipal). No se aplica al avance automático ni a Auxiliar: las sintonías disparadas por DTMF o entre canciones siguen sonando.
 
-## Nuevas apps en C++: Ol Producciones Radios y Ol Producciones TV (en prueba)
-A petición de Ana (Telegram 82824965, 9 de diciembre de 2026), se portan a C++ también las apps de radios y de TV, además del Broadcaster.
+## Apps oficiales en C++: Ol Producciones Radios y Ol Producciones TV
+A petición de Ana (Telegram 82824965, 82856897, 82860338 y 82863245, 9 de diciembre de 2026), las versiones C++ de Radios y TV son las OFICIALES desde el 9 de diciembre de 2026: sustituyen a las C# (que se retiran) y actualizan encima por el mismo mecanismo de siempre (version-windows.json del repo ol-producciones-app; TV usa version-tv.json del mismo repo). El Broadcaster sigue siendo C# oficial hasta que su C++ llegue a paridad.
 
 - `apps/radios/`: Ol Producciones Radios, versión C++ en construcción. Lista alfabética de emisoras leída de `estaciones.json` (copia local incluida por el instalador; si falta, descarga stations.json del repo ol-producciones-app). Teclas: Enter o P reproducen, S detiene, F11 anuncia la emisora en reproducción; barra deslizadora de volumen; barra de estado con nombres accesibles. Audio con Windows Media Foundation (MFPlay).
 - `apps/tv/`: Ol Producciones TV, versión C++ en construcción. Catálogo incluido (`catalog.json`, instantánea del que usa la app Android): canales, películas, series, muñequitos y canales de muñequitos, con secciones en cuadro combinado y lista; Enter o P reproducen con video en la ventana (Media Foundation), S detiene, F11 anuncia el título en reproducción.
 - Ambas anuncian por el lector de pantalla activo (`libolp/src/voz.cpp`: NVDA por nvdaControllerClient, si no notificación UIA con UiaHostProviderFromHwnd y UiaRaiseNotificationEvent; sin sintetizador propio ni SAPI).
 - Descargas de datos por WinINet (`libolp/src/http.cpp`).
-- Instaladores nativos net48 propios (mismo instalador simple que Broadcast, sin preguntas, con LICENCIA.txt), en preparación: `Instalar-Ol-Producciones-Radios-Cpp.exe` e `Instalar-Ol-Producciones-TV-Cpp.exe`, versión 0.1.0, publicados como pre-release de prueba (no latest). No tocan nada de las versiones C# ni del Broadcaster.
+- Instaladores nativos net48 propios (mismo instalador simple que Broadcast, sin preguntas, con LICENCIA.txt): `Instalar-Ol-Producciones.exe` (Radios 1.14.0, mismos identificadores que la C#: carpeta %LOCALAPPDATA%\Programs\Ol Producciones, exe OlProducciones.exe, clave de desinstalación OLProducciones, accesos directos iguales, ajustes de %APPDATA%\OlProducciones conservados) e `Instalar-Ol-Producciones-TV.exe` (TV 1.0.0, instalación nueva). Ambos con autoactualización silenciosa: leen su JSON, descargan el instalador, verifican SHA-256 (olp/sha256.h, implementación propia) y lo lanzan con /actualizar.
 - Compilan con la cadena Zig; nada probado en Windows real ni con NVDA: la prueba real la hace Ana.
 
 ## Advertencia de licencia en el instalador de Broadcast
