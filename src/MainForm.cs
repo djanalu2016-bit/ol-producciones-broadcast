@@ -139,7 +139,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             r1.Controls.Add(B("Ba&jar en la lista", (o, e) => { int i = list.SelectedIndex; if (i >= 0 && i < d.Items.Count - 1) { var t = d.Items[i]; d.Items.RemoveAt(i); d.Items.Insert(i + 1, t); reload(); list.SelectedIndex = i + 1; SaveLists(); } }));
             f.Controls.Add(r1);
             var r2 = Row();
-            r2.Controls.Add(B("&Reproducir la seleccionada", (o, e) => { if (list.SelectedIndex >= 0) d.PlayIndex(list.SelectedIndex); else d.PlayOrResume(); }));
+            r2.Controls.Add(B("&Reproducir la seleccionada", (o, e) => { if (list.SelectedIndex >= 0) d.PlayIndex(list.SelectedIndex); else d.PlayOrResume(); CortaSintoniaSiPrincipal(d); }));
             r2.Controls.Add(B("&Pausa o continuar", (o, e) => { if (d.Active && d.Playing) d.Pause(); else d.PlayOrResume(); }));
             r2.Controls.Add(B("&Detener", (o, e) => d.Stop()));
             r2.Controls.Add(B("Si&guiente (N)", (o, e) => d.Next()));
@@ -149,7 +149,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             r2.Controls.Add(B("Ir al cue (Mayús más Q)", (o, e) => IrCue(d)));
             f.Controls.Add(r2);
             list.DoubleClick += (o, e) => { if (list.SelectedIndex >= 0) d.PlayIndex(list.SelectedIndex); };
-            list.KeyDown += (o, e) => { if (!e.Control && !e.Alt && !e.Shift && e.KeyCode == Keys.S) { d.Stop(); Aviso(d.Name + " detenido.", true); e.Handled = true; e.SuppressKeyPress = true; return; } if (!e.Control && !e.Alt && !e.Shift && e.KeyCode == Keys.P) { if (list.SelectedIndex >= 0) d.PlayIndex(list.SelectedIndex); else d.PlayOrResume(); e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.O && !e.Control && !e.Alt) { using (var dlg = new OpenFileDialog { Multiselect = true, Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) { foreach (var x in dlg.FileNames) d.Items.Add(x); reload(); SaveLists(); } e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.Delete && e.Control) { clearAll(); e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.A && e.Control) { for (int q = 0; q < list.Items.Count; q++) list.SetSelected(q, true); Aviso("Toda la lista seleccionada, " + list.Items.Count + " pistas.", true); e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.Delete && list.SelectedIndex >= 0) { removeSel(); e.Handled = true; return; } if (e.KeyCode == Keys.Enter && list.SelectedIndex >= 0) { d.PlayIndex(list.SelectedIndex); e.Handled = true; } };
+            list.KeyDown += (o, e) => { if (!e.Control && !e.Alt && !e.Shift && e.KeyCode == Keys.S) { d.Stop(); Aviso(d.Name + " detenido.", true); e.Handled = true; e.SuppressKeyPress = true; return; } if (!e.Control && !e.Alt && !e.Shift && e.KeyCode == Keys.P) { if (list.SelectedIndex >= 0) d.PlayIndex(list.SelectedIndex); else d.PlayOrResume(); CortaSintoniaSiPrincipal(d); e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.O && !e.Control && !e.Alt) { using (var dlg = new OpenFileDialog { Multiselect = true, Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) { foreach (var x in dlg.FileNames) d.Items.Add(x); reload(); SaveLists(); } e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.Delete && e.Control) { clearAll(); e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.A && e.Control) { for (int q = 0; q < list.Items.Count; q++) list.SetSelected(q, true); Aviso("Toda la lista seleccionada, " + list.Items.Count + " pistas.", true); e.Handled = true; e.SuppressKeyPress = true; return; } if (e.KeyCode == Keys.Delete && list.SelectedIndex >= 0) { removeSel(); e.Handled = true; return; } if (e.KeyCode == Keys.Enter && list.SelectedIndex >= 0) { d.PlayIndex(list.SelectedIndex); CortaSintoniaSiPrincipal(d); e.Handled = true; } };
             now = RO("Ahora suena en " + title); now.Text = "Nada suena";
             f.Controls.Add(L("Ahora suena")); f.Controls.Add(now);
             var rv = Row();
@@ -180,6 +180,8 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             return p;
         }
         void PlayJingle(int i) { if (i >= 0 && i < cfg.Jingles.Count && File.Exists(cfg.Jingles[i])) eng.Jingle.Enqueue(cfg.Jingles[i]); else Aviso("No se encontró ese jingle.", false); }
+        // Al arrancar una canción a mano en Principal, la sintonía que sonaba se detiene (no se queda encima).
+        void CortaSintoniaSiPrincipal(Deck d) { if (d == eng.Main && eng.Jingle.Active) { eng.Jingle.Stop(); Aviso("Sintonía detenida.", true); } }
 
         // ---------- programacion (Planificador de Osvaldo) ----------
         Planificador plan = new Planificador();
