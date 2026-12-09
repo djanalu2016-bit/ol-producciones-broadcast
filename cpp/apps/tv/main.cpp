@@ -10,7 +10,7 @@
 #include <olp/updater.h>
 #include <string>
 static const wchar_t* URL_VERSION = L"https://raw.githubusercontent.com/djanalu2016-bit/ol-producciones-app/main/version-tv.json";
-static const char* VERSION = "1.0.0";
+static const char* VERSION = "1.0.1";
 #include <string>
 #include <vector>
 namespace olp { std::wstring widen(const std::string&); }
