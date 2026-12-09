@@ -1,4 +1,4 @@
-// Ol Producciones TV, versión C++ para Windows (en construcción, no es la oficial).
+// Ol Producciones TV, versión C++ oficial para Windows.
 // Lee el catalog.json de la app (canales, películas, series y caricaturas de fuentes libres) y los reproduce con Media Foundation (MFPlay).
 #include <windows.h>
 #include <commctrl.h>
@@ -7,6 +7,10 @@
 #include <olp/json.h>
 #include <olp/voz.h>
 #include <olp/a11y.h>
+#include <olp/updater.h>
+#include <string>
+static const wchar_t* URL_VERSION = L"https://raw.githubusercontent.com/djanalu2016-bit/ol-producciones-app/main/version-tv.json";
+static const char* VERSION = "1.0.0";
 #include <string>
 #include <vector>
 namespace olp { std::wstring widen(const std::string&); }
@@ -141,7 +145,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
   INITCOMMONCONTROLSEX ic = { sizeof ic, ICC_BAR_CLASSES | ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES }; InitCommonControlsEx(&ic);
   WNDCLASSW wc = {}; wc.lpfnWndProc = proc; wc.hInstance = hi; wc.lpszClassName = L"OlpTvCpp"; wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
   RegisterClassW(&wc);
-  hMain = CreateWindowW(wc.lpszClassName, L"Ol Producciones TV (versión C++ en construcción)", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 980, 620, nullptr, nullptr, hi, nullptr);
+  hMain = CreateWindowW(wc.lpszClassName, L"Ol Producciones TV", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 980, 620, nullptr, nullptr, hi, nullptr);
   hSeccion = CreateWindowW(L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 8, 8, 384, 400, hMain, (HMENU)200, hi, nullptr);
   olp::setAccessibleName(hSeccion, L"Sección");
   hList = CreateWindowExW(WS_EX_CLIENTEDGE, L"LISTBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY, 8, 40, 384, 100, hMain, (HMENU)201, hi, nullptr);
@@ -154,6 +158,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
   olp::setAccessibleName(hEstado, L"Estado");
   SetWindowSubclass(hList, listProc, 1, 0);
   ShowWindow(hMain, show);
+  olp::autoActualizarSilencioso(hMain, URL_VERSION, VERSION);
   cargarCatalogo();
   MSG msg; while (GetMessageW(&msg, nullptr, 0, 0)) { if (!IsDialogMessageW(hMain, &msg)) { TranslateMessage(&msg); DispatchMessageW(&msg); } }
   return 0;
