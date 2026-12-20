@@ -1341,11 +1341,40 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (cfg.UpdMin <= 0) { updTimer.Interval = 3600000; return; }
             updTimer.Interval = updPend != null ? 300000 : Math.Max(60000, cfg.UpdMin * 60000);
         }
-        bool updPrimero = true, updAvisoFallo = false;
+        bool updPrimero = true, updAvisoFallo = false, updAireAvisado = false;
+        // Al aire, como lo definió Ana: al menos un encoder encendido o conectado. Un micrófono abierto o música
+        // sonando sin encoder no llega a ningún oyente, así que no cuenta. El servidor integrado es un tipo de
+        // encoder, así que cuando transmite por ahí también cuenta.
+        bool AlAire() { try { return eng.AnyEnc(); } catch { return false; } }
+        void AvisoAireUnaVez()
+        {
+            if (updAireAvisado || updPend == null) return;
+            updAireAvisado = true;
+            Aviso("Hay una actualización lista, la " + updPend.Nombre + ". Se instalará cuando termine la emisión.", true);
+        }
         void CheckUpdate()
         {
             if (updBusy) return;
             if (updPend != null && updPath != null) { TryInstall(); return; }
+            // Versión conocida pero todavía sin descargar: se descarga recién cuando el aire está abajo.
+            if (updPend != null && updPath == null)
+            {
+                if (AlAire()) { AvisoAireUnaVez(); return; }
+                var dp = updPend; updBusy = true;
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    string r = Actualizador.Descargar(dp);
+                    BeginInvoke((Action)(() =>
+                    {
+                        updBusy = false;
+                        if (r == null) { if (!updAvisoFallo) { Aviso("Actualizaciones: " + Actualizador.Estado, true); updAvisoFallo = true; } return; }
+                        updPath = r; updAireAvisado = false; updAvisoFallo = false;
+                        Aviso("La emisión terminó y hay una versión nueva, " + dp.Nombre + ". Ya se descargó y se comprobó que es oficial.", true);
+                        TryInstall();
+                    }));
+                });
+                return;
+            }
             updBusy = true;
             ThreadPool.QueueUserWorkItem(_ =>
             {
@@ -1359,6 +1388,12 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                         BeginInvoke((Action)(() => { if (dec) { Aviso(m, fb || updPrimero); if (fb) updAvisoFallo = true; } updPrimero = false; updBusy = false; }));
                         return;
                     }
+                    if (AlAire())
+                    {
+                        BeginInvoke((Action)(() => { updPend = d; updBusy = false; updPrimero = false; AvisoAireUnaVez(); }));
+                        return;
+                    }
+                    updAireAvisado = false;
                     string r = Actualizador.Descargar(d);
                     if (r == null) { string m = Actualizador.Estado; BeginInvoke((Action)(() => { if (!updAvisoFallo) { Aviso("Actualizaciones: " + m, true); updAvisoFallo = true; } updPrimero = false; updBusy = false; })); return; }
                     BeginInvoke((Action)(() => { updPend = d; updPath = r; updBusy = false; updPrimero = false; updAvisoFallo = false; Aviso("Hay una versión nueva, " + d.Nombre + ". Ya se descargó y se comprobó.", true); TryInstall(); }));
@@ -1371,7 +1406,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         {
             if (updPend == null || updPath == null) return;
             // Nunca se interrumpe una emisión o una grabación: se espera a que terminen.
-            if (eng.AnyEnc() || eng.Rec.Running) { Aviso("Hay una versión nueva (" + updPend.Nombre + "). Se te preguntará para instalarla cuando termine la transmisión o la grabación.", false); return; }
+            if (AlAire() || eng.Rec.Running) { AvisoAireUnaVez(); return; }
             if (!confirmado)
             {
                 if (updPreguntando || DateTime.Now < updPospuesto) return;
