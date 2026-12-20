@@ -40,7 +40,7 @@ Hay un atenuador por voz. Al abrir un micrófono o una línea se activa solo y, 
 
 Parte ocho. Entradas remotas y retransmisión.
 En Entradas remotas puedes tener hasta diez fuentes. Hay dos tipos. Retransmisión de una emisora por internet: escribes su dirección, con http o https, y ahora puedes iniciar y detener la retransmisión con los botones, o con Control más I para iniciar y Control más D para detener. Y entrada de audio de un dispositivo, por ejemplo una línea de la consola.
-Cada fuente nace cerrada. Para que suene, márcala al aire. Las primeras cuatro se llaman líneas uno a cuatro, y las abres o cierras con Control más Mayúsculas más cinco a ocho.
+Cada fuente nace cerrada. Para que suene, márcala al aire. Las primeras cuatro se llaman líneas uno a cuatro, y las abres o cierras con Control más Mayúsculas más cinco a ocho. Las líneas de entrada también arrancan cerradas al abrir el programa y no abren su dispositivo de audio hasta que las abres: así el programa no toma la línea por su cuenta.
 Si algo falla, por ejemplo un certificado de seguridad inválido, el programa lo dice con palabras claras.
 Los tonos DTMF que lleguen por una fuente pueden disparar un jingle: asigna una tecla a un archivo en la parte de abajo.
 

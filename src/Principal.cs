@@ -239,8 +239,14 @@ namespace OLProducciones.Broadcast
         }
         void AlternarLinea(int k)
         {
-            var fs = eng.Sources.Fuentes; if (k >= fs.Length) { Aviso("La línea " + (k + 1) + " no tiene entrada. Añade una en Entradas remotas.", true); return; }
-            fs[k].Abierta = !fs[k].Abierta; if (fs[k] is EntradaRemota) VozTrasCambio(fs[k].Abierta); Aviso("Línea " + (k + 1) + (fs[k].Abierta ? " al aire." : " cerrada."), true);
+            if (k < 0 || k > 3) { Aviso("La línea " + (k + 1) + " no tiene entrada. Añade una en Entradas remotas.", true); return; }
+            bool abrir = !linAbierta[k];
+            if (abrir && G("linDev" + (k + 1), "").Length == 0) { Aviso("La línea " + (k + 1) + " no tiene dispositivo elegido. Elígelo en Configuración, Entradas, Líneas de Entrada.", true); return; }
+            linAbierta[k] = abrir;
+            AplicarLineas();
+            if (abrir) VozTrasCambio(true); else if (!eng.MicAnyOpen && !LineaAbierta()) VozTrasCambio(false);
+            RefreshSrcList(); RefrescarMicLin();
+            Aviso("Línea " + (k + 1) + (abrir ? " al aire." : " cerrada."), true);
         }
         void RefrescarMicLin()
         {

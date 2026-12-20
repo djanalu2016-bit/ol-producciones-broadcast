@@ -382,7 +382,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         // ---------- entradas remotas, retransmision y DTMF ----------
         ListBox lbSrc, lbTone; ComboBox srcKind, srcDev, toneKey; TextBox srcName, srcUrl, toneFile, srcState; CheckBox srcDuck, srcOpen;
         readonly Dictionary<IFuenteAudio, WaveInEvent> caps = new Dictionary<IFuenteAudio, WaveInEvent>();
-        readonly EntradaRemota[] linEntrada = new EntradaRemota[4]; readonly WaveInEvent[] linCap = new WaveInEvent[4]; readonly string[] srcDevLinea = new string[4]; readonly bool[] linAbierta = { true, true, true, true }; readonly HashSet<IFuenteAudio> fuentesLinea = new HashSet<IFuenteAudio>(); ComboBox[] linDevCmb = new ComboBox[4];
+        readonly EntradaRemota[] linEntrada = new EntradaRemota[4]; readonly WaveInEvent[] linCap = new WaveInEvent[4]; readonly string[] srcDevLinea = new string[4]; readonly bool[] linAbierta = { false, false, false, false }; readonly bool[] linGrabando = new bool[4]; readonly HashSet<IFuenteAudio> fuentesLinea = new HashSet<IFuenteAudio>(); ComboBox[] linDevCmb = new ComboBox[4];
 
         TabPage RemotePage()
         {
@@ -519,7 +519,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         void LinDevItems(ComboBox c) { c.Items.Add("Sin dispositivo"); c.Items.Add("(Predeterminado de Windows)"); for (int i = 0; i < WaveInEvent.DeviceCount; i++) c.Items.Add(WaveInEvent.GetCapabilities(i).ProductName); }
         void QuitarLinea(int q)
         {
-            var w = linCap[q]; if (w != null) { try { w.StopRecording(); w.Dispose(); } catch { } linCap[q] = null; }
+            var w = linCap[q]; if (w != null) { try { w.StopRecording(); w.Dispose(); } catch { } linCap[q] = null; } linGrabando[q] = false;
             var en = linEntrada[q]; if (en != null) { try { en.Detener(); } catch { } try { eng.Sources.Quitar(en); } catch { } fuentesLinea.Remove(en); linEntrada[q] = null; }
             srcDevLinea[q] = "";
         }
@@ -529,7 +529,15 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             {
                 string n = G("linDev" + (q + 1), "");
                 if (n.Length == 0 || n == "Sin dispositivo") { if (linEntrada[q] != null) QuitarLinea(q); continue; }
-                if (linEntrada[q] != null && srcDevLinea[q] == n) continue;
+                if (linEntrada[q] != null && srcDevLinea[q] == n)
+                {
+                    // La línea ya existe: solo se abre o se cierra el dispositivo según su estado.
+                    linEntrada[q].Abierta = linAbierta[q];
+                    if (linAbierta[q] && !linGrabando[q]) { try { linCap[q].StartRecording(); } catch (Exception ex2) { Aviso("No se pudo abrir la línea " + (q + 1) + ": " + ex2.Message, true); } }
+                    else if (!linAbierta[q] && linGrabando[q]) { try { linCap[q].StopRecording(); } catch { } }
+                    linGrabando[q] = linAbierta[q];
+                    continue;
+                }
                 QuitarLinea(q);
                 int dev = -1;
                 if (!n.StartsWith("(Predeterminado"))
@@ -543,7 +551,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 var cap2 = en; wi.DataAvailable += (o, a) => { try { cap2.Alimentar(a.Buffer, a.BytesRecorded, wi.WaveFormat); } catch { } };
                 try { eng.Sources.Insertar(q, en); } catch { try { eng.Sources.Agregar(en); } catch { continue; } }
                 en.Iniciar(); fuentesLinea.Add(en); linEntrada[q] = en; linCap[q] = wi; srcDevLinea[q] = n;
-                try { wi.StartRecording(); } catch (Exception ex) { Aviso("No se pudo abrir la línea " + (q + 1) + ": " + ex.Message, true); }
+                if (linAbierta[q]) { try { wi.StartRecording(); linGrabando[q] = true; } catch (Exception ex) { Aviso("No se pudo abrir la línea " + (q + 1) + ": " + ex.Message, true); } }
             }
             try { RefreshSrcList(); } catch { }
         }
@@ -1263,9 +1271,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 if (n <= 4) { micOpens[n - 1].Checked = !micOpens[n - 1].Checked; }
                 else
                 {
-                    var fs = eng.Sources.Fuentes; int ix = n - 5;
-                    if (ix < fs.Length) { fs[ix].Abierta = !fs[ix].Abierta; if (ix < 4 && fs[ix] == linEntrada[ix]) linAbierta[ix] = fs[ix].Abierta; if (fs[ix] is EntradaRemota) VozTrasCambio(fs[ix].Abierta); RefreshSrcList(); Aviso("Línea " + n + ", " + fs[ix].Nombre + (fs[ix].Abierta ? ", al aire." : ", cerrada."), true); }
-                    else Aviso("No hay línea " + n + " configurada.", true);
+                    AlternarLinea(n - 5);
                 }
                 return true;
             }
