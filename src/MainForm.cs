@@ -534,7 +534,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             for (int i = 0; i < 4; i++) { string sel = Convert.ToString(outDev[i].SelectedItem); outDev[i].Items.Clear(); foreach (var n in devNames) outDev[i].Items.Add(n); int ix = outDev[i].Items.IndexOf(sel); outDev[i].SelectedIndex = ix >= 0 ? ix : 0; }
             for (int q = 0; q < 4; q++)
             {
-                if (micDevs[q] != null) { string sel = Convert.ToString(micDevs[q].SelectedItem); micDevs[q].Items.Clear(); micDevs[q].Items.Add("(Ninguno)"); micDevs[q].Items.Add("(Predeterminado de Windows)"); for (int i = 0; i < WaveInEvent.DeviceCount; i++) micDevs[q].Items.Add(WaveInEvent.GetCapabilities(i).ProductName); int ix = micDevs[q].Items.IndexOf(sel); micDevs[q].SelectedIndex = ix >= 0 ? ix : 0; }
+                if (micDevs[q] != null) LlenarListaMicrofono(micDevs[q], MicNombreReal(Convert.ToString(micDevs[q].SelectedItem)));
                 if (linDevCmb[q] != null) { string sel2 = Convert.ToString(linDevCmb[q].SelectedItem); linDevCmb[q].Items.Clear(); LinDevItems(linDevCmb[q]); int ix2 = linDevCmb[q].Items.IndexOf(sel2); linDevCmb[q].SelectedIndex = ix2 >= 0 ? ix2 : 0; }
             }
             ApplyMic(); AplicarLineas();
@@ -1046,7 +1046,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             mainFi.Value = (decimal)Math.Max(0, Math.Min(20, cfg.MainFi)); mainFo.Value = (decimal)Math.Max(0, Math.Min(20, cfg.MainFo));
             auxFi.Value = (decimal)Math.Max(0, Math.Min(20, cfg.AuxFi)); auxFo.Value = (decimal)Math.Max(0, Math.Min(20, cfg.AuxFo)); mainOv.Value = (decimal)Math.Max(0, Math.Min(20, cfg.MainOv)); auxOv.Value = (decimal)Math.Max(0, Math.Min(20, cfg.AuxOv));
             mainRep.Checked = cfg.MainRepeat; auxRep.Checked = cfg.AuxRepeat; duckJin.Checked = cfg.DuckJingle; duckMic.Checked = cfg.DuckMic;
-            for (int q = 0; q < 4; q++) { micDevs[q].SelectedIndex = pick(micDevs[q], cfg.MicDevs[q]); micGains[q].Value = Clamp(cfg.MicGains[q], 0, 150); } duckPct.Value = Clamp(cfg.DuckPct, 0, 100); voiceChk.Checked = cfg.VoiceDuck; voiceDb.Value = Clamp(cfg.VoiceDb, -70, -10);
+            for (int q = 0; q < 4; q++) { LlenarListaMicrofono(micDevs[q], cfg.MicDevs[q]); micGains[q].Value = Clamp(cfg.MicGains[q], 0, 150); } duckPct.Value = Clamp(cfg.DuckPct, 0, 100); voiceChk.Checked = cfg.VoiceDuck; voiceDb.Value = Clamp(cfg.VoiceDb, -70, -10);
             master.Value = Clamp(cfg.MasterVol, 0, 100);
             for (int i = 0; i < 4; i++) { outDev[i].SelectedIndex = pick(outDev[i], cfg.OutDev[i] == "" ? "(Predeterminada de Windows)" : cfg.OutDev[i]); outVol[i].Value = Clamp(cfg.OutVol[i], 0, 100); outMute[i].Checked = cfg.OutMute[i]; outOn[i].Checked = cfg.OutOn[i]; }
             recFmt.SelectedIndex = Math.Max(0, Array.IndexOf(Recorder.Formatos, cfg.RecFmt)); { int bi = 0; for (int qi = 0; qi < Recorder.Calidades.Length; qi++) if (Math.Abs(Recorder.Calidades[qi] - cfg.RecKbps) < Math.Abs(Recorder.Calidades[bi] - cfg.RecKbps)) bi = qi; recCal.SelectedIndex = bi; } recProc.Checked = !cfg.RecSinProc; emiProc.Checked = !cfg.EmiSinProc; recDiv.Checked = cfg.RecSplit > 0; if (cfg.RecSplit > 0) recSplit.Value = Clamp(cfg.RecSplit, 1, 600); recSplit.Enabled = recDiv.Checked; recFolder.Text = cfg.RecFolder;
@@ -1062,7 +1062,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (loading) return;
             cfg.MainVol = (int)mainVol.Value; cfg.AuxVol = (int)auxVol.Value; cfg.MainFi = (double)mainFi.Value; cfg.MainFo = (double)mainFo.Value; cfg.AuxFi = (double)auxFi.Value; cfg.AuxFo = (double)auxFo.Value; cfg.MainOv = (double)mainOv.Value; cfg.AuxOv = (double)auxOv.Value;
             cfg.MainRepeat = mainRep.Checked; cfg.AuxRepeat = auxRep.Checked; cfg.DuckJingle = duckJin.Checked; cfg.DuckMic = duckMic.Checked;
-            for (int q = 0; q < 4; q++) { cfg.MicDevs[q] = Convert.ToString(micDevs[q].SelectedItem); cfg.MicGains[q] = (int)micGains[q].Value; } cfg.DuckPct = (int)duckPct.Value; cfg.VoiceDuck = voiceChk.Checked; cfg.VoiceDb = (int)voiceDb.Value; cfg.MasterVol = (int)master.Value;
+            for (int q = 0; q < 4; q++) { cfg.MicDevs[q] = MicNombreReal(Convert.ToString(micDevs[q].SelectedItem)); cfg.MicGains[q] = (int)micGains[q].Value; } cfg.DuckPct = (int)duckPct.Value; cfg.VoiceDuck = voiceChk.Checked; cfg.VoiceDb = (int)voiceDb.Value; cfg.MasterVol = (int)master.Value;
             for (int i = 0; i < 4; i++) { cfg.OutDev[i] = Convert.ToString(outDev[i].SelectedItem); cfg.OutVol[i] = (int)outVol[i].Value; cfg.OutMute[i] = outMute[i].Checked; cfg.OutOn[i] = outOn[i].Checked; }
             cfg.RecFmt = Recorder.Formatos[Math.Max(0, recFmt.SelectedIndex)]; cfg.RecMp3 = cfg.RecFmt == "MP3"; cfg.RecKbps = Recorder.Calidades[Math.Max(0, recCal.SelectedIndex)]; recCal.Enabled = !Recorder.EsSinPerdida(cfg.RecFmt); cfg.RecSinProc = !recProc.Checked; cfg.EmiSinProc = !emiProc.Checked; cfg.RecSplit = recDiv.Checked ? (int)recSplit.Value : 0; cfg.RecFolder = recFolder.Text;
             cfg.StKind = Convert.ToString(stKind.SelectedItem); cfg.StHost = stHost.Text.Trim(); cfg.StPort = (int)stPort.Value; cfg.StMount = stMount.Text.Trim(); cfg.StUser = stUser.Text.Trim(); cfg.Clave = stPass.Text; cfg.StSsl = stSsl.Checked;
@@ -1102,16 +1102,37 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             catch { }
         }
 
+        // Sufijo con el que se marca en la lista un micrófono guardado que ahora no está conectado.
+        const string MicMarcaGuardado = " (guardado, no conectado)";
+        static bool MicEsGuardado(string item) { return item != null && item.EndsWith(MicMarcaGuardado); }
+        // Devuelve el nombre real del dispositivo a partir del texto que se ve en la lista.
+        static string MicNombreReal(string item)
+        {
+            string s = item == null ? "" : item;
+            return MicEsGuardado(s) ? s.Substring(0, s.Length - MicMarcaGuardado.Length) : s;
+        }
+        // Llena la lista de un micrófono con los dispositivos reales y, si el guardado no está conectado,
+        // agrega una entrada con su nombre marcada como guardada y no conectada, y la deja elegida.
+        // Así el micrófono guardado no se pierde ni se reemplaza por "Sin dispositivo" al guardar.
+        void LlenarListaMicrofono(ComboBox cb, string guardado)
+        {
+            if (cb == null) return;
+            string g = guardado == null ? "" : guardado;
+            if (g.Length == 0) g = "(Ninguno)";
+            cb.Items.Clear(); cb.Items.Add("(Ninguno)"); cb.Items.Add("(Predeterminado de Windows)");
+            for (int i = 0; i < WaveInEvent.DeviceCount; i++) cb.Items.Add(WaveInEvent.GetCapabilities(i).ProductName);
+            int ix = cb.Items.IndexOf(g);
+            if (ix < 0) { cb.Items.Add(g + MicMarcaGuardado); ix = cb.Items.Count - 1; }
+            cb.SelectedIndex = ix;
+        }
+
         // Actualiza la lista de micrófonos de los cuatro canales, conservando lo elegido.
         void ActualizarListaMicrofonos()
         {
             for (int q = 0; q < 4; q++)
             {
                 var cb = micDevs[q]; if (cb == null) continue;
-                string elegido = Convert.ToString(cb.SelectedItem);
-                cb.Items.Clear(); cb.Items.Add("(Ninguno)"); cb.Items.Add("(Predeterminado de Windows)");
-                for (int i = 0; i < WaveInEvent.DeviceCount; i++) cb.Items.Add(WaveInEvent.GetCapabilities(i).ProductName);
-                int idx = cb.Items.IndexOf(elegido); cb.SelectedIndex = idx >= 0 ? idx : 0;
+                LlenarListaMicrofono(cb, MicNombreReal(Convert.ToString(cb.SelectedItem)));
             }
             Aviso("Lista de micrófonos actualizada. Hay " + WaveInEvent.DeviceCount + " dispositivos de entrada.", true);
         }
