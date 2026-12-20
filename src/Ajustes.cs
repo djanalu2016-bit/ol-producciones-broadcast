@@ -26,6 +26,7 @@ namespace OLProducciones.Broadcast
     {
         public string Id = Guid.NewGuid().ToString("N"), Nombre = "Nuevo Encoder", Tipo = "Servidor integrado", Estilo = "Icecast", Host = "", Monte = "/live", Usuario = "source", ClaveProt = "", Canales = "Estéreo", Genero = "Variado", Url = "https://olproducciones.com";
         public string ShoutVer = "1"; public int Puerto = 8000, Kbps = 128, Max = 100; public bool Auto, Dsp = true, Meta = true, ExigirAuth, Publico = true, Ssl;
+        public int Vol = 100; public bool Agc; // volumen y AGC propios de esta emisora; el AGC viene apagado
         public List<string> Usuarios = new List<string>(); public string CertRuta = "", CertClaveProt = "";
     }
     public class Ajustes

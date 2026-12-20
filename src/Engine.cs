@@ -575,7 +575,7 @@ namespace OLProducciones.Broadcast
         }
     }
 
-    internal class Enc { public EncoderCfg C; public AsyncSink Sink; public Streamer S; public ServidorIntegrado V; public bool Running { get { return Sink != null && Sink.Running; } } public volatile float Pk, PkMax; public volatile int Sat; }
+    internal class Enc { public EncoderCfg C; public AsyncSink Sink; public Streamer S; public ServidorIntegrado V; public float AgcG = 1f; public bool Running { get { return Sink != null && Sink.Running; } } public volatile float Pk, PkMax; public volatile int Sat; }
     public class TapDtmf : NAudio.Wave.ISampleProvider
     {
         readonly NAudio.Wave.ISampleProvider src; readonly IDetectorTonos det;
@@ -695,9 +695,23 @@ namespace OLProducciones.Broadcast
             }
             return o;
         }
+        // Nivel automático propio de Ol Producciones, por emisora: corrige despacio hacia -18 dBFS y no bombea.
+        float AgcEmisora(Enc x, byte[] src)
+        {
+            double sum = 0; int n = 0;
+            for (int i = 0; i + 1 < src.Length; i += 2) { float v = (short)(src[i] | (src[i + 1] << 8)) / 32768f; sum += v * v; n++; }
+            if (n == 0) return x.AgcG;
+            float rms = (float)Math.Sqrt(sum / n);
+            float db = rms < 0.000001f ? -90f : (float)(20 * Math.Log10(rms));
+            float error = -18f - db;
+            if (Math.Abs(error) > 1f) { float paso = Math.Max(-0.3f, Math.Min(0.3f, error * 0.15f)); x.AgcG *= (float)Math.Pow(10, paso / 20.0); }
+            float tope = (float)Math.Pow(10, 12 / 20.0);
+            if (x.AgcG > tope) x.AgcG = tope; else if (x.AgcG < 1f / tope) x.AgcG = 1f / tope;
+            return x.AgcG;
+        }
         void EncPush(byte[] full, byte[] mixEnc)
         {
-            foreach (var x in EncList()) { if (!x.Running) continue; try { var pb = Prep(x.C.Dsp ? mixEnc : full, 1f, x.C.Canales == "Mono"); int mx = 0; for (int q = 0; q + 1 < pb.Length; q += 2) { int sv = Math.Abs((int)(short)(pb[q] | (pb[q + 1] << 8))); if (sv > mx) mx = sv; } float pk = mx / 32768f; x.Pk = pk; if (pk > x.PkMax) x.PkMax = pk; if (mx >= 32700) x.Sat++; x.Sink.Push(pb); } catch { } }
+            foreach (var x in EncList()) { if (!x.Running) continue; try { var fuente = x.C.Dsp ? mixEnc : full; float vol = Math.Max(0, Math.Min(150, x.C.Vol)) / 100f; if (x.C.Agc) vol *= AgcEmisora(x, fuente); var pb = Prep(fuente, vol, x.C.Canales == "Mono"); int mx = 0; for (int q = 0; q + 1 < pb.Length; q += 2) { int sv = Math.Abs((int)(short)(pb[q] | (pb[q + 1] << 8))); if (sv > mx) mx = sv; } float pk = mx / 32768f; x.Pk = pk; if (pk > x.PkMax) x.PkMax = pk; if (mx >= 32700) x.Sat++; x.Sink.Push(pb); } catch { } }
         }
         readonly Cap[] capMic = new Cap[4]; public readonly RetornoFx RetDel = new RetornoFx(), RetRev = new RetornoFx(); Cap capDel, capRev; float[] raw = new float[0];
         public readonly bool[,] Ruta = new bool[4, 10]; public readonly bool[] EncExcl = new bool[10]; // true = no entra

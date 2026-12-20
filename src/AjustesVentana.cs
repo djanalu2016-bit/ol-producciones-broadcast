@@ -313,7 +313,7 @@ namespace OLProducciones.Broadcast
                 ONota(p, "Los fundidos cruzados (solapamiento mayor que 0) usan siempre curva de equipotencia, para que el volumen no se hunda ni suba en el cruce; la curva elegida aquí vale para los fundidos de entrada y de salida sin solapamiento.");
                 ONota(p, "Omitir silencios recorta el silencio del principio y del final de cada pista, buscando en los primeros y últimos 30 segundos. Los fundidos por carpeta valen por el nombre de la carpeta de la pista. El Auxiliar tiene sus fundidos en su sección.");
                 OChk(p, "fadeStop", "Fundir la salida al detener la música (baja el volumen en vez de cortar de golpe)", false);
-                p = SubP(t, "Sonoridad");
+                p = SubP(t, "Procesador Ol Producciones");
                 OChk(p, "sonor", "Normalizar la sonoridad del aire a menos 14 LUFS, con un solo limitador y sin control automático de ganancia", true);
                 OCmb(p, "sonorLufs", "Objetivo de sonoridad, en LUFS", new[] { "-14 LUFS", "-16 LUFS", "-18 LUFS", "-20 LUFS", "-23 LUFS" }, "-14 LUFS");
                 OCmb(p, "sonorTp", "Pico real máximo, en dBTP", new[] { "-1,5 dBTP", "-1 dBTP", "-2 dBTP", "-3 dBTP" }, "-1,5 dBTP");

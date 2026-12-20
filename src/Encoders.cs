@@ -141,7 +141,10 @@ namespace OLProducciones.Broadcast
                 lab("&Canales de emisión"); var can = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Canales de emisión" }; can.Items.AddRange(new object[] { "Estéreo", "Mono" }); can.SelectedIndex = c.Canales == "Mono" ? 1 : 0; p.Controls.Add(can);
                 Func<string, bool, CheckBox> chk = (t, v) => { var k = new CheckBox { Text = t, AutoSize = true, Checked = v, AccessibleName = t, Margin = new Padding(3, 8, 3, 3) }; p.Controls.Add(k); return k; };
                 var auto = chk("Autoconectar al iniciar el programa y reconectar si se desconecta", c.Auto);
-                var dsp = chk("Aplicar el procesado de emisión (respetar qué micrófonos y líneas van a los encoders)", c.Dsp);
+                var dsp = chk("Procesador Ol Producciones en esta emisora (respeta qué micrófonos y líneas van a los encoders)", c.Dsp);
+                lab("&Volumen de esta emisora, en porcentaje (0 a 150, flechas)"); var volE = new NumericUpDown { Minimum = 0, Maximum = 150, Value = Math.Max(0, Math.Min(150, c.Vol)), Width = 120, AccessibleName = "Volumen de esta emisora, en porcentaje" }; p.Controls.Add(volE);
+                var agc = chk("Nivel automático (AGC) de esta emisora. Viene apagado: con el Procesador Ol Producciones encendido, el AGC deshace la sonoridad de menos 14 LUFS.", c.Agc);
+                agc.CheckedChanged += (o, e) => { if (agc.Checked && eng.Sonoridad) Aviso("Atención: el Procesador Ol Producciones está encendido y el AGC de esta emisora va a deshacer la sonoridad de menos 14 LUFS. Si querés la sonoridad del aire, dejá el AGC apagado.", true); };
                 var meta = chk("Enviar metadatos de emisión (título de la canción)", c.Meta);
                 var pub = chk("Emisora pública", c.Publico);
                 var grp = new GroupBox { Text = "Opciones del servidor integrado", AutoSize = true, AccessibleName = "Opciones del servidor integrado", Width = 640 }; var g = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Padding = new Padding(6) }; grp.Controls.Add(g);
@@ -172,7 +175,7 @@ namespace OLProducciones.Broadcast
                     if (tipo.SelectedIndex == 0 && ssl && !File.Exists(certRuta)) { Aviso("HTTPS está activado pero falta el certificado. Configura SSL o TLS.", true); tipo.Focus(); continue; }
                     c.Nombre = nom.Text.Trim(); c.Tipo = TiposEnc[tipo.SelectedIndex]; c.ShoutVer = ver.SelectedIndex == 1 ? "2" : "1"; c.Host = host.Text.Trim(); c.Usuario = usu.Text.Trim(); if (cla.Text.Length > 0) c.ClaveProt = Ajustes.Prot(cla.Text);
                     c.Puerto = (int)pto.Value; c.Monte = mon.Text.Trim().Length == 0 ? "/live" : (mon.Text.Trim().StartsWith("/") ? mon.Text.Trim() : "/" + mon.Text.Trim()); c.Kbps = brs[br.SelectedIndex]; c.Canales = can.SelectedIndex == 1 ? "Mono" : "Estéreo";
-                    c.Auto = auto.Checked; c.Dsp = dsp.Checked; c.Meta = meta.Checked; c.Publico = pub.Checked; c.Estilo = est.SelectedIndex == 1 ? "Shoutcast" : "Icecast"; c.Max = (int)max.Value; c.ExigirAuth = exi.Checked; c.Usuarios = usuarios;
+                    c.Auto = auto.Checked; c.Dsp = dsp.Checked; c.Vol = (int)volE.Value; c.Agc = agc.Checked; c.Meta = meta.Checked; c.Publico = pub.Checked; c.Estilo = est.SelectedIndex == 1 ? "Shoutcast" : "Icecast"; c.Max = (int)max.Value; c.ExigirAuth = exi.Checked; c.Usuarios = usuarios;
                     c.Ssl = tipo.SelectedIndex == 0 ? ssl : (tipo.SelectedIndex == 1 && c.Ssl); c.CertRuta = certRuta; c.CertClaveProt = certClave; return true;
                 }
             }
