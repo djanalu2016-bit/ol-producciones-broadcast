@@ -38,3 +38,8 @@ Cadena de Ana: menos 14 LUFS de sonoridad, un solo limitador de pico real, sin c
 ## 9. Compilar el port desde Linux (arreglo de hoy)
 El archivo de toolchain de Zig no funciona tal cual con CMake, porque no acepta una lista con punto y coma como compilador. Hay que usar dos guiones que envuelvan a Zig: `toolchain/zigcc.sh` y `toolchain/zigcxx.sh`, y apuntar `CMAKE_C_COMPILER` y `CMAKE_CXX_COMPILER` a ellos.
 Cómo se comprueba: `cmake -S cpp -B build -DCMAKE_TOOLCHAIN_FILE=cpp/toolchain/zig-windows-x64.cmake && cmake --build build` termina con los tres ejecutables para Windows, incluido OlProduccionesBroadcast.exe.
+
+## 10. Las secciones de Configuración se crean primero, vacías, y después se llenan
+Qué pasó: la ventana de Configuración creaba cada pestaña a medida que armaba su contenido, y al final movía unas adentro de otras y sacaba las que quedaban vacías. Con una excepción en el medio, la ventana quedaba con una sola pestaña (1.0.60) o con cuatro (1.0.62).
+Qué hacer en el port: crear las cinco secciones de primer nivel antes de llenar ninguna, en su orden, y llenar cada una dentro de su propia protección. Nada de mover pestañas de un nivel a otro ni de sacarlas después de crearlas.
+Cómo se comprueba: provocar un error a propósito en el llenado de una sección y verificar que las cinco siguen existiendo, que la rota avisa y que el detalle queda anotado con fecha, hora y nombre de sección.
