@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Windows.Forms;
 
 namespace OLProducciones.Broadcast
@@ -146,6 +147,40 @@ mk("ex"); var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK
                 };
                 var r1 = Row(); r1.Controls.Add(B("&Añadir evento", (o, e) => add())); r1.Controls.Add(B("&Modificar evento", (o, e) => edit())); r1.Controls.Add(B("&Disparar ahora", (o, e) => ahora())); r1.Controls.Add(B("&Suprimir evento", (o, e) => del())); p.Controls.Add(r1);
                 var r2 = Row(); r2.Controls.Add(B("Activar o desactivar", (o, e) => alt())); p.Controls.Add(r2);
+                // Exportar e importar la parrilla completa, como los encoders: archivo JSON, confirmación antes de reemplazar y aviso de cuántos entraron.
+                Action exportar = () =>
+                {
+                    int n = plan.Reglas.Length;
+                    if (n == 0) { Aviso("No hay eventos para exportar.", true); return; }
+                    using (var d = new SaveFileDialog { Title = "Exportar la parrilla de eventos a un archivo", Filter = "Parrilla de eventos (*.json)|*.json", FileName = "parrilla-ol-producciones.json" })
+                    {
+                        if (d.ShowDialog(f) != DialogResult.OK) return;
+                        try { File.WriteAllText(d.FileName, plan.ToJson(), new UTF8Encoding(false)); Aviso("Parrilla exportada: " + n + (n == 1 ? " evento." : " eventos."), true); }
+                        catch (Exception ex) { Aviso("No se pudo exportar: " + ex.Message, true); }
+                    }
+                };
+                Action importar = () =>
+                {
+                    using (var d = new OpenFileDialog { Title = "Importar la parrilla de eventos desde un archivo", Filter = "Parrilla de eventos (*.json)|*.json|Todos los archivos (*.*)|*.*" })
+                    {
+                        if (d.ShowDialog(f) != DialogResult.OK) return;
+                        string texto;
+                        try { texto = File.ReadAllText(d.FileName, Encoding.UTF8); }
+                        catch (Exception ex) { Aviso("No se pudo leer el archivo: " + ex.Message, true); return; }
+                        // Se prueba primero en un planificador aparte, para no tocar la parrilla si el archivo tiene errores.
+                        var prueba = new Planificador();
+                        var problemas = prueba.CargarJson(texto);
+                        if (problemas.Count > 0) { Aviso("El archivo tiene problemas y no se importó nada: " + string.Join(" ", problemas.ToArray()), true); return; }
+                        int nuevos = prueba.Reglas.Length;
+                        if (nuevos == 0) { Aviso("El archivo no tiene eventos. No se cambió nada.", true); return; }
+                        int actuales = plan.Reglas.Length;
+                        if (MessageBox.Show(f, "¿Reemplazar los " + actuales + (actuales == 1 ? " evento actual" : " eventos actuales") + " por los " + nuevos + " del archivo?", "Importar parrilla de eventos", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+                        var sobrantes = plan.CargarJson(texto);
+                        SavePlan(); ReloadRules(); cargarCats(cat()); refr(null);
+                        Aviso("Parrilla importada: " + nuevos + (nuevos == 1 ? " evento." : " eventos.") + (sobrantes.Count > 0 ? " Se saltaron " + sobrantes.Count + " con problemas." : ""), true);
+                    }
+                };
+                var r3 = Row(); r3.Controls.Add(B("E&xportar a un archivo", (o, e) => exportar())); r3.Controls.Add(B("&Importar desde un archivo", (o, e) => importar())); p.Controls.Add(r3);
                 if (ctlPlan != null) { ctlPlan.Parent?.Controls.Remove(ctlPlan); p.Controls.Add(ctlPlan); RefrescarPlanBtn(); }
                 Label lop = null; if (ctlPlanOpc != null) { lop = new Label { Text = "Opciones del planificador: hora e identificación", AutoSize = true, Margin = new Padding(3, 12, 3, 2) }; p.Controls.Add(lop); ctlPlanOpc.Parent?.Controls.Remove(ctlPlanOpc); p.Controls.Add(ctlPlanOpc); }
                 if (conCerrar) { var cer = B("&Cerrar", (o, e) => f.Close()); p.Controls.Add(cer); f.CancelButton = cer; }
