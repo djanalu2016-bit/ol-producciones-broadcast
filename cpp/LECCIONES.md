@@ -43,3 +43,8 @@ Cómo se comprueba: `cmake -S cpp -B build -DCMAKE_TOOLCHAIN_FILE=cpp/toolchain/
 Qué pasó: la ventana de Configuración creaba cada pestaña a medida que armaba su contenido, y al final movía unas adentro de otras y sacaba las que quedaban vacías. Con una excepción en el medio, la ventana quedaba con una sola pestaña (1.0.60) o con cuatro (1.0.62).
 Qué hacer en el port: crear las cinco secciones de primer nivel antes de llenar ninguna, en su orden, y llenar cada una dentro de su propia protección. Nada de mover pestañas de un nivel a otro ni de sacarlas después de crearlas.
 Cómo se comprueba: provocar un error a propósito en el llenado de una sección y verificar que las cinco siguen existiendo, que la rota avisa y que el detalle queda anotado con fecha, hora y nombre de sección.
+
+## 11. La hora que dispara eventos es la corregida, no la del sistema
+Qué pasó: se agregó corrección de hora por NTP sin tocar el reloj de Windows. En C# el Planificador ya tenía una fuente de hora intercambiable, y los avisos horarios y las franjas de grabación usan la misma hora corregida.
+Qué hacer en el port: cualquier lugar que lea la hora del sistema para disparar un evento, un aviso o una franja de grabación tiene que leer la hora corregida. Un DateTime.Now nuevo en la lógica de programación es un defecto, no un detalle.
+Cómo se comprueba: poner una corrección grande a propósito y verificar que los eventos se disparan con la hora corregida y que el reloj de Windows no cambió.
