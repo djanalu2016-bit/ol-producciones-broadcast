@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -276,6 +276,11 @@ namespace OLProducciones.Broadcast
             if (e == null) return;
             try { Directory.CreateDirectory(Ajustes.Dir); File.AppendAllText(Path.Combine(Ajustes.Dir, "errores.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  Configuración: " + e + "\r\n\r\n", Encoding.UTF8); } catch { }
         }
+        static void AnotarAjustes(string seccion, Exception e)
+        {
+            if (e == null) return;
+            try { Directory.CreateDirectory(Ajustes.Dir); File.AppendAllText(Path.Combine(Ajustes.Dir, "errores.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  Configuración, sección " + seccion + ": " + e + "\r\n\r\n", Encoding.UTF8); } catch { }
+        }
         void OpenSettings() { OpenSettings(null); }
         void OpenSettings(string selTab)
         {
@@ -283,6 +288,23 @@ namespace OLProducciones.Broadcast
             {
                 var tc = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Secciones de configuración" };
                 var movidos = new List<Tuple<Control, Control, Control>>();
+                // Las cinco secciones se crean vacías, en orden, antes de llenar ninguna.
+                var tSis = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Sistema" };
+                var tAudio = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Audio" };
+                var tRed = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Red" };
+                var tLoc = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Locuciones" };
+                var tFun = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Fundidos" };
+                Action<string, TabControl> Seccion = (nom, ctl) => { var tp = new TabPage(nom) { AccessibleName = nom }; tp.Controls.Add(ctl); tc.TabPages.Add(tp); };
+                Seccion("Sistema", tSis); Seccion("Audio", tAudio); Seccion("Red", tRed); Seccion("Locuciones", tLoc); Seccion("Fundidos", tFun);
+                Func<TabControl, string, TabPage> Pag = (padre, nom) => { var tp = new TabPage(nom) { AccessibleName = nom }; padre.TabPages.Add(tp); return tp; };
+                Func<TabControl, string, TabControl> SubSeccion = (padre, nom) => { var tp = Pag(padre, nom); var t2 = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = nom }; tp.Controls.Add(t2); return t2; };
+                Action<TabControl, string> Pendiente = (destino, nom) => { var tp = Pag(destino, nom); var fl = Pan(tp); ONota(fl, "Pendiente: esta pestaña ya tiene su lugar en el mapa, pero la función todavía no está en la app. Se completa en una próxima tanda."); };
+                var tEnt = SubSeccion(tAudio, "Entradas");
+                var tSal = SubSeccion(tAudio, "Salidas");
+                var tpDuck = Pag(tAudio, "Ducking");
+                var tProc = SubSeccion(tAudio, "Procesador Ol Producciones");
+                var tGra = SubSeccion(tAudio, "Grabador local");
+                FlowLayoutPanel p = null; TabControl t = null; TabControl tAcc = null; TabPage tpDuck2 = null;
                 Func<string, TabPage> aj = n => tabsX.TabPages.Cast<TabPage>().First(x => x.Text == n);
                 Action<TabControl, string, Control[], bool, bool> traer = (st, nom, cs, primero, envolver) =>
                 {
@@ -296,8 +318,8 @@ namespace OLProducciones.Broadcast
                 {
                 string[] modos = { "Lector de pantalla", "Pitidos", "Ambos" };
                 // Accesibilidad (grupo dentro de Sistema)
-                var tAcc = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Accesibilidad" };
-                var p = SubP(tAcc, "Fin de canción"); OChk(p, "finOn", "Activar aviso de fin de canción", false); ONum(p, "finSeg", "Antelación, en segundos", 1, 60, 5); OCmb(p, "finModo", "Modo de aviso", modos, "Lector de pantalla");
+                tAcc = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Accesibilidad" };
+                p = SubP(tAcc, "Fin de canción"); OChk(p, "finOn", "Activar aviso de fin de canción", false); ONum(p, "finSeg", "Antelación, en segundos", 1, 60, 5); OCmb(p, "finModo", "Modo de aviso", modos, "Lector de pantalla");
                 ONum(p, "finVol", "Volumen de pitidos, porcentaje", 0, 100, 50);
                 p = SubP(tAcc, "Próximo evento"); OChk(p, "evOn", "Activar aviso del próximo evento programado", false); ONum(p, "evVol", "Volumen de pitidos, porcentaje", 0, 100, 50); ONum(p, "evMin", "Antelación del próximo evento, minutos", 0, 59, 0); ONum(p, "evSeg", "Antelación del próximo evento, segundos", 0, 59, 30); ONum(p, "evIMin", "Intervalo de avisos del próximo evento, minutos", 0, 59, 0); ONum(p, "evISeg", "Intervalo de avisos del próximo evento, segundos (0 avisa una sola vez)", 0, 59, 0); OCmb(p, "evModo", "Modo de aviso", modos, "Lector de pantalla");
                 ONota(p, "Avisa antes de cualquier evento de la programación.");
@@ -309,7 +331,9 @@ namespace OLProducciones.Broadcast
                 Action pubVis = () => { int n = GI("pubN", 1); for (int q = 0; q < 4; q++) foreach (var cc in pubCtl[q]) cc.Enabled = q < n; };
                 if (nCtl != null) nCtl.ValueChanged += (o, e) => pubVis(); pubVis();
                 ONota(p, "Los avisos se repiten cada intervalo desde el preaviso hasta que empieza la pauta. Sólo se usan las pautas habilitadas según Pautas por hora.");
-                var tLoc = Sub(Top(tc, "Locuciones"), "Locuciones"); p = SubP(tLoc, "Intros automáticos");
+                } catch (Exception exLoc) { AnotarAjustes("Locuciones", exLoc); }
+                try {
+                p = SubP(tLoc, "Intros automáticos");
                 foreach (var cI in aj("Intros automáticos").Controls.Cast<Control>().ToArray()) { movidos.Add(Tuple.Create(cI, cI.Parent, (Control)p)); p.Controls.Add(cI); }
                 // Presentador automático
                 p = SubP(tLoc, "Presentador automático"); ONota(p, "Locutores grabados que hablan por encima de la música: presentan canciones, mandan mensajes y marcan las pausas. En la lista, Espacio activa o desactiva al locutor elegido y Entrar lo edita.");
@@ -319,7 +343,9 @@ namespace OLProducciones.Broadcast
                 rLoc.Controls.Add(B("&Añadir locutor", (o, e) => LocAdd(dlg))); rLoc.Controls.Add(B("&Editar locutor", (o, e) => LocEdit(dlg))); rLoc.Controls.Add(B("E&liminar locutor", (o, e) => LocDel(dlg)));
                 RefillLoc();
                 // Ducking (grupo dentro de Sistema)
-                var tpDuck2 = Top(tc, "Ducking"); p = Pan(tpDuck2); ONota(p, "Pulsa M para activar o desactivar el atenuador de voz.");
+                } catch (Exception exDuck) { AnotarAjustes("Ducking", exDuck); }
+                try {
+                tpDuck2 = tpDuck; p = Pan(tpDuck2); ONota(p, "Pulsa M para activar o desactivar el atenuador de voz.");
                 OLink(p, "Nivel de la música con atenuador activo, porcentaje", duckPct, 0, 100);
                 ONum(p, "duckManBaja", "Manual: tiempo de bajada, en milisegundos", 20, 5000, 80); ONum(p, "duckManSube", "Manual: tiempo de subida, en milisegundos", 20, 5000, 150);
                 OLinkChk(p, "Activar atenuación automática por voz", voiceChk); OLink(p, "Automática: umbral de voz, en dBFS", voiceDb, -80, 0);
@@ -332,16 +358,20 @@ namespace OLProducciones.Broadcast
                 foreach (var f in eng.Sources.Fuentes) { var er = f as EntradaRemota; if (er == null) continue; var chl = new CheckBox { Text = "Detectar voz en " + er.Nombre, AutoSize = true, Checked = er.Ducking, AccessibleName = "Detectar voz en " + er.Nombre, Margin = new Padding(3, 2, 3, 2) };
                     var erl = er; chl.CheckedChanged += (o, e) => erl.Ducking = chl.Checked; p.Controls.Add(chl); }
                 // Encoders
-                EncodersTab(Top(tc, "Encoders"), dlg);
+                } catch (Exception exEnc) { AnotarAjustes("Encoders", exEnc); }
+                try {
+                EncodersTab(Pag(tRed, "Encoders"), dlg);
                 // Fundidos
-                var t = Sub(Top(tc, "Fundidos"), "Fundidos"); p = SubP(t, "Reproductor principal");
+                } catch (Exception exFun) { AnotarAjustes("Fundidos", exFun); }
+                try {
+                t = tFun; p = SubP(t, "Reproductor principal");
                 OLink(p, "Fundido de entrada, en segundos", mainFi, 0, 20, 1, 0.5m); OLink(p, "Fundido de salida, en segundos", mainFo, 0, 20, 1, 0.5m); OLink(p, "Solapamiento, en segundos", mainOv, 0, 20, 1, 0.5m);
                 OCmb(p, "curva", "Tipo de curva de fundido", new[] { "Lineal", "Equipotencia", "Logarítmica" }, "Lineal");
                 OChk(p, "omitirSil", "Omitir silencios al principio y al final de las pistas", false); ONum(p, "umbralSil", "Umbral de silencio, en dBFS negativos", 20, 90, 50);
                 ONota(p, "Los fundidos cruzados (solapamiento mayor que 0) usan siempre curva de equipotencia, para que el volumen no se hunda ni suba en el cruce; la curva elegida aquí vale para los fundidos de entrada y de salida sin solapamiento.");
                 ONota(p, "Omitir silencios recorta el silencio del principio y del final de cada pista, buscando en los primeros y últimos 30 segundos. Los fundidos por carpeta valen por el nombre de la carpeta de la pista. El Auxiliar tiene sus fundidos en su sección.");
                 OChk(p, "fadeStop", "Fundir la salida al detener la música (baja el volumen en vez de cortar de golpe)", false);
-                p = SubP(t, "Procesador Ol Producciones");
+                p = SubP(tProc, "Sonoridad");
                 OChk(p, "sonor", "Normalizar la sonoridad del aire a menos 14 LUFS, con un solo limitador y sin control automático de ganancia", true);
                 OCmb(p, "sonorLufs", "Objetivo de sonoridad, en LUFS", new[] { "-14 LUFS", "-16 LUFS", "-18 LUFS", "-20 LUFS", "-23 LUFS" }, "-14 LUFS");
                 OCmb(p, "sonorTp", "Pico real máximo, en dBTP", new[] { "-1,5 dBTP", "-1 dBTP", "-2 dBTP", "-3 dBTP" }, "-1,5 dBTP");
@@ -350,7 +380,9 @@ namespace OLProducciones.Broadcast
                 // Detector de silencio: vive dentro de Fundidos y solo vigila las retransmisiones (petición de Ana)
                 traer(t, "Detector de silencio", aj("Detector de silencio").Controls.Cast<Control>().ToArray(), true, false);
                 // Grabador
-                t = Sub(Top(tc, "Grabador Local"), "Grabador Local"); p = SubP(t, "Archivo y formato");
+                } catch (Exception exGra) { AnotarAjustes("Grabador local", exGra); }
+                try {
+                t = tGra; p = SubP(t, "Archivo y formato");
                 p.Controls.Add(new Label { Text = "Carpeta de grabación", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var rf = Row(); var tf = new TextBox { Width = 420, Text = recFolder.Text, AccessibleName = "Carpeta de grabación" }; tf.TextChanged += (o, e) => recFolder.Text = tf.Text; rf.Controls.Add(tf);
                 rf.Controls.Add(B("E&xaminar carpeta", (o, e) => { using (var d = new FolderBrowserDialog()) if (d.ShowDialog(dlg) == DialogResult.OK) tf.Text = d.SelectedPath; })); p.Controls.Add(rf);
                 p.Controls.Add(new Label { Text = "Formato de grabación", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var cf = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Formato de grabación" }; foreach (var x in recFmt.Items) cf.Items.Add(x); cf.SelectedIndex = Math.Max(0, recFmt.SelectedIndex); cf.SelectedIndexChanged += (o, e) => recFmt.SelectedIndex = cf.SelectedIndex; p.Controls.Add(cf);
@@ -365,7 +397,8 @@ namespace OLProducciones.Broadcast
                 OChk(p, "recAuto", "Activar grabación automática", false);
                 ONota(p, "Pendiente: la grabación automática por franjas horarias, sin depender del Planificador, todavía no está en la app. La casilla queda guardada para cuando la función esté lista.");
                 // Entradas: sub-pestañas Micrófonos y Líneas de Entrada, como en las capturas
-                var tEnt = Sub(Top(tc, "Entradas"), "Entradas");
+                } catch (Exception exEnt) { AnotarAjustes("Entradas", exEnt); }
+                try {
                 var tpMi = new TabPage("Micrófonos") { AccessibleName = "Micrófonos" }; tEnt.TabPages.Add(tpMi);
                 var tpER = new TabPage("Líneas de Entrada") { AccessibleName = "Líneas de Entrada" }; tEnt.TabPages.Add(tpER);
                 // Micrófonos: una pestaña por micrófono, campos en el orden de la captura
@@ -439,10 +472,12 @@ namespace OLProducciones.Broadcast
                 ONota(p, "Puedes usar tus propias locuciones: elige tu carpeta y pon en ella un audio por cada hora y minuto, llamado hHHmMM, por ejemplo h07m30 para las 7:30, en mp3, wav, m4a, aac, wma o flac. Si no cambias la carpeta, se usan las voces que trae el programa. La tecla H dice la hora con estas mismas locuciones y el mismo formato de 12 o 24 horas; si no hay archivo para esa hora, la dice el lector de pantalla.");
                 ONota(p, "La locución de las 14:30, por ejemplo, es el archivo h14m30.mp3 de la carpeta. Con formato de 12 horas, las 14:30 usan h02m30.mp3. Suena por el canal de jingles, por encima de la música.");
                 // Preescucha
-                p = Pan(Top(tc, "Preescucha")); OChk(p, "preOn", "Activar dispositivo de preescucha", true); OCmb(p, "preDev", "Dispositivo de preescucha", Dispositivos(false), "Sin dispositivo"); ODes(p, "preVol", "Volumen de preescucha en porcentaje", 0, 100, 50);
+                p = Pan(Pag(tSal, "Preescucha")); OChk(p, "preOn", "Activar dispositivo de preescucha", true); OCmb(p, "preDev", "Dispositivo de preescucha", Dispositivos(false), "Sin dispositivo"); ODes(p, "preVol", "Volumen de preescucha en porcentaje", 0, 100, 50);
                 ONota(p, "Con una pista elegida en la lista de Principal o Auxiliar, pulsa W para preescucharla por este dispositivo, y W otra vez para detener.");
                 // Sistema
-                t = Sub(Top(tc, "Salidas"), "Salidas");
+                } catch (Exception exSal) { AnotarAjustes("Salidas", exSal); }
+                try {
+                t = tSal;
                 { var dp = new TabPage("Dispositivos") { AccessibleName = "Dispositivos" }; t.TabPages.Add(dp); var st = Sub(dp, "Salidas");
                   var top = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, FlowDirection = FlowDirection.LeftToRight, WrapContents = true }; dp.Controls.Add(top);
                   top.Controls.Add(new Label { Text = "Volumen general en porcentaje (flechas)", AutoSize = true, Margin = new Padding(3, 8, 3, 3) }); movidos.Add(Tuple.Create((Control)master, master.Parent, (Control)top)); top.Controls.Add(master);
@@ -459,7 +494,11 @@ namespace OLProducciones.Broadcast
                     OChk(p, "ruta" + q + "_vst", "Incluir VST en " + sal[q], RutaVstDef(q));
                     OChk(p, "soloFx" + q, "Solo efectos en " + sal[q] + ": llevar únicamente delay y reverb, sin la mezcla seca", false);
                 }
-                t = Sub(Top(tc, "Sistema"), "Sistema");
+                // Preescucha va al final, como en la referencia: Dispositivos, Enrutado, Preescucha.
+                try { var pre = t.TabPages.Cast<TabPage>().FirstOrDefault(x => x.Text == "Preescucha"); if (pre != null) { t.TabPages.Remove(pre); t.TabPages.Add(pre); } } catch { }
+                } catch (Exception exSis) { AnotarAjustes("Sistema", exSis); }
+                try {
+                t = tSis;
                 p = SubP(t, "Opciones de inicio y actualización");
                 var voz = new CheckBox { Text = "Avisos hablados por el lector de pantalla", Checked = !cfg.SinVoz, AutoSize = true, AccessibleName = "Avisos hablados por el lector de pantalla" }; voz.CheckedChanged += (o, e) => { cfg.SinVoz = !voz.Checked; cfg.Guardar(); }; p.Controls.Add(voz);
                 { var lec = new Label { AutoSize = true, Margin = new Padding(3, 6, 3, 3), Text = "Lector de pantalla detectado: " + (Voz.Lector.Length > 0 ? Voz.Lector : "ninguno") }; p.Controls.Add(lec);
@@ -511,95 +550,40 @@ namespace OLProducciones.Broadcast
                 { var pPkE = SubP(tVst, "Picos de encoders"); ONota(pPkE, "Sin medidores: solo avisos hablados. La señal que va a los encoders es la misma mezcla de salida, así que estos avisos usan el mismo umbral configurado en Monitor de picos.");
                   OChk(pPkE, "pkEncAv", "Avisar de picos en la señal de los encoders con el lector de pantalla", false); }
                 
-                // ---- Mapa de pestañas igual al de la referencia: trece, en este orden ----
-                Func<string, TabPage> Pagina = nom => { foreach (TabPage x in tc.TabPages) if (x.Text == nom) return x; return null; };
-                Func<string, TabControl> Hijo = nom => { var tp = Pagina(nom); if (tp == null) return null; foreach (Control c0 in tp.Controls) { var tt = c0 as TabControl; if (tt != null) return tt; } return null; };
-                // Pasa todo el contenido de una pestaña de primer nivel a una pestaña dentro de otra, sin perder nada.
-                Action<string, TabControl, string> Mover = (de, destino, final) =>
-                {
-                    var origen = Pagina(de); if (origen == null) return;
-                    var nueva = new TabPage(final) { AccessibleName = final };
-                    var hijos = new System.Collections.Generic.List<Control>(); foreach (Control c0 in origen.Controls) hijos.Add(c0);
-                    origen.Controls.Clear();
-                    foreach (var c0 in hijos) nueva.Controls.Add(c0);
-                    destino.TabPages.Add(nueva);
-                };
-                Action<TabControl, string> Pendiente = (destino, nom) =>
-                {
-                    var tp = new TabPage(nom) { AccessibleName = nom }; var fl = Pan(tp);
-                    ONota(fl, "Pendiente: esta pestaña ya tiene su lugar en el mapa, pero la función todavía no está en la app. Se completa en una próxima tanda.");
-                    destino.TabPages.Add(tp);
-                };
-                var tpAudio = new TabPage("Audio") { AccessibleName = "Audio" }; var tAudio = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Audio" }; tpAudio.Controls.Add(tAudio);
-                var tpRed = new TabPage("Red") { AccessibleName = "Red" }; var tRed = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Red" }; tpRed.Controls.Add(tRed);
-                tc.TabPages.Add(tpAudio); tc.TabPages.Add(tpRed);
-                Mover("Entradas", tAudio, "Entradas");
-                Mover("Salidas", tAudio, "Salidas");
-                Mover("Ducking", tAudio, "Ducking");
-                Mover("Grabador Local", tAudio, "Grabador local");
-                Mover("Encoders", tRed, "Encoders");
-                // La preescucha vive adentro de Salidas, como en la referencia.
-                { var tSal = Hijo("Salidas"); var pre = Pagina("Preescucha");
-                  if (tSal != null && pre != null) { var destinoPre = new TabPage("Preescucha") { AccessibleName = "Preescucha" }; var hijos = new System.Collections.Generic.List<Control>(); foreach (Control c0 in pre.Controls) hijos.Add(c0); pre.Controls.Clear(); foreach (var c0 in hijos) destinoPre.Controls.Add(c0); tSal.TabPages.Add(destinoPre); } }
+                } catch (Exception exMapa) { AnotarAjustes("Mapa de secciones", exMapa); }
+                try {
+                // ---- Red: lo que todavía no está, con su lugar reservado ----
                 Pendiente(tRed, "DNS dinámico");
                 Pendiente(tRed, "Sincronización de hora");
-                // El procesador de Ol Producciones pasa de Fundidos a Audio, como en la referencia.
-                { var tFun = Hijo("Fundidos"); TabPage proc = null;
-                  if (tFun != null) foreach (TabPage x in tFun.TabPages) if (x.Text == "Procesador Ol Producciones") { proc = x; break; }
-                  if (proc != null)
-                  {
-                      tFun.TabPages.Remove(proc); proc.Text = "Procesador Ol Producciones"; proc.AccessibleName = "Procesador Ol Producciones";
-                      // Tres sub-pestañas como en la referencia: Ecualizador, Compresor multibanda y AGC. La sonoridad de siempre queda primero.
-                      var hijoP = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Procesador Ol Producciones" };
-                      var viejos = new System.Collections.Generic.List<Control>(); foreach (Control c0 in proc.Controls) viejos.Add(c0); proc.Controls.Clear();
-                      var tpSon = new TabPage("Sonoridad") { AccessibleName = "Sonoridad" }; foreach (var c0 in viejos) tpSon.Controls.Add(c0); hijoP.TabPages.Add(tpSon);
-                      var tpEq = new TabPage("Ecualizador") { AccessibleName = "Ecualizador" }; hijoP.TabPages.Add(tpEq); var pe = Pan(tpEq);
-                      ONota(pe, "Una sola configuración. Se aplica en las salidas donde active su casilla. Los cambios se oyen al momento; guarda los ajustes para conservarlos.");
-                      OChk(pe, "eqOn", "Activar el Procesador Ol Producciones", false);
-                      ONota(pe, "Realce de bandas y ganancia de salida. Todo en cero de fábrica: no cambia el sonido de antes.");
-                      ONum(pe, "eqGraves", "Realce de graves, en dB", -12, 12, 0); ONum(pe, "eqCuerpo", "Realce de cuerpo, en dB", -12, 12, 0);
-                      ONum(pe, "eqMedios", "Realce de medios, en dB", -12, 12, 0); ONum(pe, "eqAgudos", "Realce de agudos, en dB", -12, 12, 0);
-                      ONum(pe, "eqSalida", "Ganancia de salida, en dB", -12, 12, 0);
-                      ONota(pe, "Un nivel demasiado alto puede saturar la salida digital.");
-                      OChk(pe, "eqPre", "Aplicar el Procesador Ol Producciones a la preescucha independiente", false);
-                      var tpCo = new TabPage("Compresor multibanda") { AccessibleName = "Compresor multibanda" }; hijoP.TabPages.Add(tpCo); var pc = Pan(tpCo);
-                      ONota(pc, "El umbral indica a partir de qué nivel comprime cada banda. La relación 1 a 1 no comprime. El realce está en Ecualizador. Los cambios se guardan solos.");
-                      OChk(pc, "compOn", "Activar el compresor multibanda", false);
-                      string[] bandas = { "Graves", "Cuerpo", "Medios", "Agudos" }; int[] umb2 = { 14, 16, 18, 20 };
-                      for (int b3 = 0; b3 < 4; b3++) { ONum(pc, "compThr" + b3, bandas[b3] + ": umbral, en dBFS negativos", 0, 60, umb2[b3]); ONum(pc, "compRel" + b3, bandas[b3] + ": relación en décimas, 10 es 1 a 1 y 40 es 4 a 1", 10, 200, 10); }
-                      ONota(pc, "Guardado automático.");
-                      var tpAg = new TabPage("AGC") { AccessibleName = "AGC" }; hijoP.TabPages.Add(tpAg); var pa = Pan(tpAg);
-                      ONota(pa, "Nivela el volumen del programa hacia el objetivo, antes del procesador. Apagado de fábrica: con el procesador encendido deshace la sonoridad de menos 14 LUFS.");
-                      OChk(pa, "agcOn", "Activar AGC", false);
-                      ONum(pa, "agcObj", "Nivel objetivo, en dBFS negativos", 0, 40, 18); ONum(pa, "agcMax", "Realce máximo, en dB", 0, 24, 12); ONum(pa, "agcResp", "Tiempo de respuesta, en segundos", 1, 20, 3);
-                      OChk(pa, "agcPre", "Aplicar AGC a la preescucha independiente", false);
-                      pa.Controls.Add(B("&Guardar ajustes de AGC", (o, e) => { ApplyAll(); cfg.Guardar(); Aviso("Ajustes de AGC guardados.", true); }));
-                      proc.Controls.Add(hijoP); tAudio.TabPages.Add(proc);
-                  }
-                  else Pendiente(tAudio, "Procesador Ol Producciones"); }
-                // Idioma y Planificador son de segundo nivel bajo Sistema, como en la referencia.
-                { var tSis = Hijo("Sistema");
-                  if (tSis != null)
-                  {
-                      foreach (var nm2 in new[] { "Idioma" }) { var x = Pagina(nm2); if (x == null) continue; tc.TabPages.Remove(x); x.Text = nm2; tSis.TabPages.Add(x); }
-                      string[] ordenS = { "Opciones de inicio y actualización", "Idioma", "Reproductores", "Rendimiento y estabilidad", "Registros", "Accesibilidad", "Plugins VST" };
-                      Func<string, TabPage> PS = nom => { foreach (TabPage x in tSis.TabPages) if (x.Text == nom) return x; return null; };
-                      for (int i = 0; i < ordenS.Length; i++) { var x = PS(ordenS[i]); if (x != null) { tSis.TabPages.Remove(x); tSis.TabPages.Insert(Math.Min(i, tSis.TabPages.Count), x); } }
-                  } }
-                // La pestaña Sistema muestra lo mismo que la referencia: arranque, canal de desarrollo, actualizaciones y copias de seguridad.
-                { var sis = Pagina("Sistema"); if (sis != null) { var fl = Pan(sis);
-                    var wc2 = new CheckBox { Text = "Iniciar automáticamente con Windows", AutoSize = true, Checked = GB("conWindows", false), AccessibleName = "Iniciar automáticamente con Windows", Margin = new Padding(3, 8, 3, 3) };
-                    wc2.CheckedChanged += (o, e) => { S("conWindows", wc2.Checked ? "1" : "0"); try { using (var rk = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { if (wc2.Checked) rk.SetValue("OlProduccionesBroadcast", "\"" + Application.ExecutablePath + "\""); else rk.DeleteValue("OlProduccionesBroadcast", false); } } catch { Aviso("No se pudo cambiar el inicio con Windows.", true); } };
-                    fl.Controls.Add(wc2);
-                    OChk(fl, "iniciarMin", "Iniciar el programa minimizado", false);
-                    var cdv = new CheckBox { Text = "Activar canal de desarrollo (usuarios avanzados)", AutoSize = true, Checked = cfg.CanalDesarrollo, AccessibleName = "Activar canal de desarrollo (usuarios avanzados)", Margin = new Padding(3, 8, 3, 3) };
-                    cdv.CheckedChanged += (o, e) => { cfg.CanalDesarrollo = cdv.Checked; Actualizador.Desarrollo = cdv.Checked; cfg.Guardar(); }; fl.Controls.Add(cdv);
-                    ONota(fl, "Búsqueda automática de actualizaciones cada " + (cfg.UpdMin <= 0 ? "nada: solo a mano" : cfg.UpdMin >= 1440 ? "24 horas" : cfg.UpdMin >= 60 ? (cfg.UpdMin / 60) + " horas" : cfg.UpdMin + " minutos") + ". Se cambia en Opciones de inicio y actualización.");
-                    fl.Controls.Add(B("Crear copia de seguridad...", (o, e) => CopiaSeg(dlg, true)));
-                    fl.Controls.Add(B("Restaurar copia de seguridad...", (o, e) => CopiaSeg(dlg, false)));
-                } }
+                // ---- Procesador: Ecualizador, Compresor multibanda y AGC, como en la referencia ----
+                { var tpEq = new TabPage("Ecualizador") { AccessibleName = "Ecualizador" }; tProc.TabPages.Add(tpEq); var pe = Pan(tpEq);
+                  ONota(pe, "Una sola configuración. Se aplica en las salidas donde active su casilla. Los cambios se oyen al momento; guarda los ajustes para conservarlos.");
+                  OChk(pe, "eqOn", "Activar el Procesador Ol Producciones", false);
+                  ONota(pe, "Realce de bandas y ganancia de salida. Todo en cero de fábrica: no cambia el sonido de antes.");
+                  ONum(pe, "eqGraves", "Realce de graves, en dB", -12, 12, 0); ONum(pe, "eqCuerpo", "Realce de cuerpo, en dB", -12, 12, 0);
+                  ONum(pe, "eqMedios", "Realce de medios, en dB", -12, 12, 0); ONum(pe, "eqAgudos", "Realce de agudos, en dB", -12, 12, 0);
+                  ONum(pe, "eqSalida", "Ganancia de salida, en dB", -12, 12, 0);
+                  ONota(pe, "Un nivel demasiado alto puede saturar la salida digital.");
+                  OChk(pe, "eqPre", "Aplicar el Procesador Ol Producciones a la preescucha independiente", false);
+                  var tpCo = new TabPage("Compresor multibanda") { AccessibleName = "Compresor multibanda" }; tProc.TabPages.Add(tpCo); var pc = Pan(tpCo);
+                  ONota(pc, "El umbral indica a partir de qué nivel comprime cada banda. La relación 1 a 1 no comprime. El realce está en Ecualizador. Los cambios se guardan solos.");
+                  OChk(pc, "compOn", "Activar el compresor multibanda", false);
+                  string[] bandas = { "Graves", "Cuerpo", "Medios", "Agudos" }; int[] umb2 = { 14, 16, 18, 20 };
+                  for (int b3 = 0; b3 < 4; b3++) { ONum(pc, "compThr" + b3, bandas[b3] + ": umbral, en dBFS negativos", 0, 60, umb2[b3]); ONum(pc, "compRel" + b3, bandas[b3] + ": relación en décimas, 10 es 1 a 1 y 40 es 4 a 1", 10, 200, 10); }
+                  ONota(pc, "Guardado automático.");
+                  var tpAg = new TabPage("AGC") { AccessibleName = "AGC" }; tProc.TabPages.Add(tpAg); var pa = Pan(tpAg);
+                  ONota(pa, "Nivela el volumen del programa hacia el objetivo, antes del procesador. Apagado de fábrica: con el procesador encendido deshace la sonoridad de menos 14 LUFS.");
+                  OChk(pa, "agcOn", "Activar AGC", false);
+                  ONum(pa, "agcObj", "Nivel objetivo, en dBFS negativos", 0, 40, 18); ONum(pa, "agcMax", "Realce máximo, en dB", 0, 24, 12); ONum(pa, "agcResp", "Tiempo de respuesta, en segundos", 1, 20, 3);
+                  OChk(pa, "agcPre", "Aplicar AGC a la preescucha independiente", false);
+                  pa.Controls.Add(B("&Guardar ajustes de AGC", (o, e) => { ApplyAll(); cfg.Guardar(); Aviso("Ajustes de AGC guardados.", true); })); }
+                // ---- Sistema: orden de las sub-pestañas, sin sacar ninguna ----
+                { string[] ordenS = { "Opciones de inicio y actualización", "Idioma", "Reproductores", "Rendimiento y estabilidad", "Registros", "Accesibilidad", "Plugins VST" };
+                  Func<string, TabPage> PS = nom => { foreach (TabPage x in tSis.TabPages) if (x.Text == nom) return x; return null; };
+                  try { for (int i = 0; i < ordenS.Length; i++) { var x = PS(ordenS[i]); if (x != null) { tSis.TabPages.Remove(x); tSis.TabPages.Insert(Math.Min(i, tSis.TabPages.Count), x); } } }
+                  catch (Exception exOS) { AnotarAjustes("Orden de Sistema", exOS); } }
                 // Locuciones: mismo orden y mismos nombres que la referencia; lo que no tenemos queda marcado.
-                { var tL = Hijo("Locuciones");
+                { var tL = tLoc;
                   if (tL != null)
                   {
                       Func<string, TabPage> PL = nom => { foreach (TabPage x in tL.TabPages) if (x.Text == nom) return x; return null; };
@@ -638,7 +622,6 @@ namespace OLProducciones.Broadcast
                   } }
                 // Orden final de las trece.
                 // Lo que no esté en la lista (restos de la estructura vieja) se quita.
-                foreach (var vq in new[] { "Entradas", "Salidas", "Ducking", "Grabador Local", "Encoders", "Preescucha", "Planificador" }) { var x = Pagina(vq); if (x != null) tc.TabPages.Remove(x); }
                 }
                 catch (Exception exAjustes) { AnotarAjustes(exAjustes); }
                 var cerrar = new Panel { Dock = DockStyle.Bottom, Height = 56 };
@@ -651,20 +634,21 @@ namespace OLProducciones.Broadcast
                 Action<string, Control[]> nueva = (nom, cs) => { var tp = new TabPage(nom) { AccessibleName = nom }; foreach (var c in cs) { tp.Controls.Add(c); } propios.Add(tp); tc.TabPages.Add(tp); };
                                                 // Las pestañas de la ventana principal se apartan mientras la configuración está abierta, sin mostrarse acá.
                                                 foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().Where(x => x.Text != "Intros automáticos" && x.Text != "Entradas remotas" && x.Text != "Micrófonos" && x.Text != "Salidas de audio" && x.Text != "Grabación" && x.Text != "Registro" && x.Text != "Detector de silencio").ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); }
-                // Orden final: las cinco secciones de primer nivel, siempre, sin vaciar el juego de pestañas.
-                { string[] ordenFijo = { "Sistema", "Audio", "Red", "Locuciones", "Fundidos" }; int posF = 0;
+                // Las cinco secciones ya se crearon en orden al principio de esta ventana: acá solo se comprueba que estén, sin sacar ninguna.
+                { string[] ordenFijo = { "Sistema", "Audio", "Red", "Locuciones", "Fundidos" };
                   foreach (var nf in ordenFijo)
-                  {
-                      var tpf = tc.TabPages.Cast<TabPage>().FirstOrDefault(x => x.Text == nf);
-                      if (tpf == null) { tpf = new TabPage(nf) { AccessibleName = nf }; ONota(Pan(tpf), "Esta sección no se pudo cargar en esta apertura. Queda anotado en errores.log."); tc.TabPages.Add(tpf); }
-                      tc.TabPages.Remove(tpf); tc.TabPages.Insert(Math.Min(posF, tc.TabPages.Count), tpf); posF++;
-                  } }
+                      if (!tc.TabPages.Cast<TabPage>().Any(x => x.Text == nf))
+                      {
+                          AnotarAjustes(nf, new Exception("La sección no llegó a crearse y se agregó vacía."));
+                          var tpf = new TabPage(nf) { AccessibleName = nf }; ONota(Pan(tpf), "Esta sección no se pudo cargar en esta apertura. Queda anotado en errores.log."); tc.TabPages.Add(tpf);
+                      } }
                 cfgTc = tc;
                 dlg.FormClosing += (o, e) => { AplicarSalidas(); cfgTc = null; foreach (var m in movidos) { m.Item3.Controls.Remove(m.Item1); if (m.Item2 != null) m.Item2.Controls.Add(m.Item1); } foreach (var tp in propios) { tc.TabPages.Remove(tp); tp.Controls.Clear(); } foreach (var tp in ajenas) { tc.TabPages.Remove(tp); tabsX.TabPages.Add(tp); } };
                 dlg.Controls.Add(tc); dlg.Controls.Add(cerrar);
                 dlg.KeyDown += (o, e) => { if (e.Control && e.KeyCode == Keys.K) { e.SuppressKeyPress = true; OpenPisadores(); } };
                 { var nombres = new List<string>(); foreach (TabPage tp in tc.TabPages) nombres.Add(tp.Text);
-                  Aviso("Configuración, " + nombres.Count + " secciones: " + string.Join(", ", nombres.ToArray()) + ". Primera: " + tc.TabPages[0].Text + ". Con Control más Av Pág y Re Pág cambias de sección.", true); }
+                  var faltan = new List<string>(); foreach (var nf in new[] { "Sistema", "Audio", "Red", "Locuciones", "Fundidos" }) if (!nombres.Contains(nf)) faltan.Add(nf);
+                  Aviso("Configuración, " + nombres.Count + " secciones: " + string.Join(", ", nombres.ToArray()) + (faltan.Count > 0 ? ". Faltan: " + string.Join(", ", faltan.ToArray()) : "") + ". Primera: " + tc.TabPages[0].Text + ". Con Control más Av Pág y Re Pág cambias de sección.", true); }
                 dlg.Shown += (o, e) => { if (selTab != null) foreach (TabPage tp in tc.TabPages) if (tp.Text == selTab) tc.SelectedTab = tp; tc.Focus(); };
                 var res = dlg.ShowDialog(this);
                 if (res != DialogResult.OK && copia != null)
