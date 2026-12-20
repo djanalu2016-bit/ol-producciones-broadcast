@@ -567,6 +567,7 @@ namespace OLProducciones.Broadcast
                   pPkE.Controls.Add(cmbPkE);
                   Func<string, Label> lect = nom => { pPkE.Controls.Add(new Label { Text = nom, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var v = new Label { Text = "Sin dato", AutoSize = true, AccessibleName = nom, MinimumSize = new Size(220, 20) }; pPkE.Controls.Add(v); return v; };
                   var lEst = lect("Estado del encoder:");
+                  var lRuta = lect("Ruta de audio:");
                   var lPkIn = lect("Pico PCM antes de codificar:");
                   var lPkOut = lect("Pico del audio transmitido decodificado:");
                   var lPkMax = lect("Pico máximo transmitido:");
@@ -577,8 +578,13 @@ namespace OLProducciones.Broadcast
                       try
                       {
                           int iE = cmbPkE.SelectedIndex - 1;
-                          if (iE >= 0 && iE < cfg.Encoders.Count) { var cE = cfg.Encoders[iE]; lEst.Text = (EncOnline(cE) ? "En línea" : "Desconectado") + ", " + cE.Tipo; }
-                          else lEst.Text = "Salida general de la emisión";
+                          if (iE >= 0 && iE < cfg.Encoders.Count)
+                          {
+                              var cE = cfg.Encoders[iE];
+                              lEst.Text = (EncOnline(cE) ? "En línea" : "Desconectado") + ", " + cE.Tipo;
+                              lRuta.Text = cE.Dsp ? "Procesada: pasa por el Procesador Ol Producciones" : "Sin procesar: va directo de la mezcla";
+                          }
+                          else { lEst.Text = "Salida general de la emisión"; lRuta.Text = "Depende de cada encoder"; }
                           lPkIn.Text = dbTxt(eng.PkIn);
                           lPkOut.Text = "No se puede medir desde el programa";
                           lPkMax.Text = dbTxt(eng.PkMax);
@@ -588,7 +594,7 @@ namespace OLProducciones.Broadcast
                   };
                   var rbPk = Row();
                   rbPk.Controls.Add(B("&Restablecer picos del encoder", (o, e) => { eng.ResetPicos(); leerPk(); Aviso("Picos del encoder restablecidos.", true); }));
-                  rbPk.Controls.Add(B("Consultar &niveles con el lector de pantalla", (o, e) => { leerPk(); Aviso("Encoder: " + lEst.Text + ". Pico PCM antes de codificar: " + lPkIn.Text + ". Pico máximo transmitido: " + lPkMax.Text + ". Bloques saturados: " + lSat.Text + ".", true); }));
+                  rbPk.Controls.Add(B("Consultar &niveles con el lector de pantalla", (o, e) => { leerPk(); Aviso("Encoder: " + lEst.Text + ". Ruta de audio: " + lRuta.Text + ". Pico PCM antes de codificar: " + lPkIn.Text + ". Pico máximo transmitido: " + lPkMax.Text + ". Bloques saturados: " + lSat.Text + ".", true); }));
                   pPkE.Controls.Add(rbPk);
                   OChk(pPkE, "pkEncAv", "Avisar de picos en la señal de los encoders con el lector de pantalla", false);
                   ONota(pPkE, "El pico del audio transmitido decodificado no se puede medir desde acá, porque habría que decodificar la señal que ya salió. Las otras tres son medidas reales de la salida. Los avisos hablados usan el mismo umbral que Monitor de picos.");
