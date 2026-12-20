@@ -35,15 +35,22 @@ namespace OLProducciones.Broadcast
             eng.AutoLevel = GI("duckAutoNivel", 30) / 100f;
             eng.FallM = Coef(GI("duckManBaja", 80)); eng.RiseM = Coef(GI("duckManSube", 150));
             eng.FallA = Coef(GI("duckAutoBaja", 100)); eng.RiseA = Coef(GI("duckAutoSube", 500));
+            eng.DuckHoldMs = GI("duckVozRet", 1500); eng.PresBaja = Coef(GI("duckPresBaja", 1000)); eng.PresSube = Coef(GI("duckPresSube", 2000));
             for (int q = 0; q < 4; q++) { eng.Mics[q].Pre = (float)Math.Pow(10, GI("mic" + (q + 1) + "Pre", 0) / 20.0); eng.Sources.PreLinea[q] = (float)Math.Pow(10, GI("lin" + (q + 1) + "Pre", 0) / 20.0); eng.EncExcl[q] = !GB("mic" + (q + 1) + "Enc", true); eng.EncExcl[4 + q] = !GB("lin" + (q + 1) + "Enc", true); if (q == 0) { eng.EncExcl[8] = !GB("encDel", true); eng.EncExcl[9] = !GB("encRev", true); } var mq = eng.Mics[q]; string P = "mic" + (q + 1); mq.DspOn = GB(P + "Dsp", true); mq.GateOn = GB(P + "GateOn", false); mq.GateThr = -GI(P + "GateThr", 45); mq.GateRel = GI(P + "GateRel", 200);
-                mq.DelOn = GB(P + "DelOn", false); mq.AjustarEco(GI(P + "DelMs", 300)); mq.DelFb = GI(P + "DelFb", 30) / 100f; mq.DelMix = GI(P + "DelMix", 30) / 100f; mq.RevOn = GB(P + "RevOn", false); mq.RevSize = GI(P + "RevSize", 50) / 100f; mq.RevMix = GI(P + "RevMix", 25) / 100f;
+                mq.DelOn = GB(P + "DelOn", false); mq.AjustarEco(GI(P + "DelMsL", GI(P + "DelMs", 300)), GI(P + "DelMsR", GI(P + "DelMs", 300))); mq.DelFb = GI(P + "DelFb", 30) / 100f; mq.DelMix = GI(P + "DelMix", 30) / 100f; mq.RevOn = GB(P + "RevOn", false); mq.RevSize = GI(P + "RevSize", 50) / 100f; mq.RevMix = GI(P + "RevMix", 25) / 100f;
                 mq.ChoOn = GB(P + "ChoOn", false); mq.ChoVel = GI(P + "ChoVel", 8) / 10f; mq.ChoProf = GI(P + "ChoProf", 10); mq.ChoMix = GI(P + "ChoMix", 30) / 100f; mq.FlaOn = GB(P + "FlaOn", false); mq.FlaVel = GI(P + "FlaVel", 5) / 10f; mq.FlaProf = GI(P + "FlaProf", 3); mq.FlaFb = GI(P + "FlaFb", 40) / 100f; mq.FlaMix = GI(P + "FlaMix", 40) / 100f;
+                mq.GateAtt = GI(P + "GateAtt", 3); mq.GateHold = GI(P + "GateHold", 0); mq.GateRed = -GI(P + "GateRed", 80);
+                mq.ChoAncho = GI(P + "ChoAncho", 0); mq.FlaAncho = GI(P + "FlaAncho", 0);
+                mq.RevPre = GI(P + "RevPre", 0); mq.RevDecay = GI(P + "RevDecay", 0); mq.RevDamp = GI(P + "RevDamp", 25) / 100f; mq.RevAncho = GI(P + "RevAncho", 0) / 100f;
                 for (int k = 0; k < 10; k++) eng.Ruta[q, k] = !GB("ruta" + q + "_" + k, RutaDef(q, k)); }
             for (int q = 0; q < 4; q++)
             {
                 var fx = eng.Sources.Fx[q]; string P = "lin" + (q + 1); fx.DspOn = GB(P + "Dsp", false); fx.GateOn = GB(P + "GateOn", false); fx.GateThr = -GI(P + "GateThr", 45); fx.GateRel = GI(P + "GateRel", 200);
-                fx.DelOn = GB(P + "DelOn", false); fx.AjustarEco(GI(P + "DelMs", 300)); fx.DelFb = GI(P + "DelFb", 30) / 100f; fx.DelMix = GI(P + "DelMix", 30) / 100f; fx.RevOn = GB(P + "RevOn", false); fx.RevSize = GI(P + "RevSize", 50) / 100f; fx.RevMix = GI(P + "RevMix", 25) / 100f;
+                fx.DelOn = GB(P + "DelOn", false); fx.AjustarEco(GI(P + "DelMsL", GI(P + "DelMs", 300)), GI(P + "DelMsR", GI(P + "DelMs", 300))); fx.DelFb = GI(P + "DelFb", 30) / 100f; fx.DelMix = GI(P + "DelMix", 30) / 100f; fx.RevOn = GB(P + "RevOn", false); fx.RevSize = GI(P + "RevSize", 50) / 100f; fx.RevMix = GI(P + "RevMix", 25) / 100f;
                 fx.ChoOn = GB(P + "ChoOn", false); fx.ChoVel = GI(P + "ChoVel", 8) / 10f; fx.ChoProf = GI(P + "ChoProf", 10); fx.ChoMix = GI(P + "ChoMix", 30) / 100f; fx.FlaOn = GB(P + "FlaOn", false); fx.FlaVel = GI(P + "FlaVel", 5) / 10f; fx.FlaProf = GI(P + "FlaProf", 3); fx.FlaFb = GI(P + "FlaFb", 40) / 100f; fx.FlaMix = GI(P + "FlaMix", 40) / 100f;
+                fx.GateAtt = GI(P + "GateAtt", 3); fx.GateHold = GI(P + "GateHold", 0); fx.GateRed = -GI(P + "GateRed", 80);
+                fx.ChoAncho = GI(P + "ChoAncho", 0); fx.FlaAncho = GI(P + "FlaAncho", 0);
+                fx.RevPre = GI(P + "RevPre", 0); fx.RevDecay = GI(P + "RevDecay", 0); fx.RevDamp = GI(P + "RevDamp", 25) / 100f; fx.RevAncho = GI(P + "RevAncho", 0) / 100f;
                 eng.Sources.GainLinea[q] = GI(P + "Gan", 100) / 100f;
                             }
             string modo = G("tonosModo", "DTMF"); if (eng.tapD != null) { eng.tapD.On = modo != "MF"; eng.tapM.On = modo != "DTMF"; }
@@ -302,6 +309,8 @@ namespace OLProducciones.Broadcast
                 OLinkChk(p, "Activar atenuación automática por voz", voiceChk); OLink(p, "Automática: umbral de voz, en dBFS", voiceDb, -80, 0);
                 OLinkChk(p, "Bajar la música mientras el micrófono está al aire", duckMic);
                 ONum(p, "duckAutoNivel", "Automática: nivel de la música, porcentaje", 0, 100, 30); ONum(p, "duckAutoBaja", "Automática: tiempo de bajada, en milisegundos", 20, 5000, 100); ONum(p, "duckAutoSube", "Automática: tiempo de subida, en milisegundos", 20, 5000, 500);
+                ONum(p, "duckVozRet", "Por voz: retención, en milisegundos (cuánto sigue baja la música después de que se calla la voz)", 0, 5000, 1500);
+                ONum(p, "duckPresBaja", "Por presentador: tiempo de bajada, en milisegundos", 20, 5000, 1000); ONum(p, "duckPresSube", "Por presentador: tiempo de subida, en milisegundos", 20, 5000, 2000);
                 ONota(p, "Detectar voz por micrófono o línea: por ahora el atenuador escucha los micrófonos abiertos y las entradas remotas que tengan marcada la opción de bajar la música.");
                 // Encoders
                 EncodersTab(Top(tc, "Encoders"), dlg);
@@ -458,6 +467,13 @@ namespace OLProducciones.Broadcast
                   ONota(pReg, "Los errores internos siempre se anotan, aunque desmarques todo.");
                   foreach (var c0 in aj("Registro").Controls.Cast<Control>().ToArray()) { movidos.Add(Tuple.Create(c0, c0.Parent, (Control)pReg)); pReg.Controls.Add(c0); } }
                 var pAcc = new TabPage("Accesibilidad") { AccessibleName = "Accesibilidad" }; pAcc.Controls.Add(tAcc); t.TabPages.Add(pAcc);
+                // Idioma: por ahora solo español, dicho con claridad, sin inventar traducciones.
+                { var pIdi = new TabPage("Idioma") { AccessibleName = "Idioma" }; var pi = Pan(pIdi);
+                  pi.Controls.Add(new Label { Text = "Idioma", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                  var cmbIdi = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 320, AccessibleName = "Idioma" }; cmbIdi.Items.Add("Español"); cmbIdi.SelectedIndex = 0; pi.Controls.Add(cmbIdi);
+                  ONota(pi, "El idioma se aplica al volver a abrir el perfil.");
+                  ONota(pi, "Traducción en curso. Algunos apartados y avisos siguen en español. No cambia tus pistas, horarios ni el audio de emisión.");
+                  t.TabPages.Add(pIdi); }
                 var pVstHost = new TabPage("Plugins VST") { AccessibleName = "Plugins VST" }; var tVst = Sub(pVstHost, "Plugins VST"); t.TabPages.Add(pVstHost);
                 tVst.TabPages.Add(VstPage());
                 { var pPuente = SubP(tVst, "Puente VST"); ONota(pPuente, "Este programa es de 64 bits y carga directamente plugins VST2 de 64 bits (archivos .dll), sin necesidad de puente. Los plugins de 32 bits y los VST3 todavía no son compatibles."); }
@@ -468,6 +484,83 @@ namespace OLProducciones.Broadcast
                 { var pPkE = SubP(tVst, "Picos de encoders"); ONota(pPkE, "Sin medidores: solo avisos hablados. La señal que va a los encoders es la misma mezcla de salida, así que estos avisos usan el mismo umbral configurado en Monitor de picos.");
                   OChk(pPkE, "pkEncAv", "Avisar de picos en la señal de los encoders con el lector de pantalla", false); }
                 
+                // ---- Mapa de pestañas igual al de la referencia: trece, en este orden ----
+                Func<string, TabPage> Pagina = nom => { foreach (TabPage x in tc.TabPages) if (x.Text == nom) return x; return null; };
+                Func<string, TabControl> Hijo = nom => { var tp = Pagina(nom); if (tp == null) return null; foreach (Control c0 in tp.Controls) { var tt = c0 as TabControl; if (tt != null) return tt; } return null; };
+                // Pasa todo el contenido de una pestaña de primer nivel a una pestaña dentro de otra, sin perder nada.
+                Action<string, TabControl, string> Mover = (de, destino, final) =>
+                {
+                    var origen = Pagina(de); if (origen == null) return;
+                    var nueva = new TabPage(final) { AccessibleName = final };
+                    var hijos = new System.Collections.Generic.List<Control>(); foreach (Control c0 in origen.Controls) hijos.Add(c0);
+                    origen.Controls.Clear();
+                    foreach (var c0 in hijos) nueva.Controls.Add(c0);
+                    destino.TabPages.Add(nueva);
+                };
+                Action<TabControl, string> Pendiente = (destino, nom) =>
+                {
+                    var tp = new TabPage(nom) { AccessibleName = nom }; var fl = Pan(tp);
+                    ONota(fl, "Pendiente: esta pestaña ya tiene su lugar en el mapa, pero la función todavía no está en la app. Se completa en una próxima tanda.");
+                    destino.TabPages.Add(tp);
+                };
+                var tpAudio = new TabPage("Audio") { AccessibleName = "Audio" }; var tAudio = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Audio" }; tpAudio.Controls.Add(tAudio);
+                var tpRed = new TabPage("Red") { AccessibleName = "Red" }; var tRed = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Red" }; tpRed.Controls.Add(tRed);
+                tc.TabPages.Add(tpAudio); tc.TabPages.Add(tpRed);
+                Mover("Entradas", tAudio, "Entradas");
+                Mover("Salidas", tAudio, "Salidas");
+                Mover("Ducking", tAudio, "Ducking");
+                Mover("Grabador Local", tAudio, "Grabador local");
+                Mover("Encoders", tRed, "Encoders");
+                // La preescucha vive adentro de Salidas, como en la referencia.
+                { var tSal = Hijo("Salidas"); var pre = Pagina("Preescucha");
+                  if (tSal != null && pre != null) { var destinoPre = new TabPage("Preescucha") { AccessibleName = "Preescucha" }; var hijos = new System.Collections.Generic.List<Control>(); foreach (Control c0 in pre.Controls) hijos.Add(c0); pre.Controls.Clear(); foreach (var c0 in hijos) destinoPre.Controls.Add(c0); tSal.TabPages.Add(destinoPre); } }
+                Pendiente(tRed, "DNS dinámico");
+                Pendiente(tRed, "Sincronización de hora");
+                // El procesador de Ol Producciones pasa de Fundidos a Audio, como en la referencia.
+                { var tFun = Hijo("Fundidos"); TabPage proc = null;
+                  if (tFun != null) foreach (TabPage x in tFun.TabPages) if (x.Text == "Procesador Ol Producciones") { proc = x; break; }
+                  if (proc != null) { tFun.TabPages.Remove(proc); proc.Text = "Procesador Ol Producciones"; proc.AccessibleName = "Procesador Ol Producciones"; tAudio.TabPages.Add(proc); }
+                  else Pendiente(tAudio, "Procesador Ol Producciones"); }
+                // Idioma y Planificador son de segundo nivel bajo Sistema, como en la referencia.
+                { var tSis = Hijo("Sistema");
+                  if (tSis != null)
+                  {
+                      foreach (var nm2 in new[] { "Idioma", "Planificador" }) { var x = Pagina(nm2); if (x == null) continue; tc.TabPages.Remove(x); x.Text = nm2; tSis.TabPages.Add(x); }
+                      string[] ordenS = { "Opciones de inicio y actualización", "Idioma", "Reproductores", "Planificador", "Rendimiento y estabilidad", "Registros", "Accesibilidad", "Plugins VST" };
+                      Func<string, TabPage> PS = nom => { foreach (TabPage x in tSis.TabPages) if (x.Text == nom) return x; return null; };
+                      for (int i = 0; i < ordenS.Length; i++) { var x = PS(ordenS[i]); if (x != null) { tSis.TabPages.Remove(x); tSis.TabPages.Insert(Math.Min(i, tSis.TabPages.Count), x); } }
+                  } }
+                // La pestaña Sistema muestra lo mismo que la referencia: arranque, canal de desarrollo, actualizaciones y copias de seguridad.
+                { var sis = Pagina("Sistema"); if (sis != null) { var fl = Pan(sis);
+                    var wc2 = new CheckBox { Text = "Iniciar automáticamente con Windows", AutoSize = true, Checked = GB("conWindows", false), AccessibleName = "Iniciar automáticamente con Windows", Margin = new Padding(3, 8, 3, 3) };
+                    wc2.CheckedChanged += (o, e) => { S("conWindows", wc2.Checked ? "1" : "0"); try { using (var rk = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { if (wc2.Checked) rk.SetValue("OlProduccionesBroadcast", "\"" + Application.ExecutablePath + "\""); else rk.DeleteValue("OlProduccionesBroadcast", false); } } catch { Aviso("No se pudo cambiar el inicio con Windows.", true); } };
+                    fl.Controls.Add(wc2);
+                    OChk(fl, "iniciarMin", "Iniciar el programa minimizado", false);
+                    var cdv = new CheckBox { Text = "Activar canal de desarrollo (usuarios avanzados)", AutoSize = true, Checked = cfg.CanalDesarrollo, AccessibleName = "Activar canal de desarrollo (usuarios avanzados)", Margin = new Padding(3, 8, 3, 3) };
+                    cdv.CheckedChanged += (o, e) => { cfg.CanalDesarrollo = cdv.Checked; Actualizador.Desarrollo = cdv.Checked; cfg.Guardar(); }; fl.Controls.Add(cdv);
+                    ONota(fl, "Búsqueda automática de actualizaciones cada " + (cfg.UpdMin <= 0 ? "nada: solo a mano" : cfg.UpdMin >= 1440 ? "24 horas" : cfg.UpdMin >= 60 ? (cfg.UpdMin / 60) + " horas" : cfg.UpdMin + " minutos") + ". Se cambia en Opciones de inicio y actualización.");
+                    fl.Controls.Add(B("Crear copia de seguridad...", (o, e) => CopiaSeg(dlg, true)));
+                    fl.Controls.Add(B("Restaurar copia de seguridad...", (o, e) => CopiaSeg(dlg, false)));
+                } }
+                { var tpPlan = new TabPage("Planificador") { AccessibleName = "Planificador" };
+                  var panPlan = PanelPlanificador(dlg, false); tpPlan.Controls.Add(panPlan); tc.TabPages.Add(tpPlan);
+                  // Al cerrar Ajustes, los controles compartidos vuelven a la ventana principal.
+                  dlg.FormClosed += (o, e) => { if (ctlPlan != null) panPlan.Controls.Remove(ctlPlan); if (ctlPlanOpc != null) panPlan.Controls.Remove(ctlPlanOpc); }; }
+                // Locuciones: mismo orden y mismos nombres que la referencia; lo que no tenemos queda marcado.
+                { var tL = Hijo("Locuciones");
+                  if (tL != null)
+                  {
+                      Func<string, TabPage> PL = nom => { foreach (TabPage x in tL.TabPages) if (x.Text == nom) return x; return null; };
+                      var intro = PL("Intros automáticos"); if (intro != null) { intro.Text = "Auto intros"; intro.AccessibleName = "Auto intros"; }
+                      string[] ordenL = { "Locuciones horarias", "Toks horarios", "Presentador automático", "Pisadores automáticos", "Publicidad", "Informativo", "Promos", "Programas enlatados", "Auto intros" };
+                      foreach (var nl in new[] { "Pisadores automáticos", "Publicidad", "Informativo", "Promos", "Programas enlatados" }) if (PL(nl) == null) Pendiente(tL, nl);
+                      for (int i = 0; i < ordenL.Length; i++) { var x = PL(ordenL[i]); if (x != null) { tL.TabPages.Remove(x); tL.TabPages.Insert(Math.Min(i, tL.TabPages.Count), x); } }
+                  } }
+                // Orden final de las trece.
+                { string[] orden = { "Sistema", "Audio", "Red", "Locuciones", "Fundidos" };
+                  for (int i = 0; i < orden.Length; i++) { var x = Pagina(orden[i]); if (x != null) { tc.TabPages.Remove(x); tc.TabPages.Insert(Math.Min(i, tc.TabPages.Count), x); } }
+                  // Lo que no esté en la lista (restos de la estructura vieja) se quita.
+                  foreach (var vq in new[] { "Entradas", "Salidas", "Ducking", "Grabador Local", "Encoders", "Preescucha" }) { var x = Pagina(vq); if (x != null) tc.TabPages.Remove(x); } }
                 var cerrar = new Panel { Dock = DockStyle.Bottom, Height = 56 };
                 var bAc = new Button { Text = "&Aceptar", DialogResult = DialogResult.OK, Width = 140, Height = 40, Left = 8, Top = 8, AccessibleName = "Aceptar" };
                 var bCa = new Button { Text = "&Cancelar", DialogResult = DialogResult.Cancel, Width = 140, Height = 40, Left = 160, Top = 8, AccessibleName = "Cancelar" };
@@ -524,11 +617,45 @@ namespace OLProducciones.Broadcast
             {
                 var p = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(8) }; f.Controls.Add(p);
                 OChk(p, P + "On", "Activar " + titulo.ToLower(), false);
-                if (tipo == 0) { ONum(p, P + "Thr", "Umbral de la compuerta, en dB negativos", 10, 90, 45); ONum(p, P + "Rel", "Tiempo de cierre, en milisegundos", 10, 2000, 200); }
-                else if (tipo == 1) { ONum(p, P + "Ms", "Tiempo del eco, en milisegundos", 20, 2000, 300); ONum(p, P + "Fb", "Repeticiones, porcentaje", 0, 90, 30); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 30); }
-                else if (tipo == 2) { ONum(p, P + "Size", "Tamaño de la sala, porcentaje", 0, 100, 50); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 25); }
-                else if (tipo == 3) { ONum(p, P + "Vel", "Velocidad del chorus, en décimas de Hz", 1, 50, 8); ONum(p, P + "Prof", "Profundidad, en milisegundos", 1, 25, 10); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 30); }
-                else { ONum(p, P + "Vel", "Velocidad del flanger, en décimas de Hz", 1, 50, 5); ONum(p, P + "Prof", "Profundidad, en milisegundos", 1, 8, 3); ONum(p, P + "Fb", "Realimentación, porcentaje", 0, 90, 40); ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 40); }
+                if (tipo == 0)
+                {
+                    ONum(p, P + "Thr", "Umbral de la compuerta, en dB negativos", 10, 90, 45);
+                    ONum(p, P + "Att", "Ataque: cuánto tarda en abrir, en milisegundos", 1, 200, 3);
+                    ONum(p, P + "Hold", "Retención: cuánto se queda abierta después de bajar del umbral, en milisegundos", 0, 1000, 0);
+                    ONum(p, P + "Rel", "Tiempo de cierre, en milisegundos", 10, 2000, 200);
+                    ONum(p, P + "Red", "Reducción cuando está cerrada, en dB negativos", 6, 80, 80);
+                }
+                else if (tipo == 1)
+                {
+                    ONum(p, P + "MsL", "Tiempo del eco izquierdo, en milisegundos", 20, 1500, GI(P + "Ms", 300));
+                    ONum(p, P + "MsR", "Tiempo del eco derecho, en milisegundos", 20, 1500, GI(P + "Ms", 300));
+                    ONum(p, P + "Fb", "Repeticiones, porcentaje", 0, 90, 30);
+                    ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 30);
+                }
+                else if (tipo == 2)
+                {
+                    ONum(p, P + "Size", "Tamaño de la sala, porcentaje", 0, 100, 50);
+                    ONum(p, P + "Decay", "Decaimiento, en segundos (0 usa el tamaño de la sala)", 0, 20, 0);
+                    ONum(p, P + "Damp", "Amortiguamiento, porcentaje (más alto, más apagada)", 0, 95, 25);
+                    ONum(p, P + "Pre", "Predelay, en milisegundos", 0, 200, 0);
+                    ONum(p, P + "Ancho", "Ancho estéreo, porcentaje (0 igual que antes)", 0, 100, 0);
+                    ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 25);
+                }
+                else if (tipo == 3)
+                {
+                    ONum(p, P + "Vel", "Velocidad del chorus, en décimas de Hz", 1, 50, 8);
+                    ONum(p, P + "Prof", "Profundidad, en milisegundos", 1, 25, 10);
+                    ONum(p, P + "Ancho", "Ancho estéreo, porcentaje (0 igual que antes)", 0, 100, 0);
+                    ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 30);
+                }
+                else
+                {
+                    ONum(p, P + "Vel", "Velocidad del flanger, en décimas de Hz", 1, 50, 5);
+                    ONum(p, P + "Prof", "Profundidad, en milisegundos", 1, 8, 3);
+                    ONum(p, P + "Fb", "Realimentación, porcentaje", 0, 90, 40);
+                    ONum(p, P + "Ancho", "Ancho estéreo, porcentaje (0 igual que antes)", 0, 100, 0);
+                    ONum(p, P + "Mix", "Cantidad de efecto, porcentaje", 0, 100, 40);
+                }
                 ONota(p, "El efecto solo suena si el canal tiene marcado Aplicar procesador DSP de canal.");
                 var c = new Button { Text = "Aceptar", DialogResult = DialogResult.OK, Width = 140, Height = 40, AccessibleName = "Aceptar" }; p.Controls.Add(c); f.AcceptButton = c; f.CancelButton = c;
                 f.Shown += (o, e) => p.Controls[0].Focus(); f.ShowDialog(owner);

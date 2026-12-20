@@ -5,14 +5,21 @@ namespace OLProducciones.Broadcast
     /// <summary>Efectos propios para los canales: compuerta, eco y reverberacion. Codigo original.</summary>
     class Compuerta
     {
-        float env, gain = 1f;
-        public void Procesar(float[] b, int o, int n, float umbralDb, int relMs)
+        float env, gain = 1f; int espera;
+        /// <summary>Compuerta con umbral, ataque, retención, liberación y reducción. Los valores por defecto son los de siempre.</summary>
+        public void Procesar(float[] b, int o, int n, float umbralDb, int relMs, int ataqueMs = 3, int retencionMs = 0, float reduccionDb = -80f)
         {
-            float thr = (float)Math.Pow(10, umbralDb / 20.0); float rel = (float)Math.Exp(-1.0 / (44.1 * Math.Max(10, relMs))), att = (float)Math.Exp(-1.0 / (44.1 * 3));
+            float thr = (float)Math.Pow(10, umbralDb / 20.0);
+            float rel = (float)Math.Exp(-1.0 / (44.1 * Math.Max(10, relMs)));
+            float att = (float)Math.Exp(-1.0 / (44.1 * Math.Max(1, ataqueMs)));
+            float piso = (float)Math.Pow(10, Math.Min(0f, reduccionDb) / 20.0);
+            int hold = Math.Max(0, (int)(retencionMs * 44.1f));
             for (int i = 0; i < n; i += 2)
             {
                 float lv = Math.Max(Math.Abs(b[o + i]), Math.Abs(b[o + i + 1]));
-                env = lv > env ? lv : env * rel; float tg = env >= thr ? 1f : 0f;
+                env = lv > env ? lv : env * rel;
+                if (env >= thr) espera = hold; else if (espera > 0) espera--;
+                float tg = (env >= thr || espera > 0) ? 1f : piso;
                 gain += (tg - gain) * (tg > gain ? 1f - att : 1f - rel);
                 b[o + i] *= gain; b[o + i + 1] *= gain;
             }
@@ -20,15 +27,22 @@ namespace OLProducciones.Broadcast
     }
     class Eco
     {
-        float[] l = new float[1], r = new float[1]; int pos;
-        public void Ajustar(int ms) { int len = Math.Max(1, ms * 44); if (len != l.Length) { l = new float[len]; r = new float[len]; pos = 0; } }
+        float[] l = new float[1], r = new float[1]; int pl, pr;
+        public void Ajustar(int ms) { Ajustar(ms, ms); }
+        public void Ajustar(int msL, int msR)
+        {
+            int nl = Math.Max(1, msL * 44), nr = Math.Max(1, msR * 44);
+            if (nl != l.Length) { l = new float[nl]; pl = 0; }
+            if (nr != r.Length) { r = new float[nr]; pr = 0; }
+        }
         /// <summary>Suma a wet solo la parte eco (mezcla en 0..1).</summary>
         public void Procesar(float[] dry, int n, float fb, float mix, float[] wet)
         {
             for (int i = 0; i < n; i += 2)
             {
-                float dl = l[pos], dr = r[pos];
-                l[pos] = dry[i] + dl * fb; r[pos] = dry[i + 1] + dr * fb; pos = (pos + 1) % l.Length;
+                float dl = l[pl], dr = r[pr];
+                l[pl] = dry[i] + dl * fb; r[pr] = dry[i + 1] + dr * fb;
+                pl = (pl + 1) % l.Length; pr = (pr + 1) % r.Length;
                 wet[i] += dl * mix; wet[i + 1] += dr * mix;
             }
         }
@@ -38,18 +52,23 @@ namespace OLProducciones.Broadcast
     {
         readonly int baseMs; float[] l = new float[1], r = new float[1]; int pos; double fase;
         public ModFx(int baseMs) { this.baseMs = baseMs; }
-        public void Procesar(float[] b, int o, int n, float velHz, float profMs, float fb, float mix)
+        /// <summary>Chorus o flanger. El ancho, de 0 a 100, separa la modulación entre izquierda y derecha; en 0 los dos canales se mueven igual, como siempre.</summary>
+        public void Procesar(float[] b, int o, int n, float velHz, float profMs, float fb, float mix, float ancho = 0f)
         {
             int need = (int)((baseMs + profMs + 2) * 44.1f) + 4;
             if (l.Length != need) { l = new float[need]; r = new float[need]; pos = 0; }
-            double inc = velHz / 44100.0;
+            double inc = velHz / 44100.0, desfase = Math.Max(0f, Math.Min(100f, ancho)) / 200.0;
             for (int i = 0; i < n; i += 2)
             {
                 fase += inc; if (fase >= 1) fase -= 1;
-                float mod = (float)(Math.Sin(2 * Math.PI * fase) * 0.5 + 0.5);
-                int ret = 1 + (int)((baseMs + mod * profMs) * 44.1f);
-                int rp = pos - ret; if (rp < 0) rp += l.Length;
-                float dl = l[rp], dr = r[rp];
+                float modL = (float)(Math.Sin(2 * Math.PI * fase) * 0.5 + 0.5);
+                double fr = fase + desfase; if (fr >= 1) fr -= 1;
+                float modR = (float)(Math.Sin(2 * Math.PI * fr) * 0.5 + 0.5);
+                int retL = 1 + (int)((baseMs + modL * profMs) * 44.1f);
+                int retR = 1 + (int)((baseMs + modR * profMs) * 44.1f);
+                int rpl = pos - retL; if (rpl < 0) rpl += l.Length;
+                int rpr = pos - retR; if (rpr < 0) rpr += r.Length;
+                float dl = l[rpl], dr = r[rpr];
                 l[pos] = b[o + i] + dl * fb; r[pos] = b[o + i + 1] + dr * fb; pos = (pos + 1) % l.Length;
                 b[o + i] += dl * mix; b[o + i + 1] += dr * mix;
             }
@@ -59,16 +78,30 @@ namespace OLProducciones.Broadcast
     {
         static readonly int[] cl = { 1116, 1188, 1277, 1356 }, al = { 556, 441 };
         readonly float[][] cb = new float[4][], ab = new float[2][]; readonly int[] cp = new int[4], ap = new int[2]; readonly float[] cf = new float[4];
+        float[] pre = new float[1]; int pp;
         public Reverb() { for (int i = 0; i < 4; i++) cb[i] = new float[cl[i]]; for (int i = 0; i < 2; i++) ab[i] = new float[al[i]]; }
-        public void Procesar(float[] dry, int n, float size, float mix, float[] wet)
+        /// <summary>Reverb con tamaño, decaimiento en segundos (0 usa el tamaño, como siempre), amortiguamiento, predelay y ancho. El ancho en 0 da el mismo wet a los dos canales, como siempre.</summary>
+        public void Procesar(float[] dry, int n, float size, float mix, float[] wet, float amortiguamiento = 0.25f, int predelayMs = 0, float decaimiento = 0f, float ancho = 0f)
         {
-            float fb = 0.7f + 0.28f * size, damp = 0.25f;
+            float fb = decaimiento > 0.1f ? (float)Math.Pow(10, -3.0 * cl[0] / (decaimiento * 44100.0)) : 0.7f + 0.28f * size;
+            float damp = Math.Max(0f, Math.Min(0.95f, amortiguamiento));
+            int np = Math.Max(1, predelayMs * 44);
+            if (pre.Length != np) { pre = new float[np]; pp = 0; }
+            float w = Math.Max(0f, Math.Min(1f, ancho));
             for (int i = 0; i < n; i += 2)
             {
-                float x = (dry[i] + dry[i + 1]) * 0.5f * 0.2f, s = 0;
-                for (int c = 0; c < 4; c++) { float y = cb[c][cp[c]]; cf[c] = y * (1 - damp) + cf[c] * damp; cb[c][cp[c]] = x + cf[c] * fb; cp[c] = (cp[c] + 1) % cb[c].Length; s += y; }
+                float xin = (dry[i] + dry[i + 1]) * 0.5f * 0.2f;
+                float x = xin;
+                if (np > 1) { x = pre[pp]; pre[pp] = xin; pp = (pp + 1) % np; }
+                float s = 0, sl = 0, sr = 0;
+                for (int c = 0; c < 4; c++)
+                {
+                    float y = cb[c][cp[c]]; cf[c] = y * (1 - damp) + cf[c] * damp; cb[c][cp[c]] = x + cf[c] * fb; cp[c] = (cp[c] + 1) % cb[c].Length; s += y;
+                    if ((c & 1) == 0) sl += y; else sr += y;
+                }
                 for (int a = 0; a < 2; a++) { float bo = ab[a][ap[a]]; float y = -s + bo; ab[a][ap[a]] = s + bo * 0.5f; ap[a] = (ap[a] + 1) % ab[a].Length; s = y; }
-                wet[i] += s * mix; wet[i + 1] += s * mix;
+                float izq = s * (1 - w) + sl * 2 * w, der = s * (1 - w) + sr * 2 * w;
+                wet[i] += izq * mix; wet[i + 1] += der * mix;
             }
         }
     }
@@ -89,18 +122,22 @@ namespace OLProducciones.Broadcast
     {
         public bool DspOn, GateOn, DelOn, RevOn, ChoOn, FlaOn;
         public float GateThr = -45f, DelFb = 0.3f, DelMix = 0.3f, RevSize = 0.5f, RevMix = 0.25f, ChoVel = 0.8f, ChoProf = 10f, ChoMix = 0.3f, FlaVel = 0.5f, FlaProf = 3f, FlaFb = 0.4f, FlaMix = 0.4f; public int GateRel = 200;
+        public int GateAtt = 3, GateHold = 0; public float GateRed = -80f;
+        public int DelMsL = 300, DelMsR = 300; public float ChoAncho, FlaAncho;
+        public int RevPre = 0; public float RevDecay = 0f, RevDamp = 0.25f, RevAncho = 0f;
         public RetornoFx RetDel, RetRev;
         readonly Compuerta gate = new Compuerta(); readonly Eco eco = new Eco(); readonly Reverb rev = new Reverb(); readonly ModFx coro = new ModFx(15), flan = new ModFx(2);
-        public void AjustarEco(int ms) { eco.Ajustar(ms); }
+        public void AjustarEco(int ms) { eco.Ajustar(ms, ms); }
+        public void AjustarEco(int msL, int msR) { eco.Ajustar(msL, msR); }
         public void Procesar(float[] b, int n)
         {
             if (!DspOn) return;
-            if (GateOn) gate.Procesar(b, 0, n, GateThr, GateRel);
-            if (ChoOn) coro.Procesar(b, 0, n, ChoVel, ChoProf, 0f, ChoMix);
-            if (FlaOn) flan.Procesar(b, 0, n, FlaVel, FlaProf, FlaFb, FlaMix);
+            if (GateOn) gate.Procesar(b, 0, n, GateThr, GateRel, GateAtt, GateHold, GateRed);
+            if (ChoOn) coro.Procesar(b, 0, n, ChoVel, ChoProf, 0f, ChoMix, ChoAncho);
+            if (FlaOn) flan.Procesar(b, 0, n, FlaVel, FlaProf, FlaFb, FlaMix, FlaAncho);
             var tmp = new float[n]; Array.Copy(b, 0, tmp, 0, n);
             if (DelOn && RetDel != null) eco.Procesar(tmp, n, DelFb, DelMix, RetDel.Asegurar(n));
-            if (RevOn && RetRev != null) rev.Procesar(tmp, n, RevSize, RevMix, RetRev.Asegurar(n));
+            if (RevOn && RetRev != null) rev.Procesar(tmp, n, RevSize, RevMix, RetRev.Asegurar(n), RevDamp, RevPre, RevDecay, RevAncho);
         }
     }
 

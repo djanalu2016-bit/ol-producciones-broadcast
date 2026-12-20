@@ -281,8 +281,13 @@ namespace OLProducciones.Broadcast
         public volatile bool Open;
         public float Gain = 1f, Pre = 1f;
         public bool DspOn, GateOn, DelOn, RevOn, ChoOn, FlaOn; public float GateThr = -45f, DelFb = 0.3f, DelMix = 0.3f, RevSize = 0.5f, RevMix = 0.25f, ChoVel = 0.8f, ChoProf = 10f, ChoMix = 0.3f, FlaVel = 0.5f, FlaProf = 3f, FlaFb = 0.4f, FlaMix = 0.4f; public int GateRel = 200;
+        // Parámetros ampliados del procesador de canal. Los valores de fábrica son neutros: no cambian el sonido de antes.
+        public int GateAtt = 3, GateHold = 0; public float GateRed = -80f;
+        public int DelMsL = 300, DelMsR = 300; public float ChoAncho, FlaAncho;
+        public int RevPre = 0; public float RevDecay = 0f, RevDamp = 0.25f, RevAncho = 0f;
         
-        public RetornoFx RetDel, RetRev; readonly Compuerta gate = new Compuerta(); readonly Eco eco = new Eco(); readonly Reverb rev = new Reverb(); readonly ModFx coro = new ModFx(15), flan = new ModFx(2); public void AjustarEco(int ms) { eco.Ajustar(ms); }
+        public RetornoFx RetDel, RetRev; readonly Compuerta gate = new Compuerta(); readonly Eco eco = new Eco(); readonly Reverb rev = new Reverb(); readonly ModFx coro = new ModFx(15), flan = new ModFx(2); public void AjustarEco(int ms) { eco.Ajustar(ms, ms); }
+        public void AjustarEco(int msL, int msR) { eco.Ajustar(msL, msR); }
         public volatile float Peak;
         public string Error = "";
         public bool Running { get { return wi != null; } }
@@ -320,11 +325,11 @@ namespace OLProducciones.Broadcast
             if (DspOn && Open)
             {
                 var tmp = new float[c]; Array.Copy(b, o, tmp, 0, c);
-                if (GateOn) { gate.Procesar(b, o, c, GateThr, GateRel); Array.Copy(b, o, tmp, 0, c); }
-                if (ChoOn) coro.Procesar(b, o, c, ChoVel, ChoProf, 0f, ChoMix);
-                if (FlaOn) flan.Procesar(b, o, c, FlaVel, FlaProf, FlaFb, FlaMix);
+                if (GateOn) { gate.Procesar(b, o, c, GateThr, GateRel, GateAtt, GateHold, GateRed); Array.Copy(b, o, tmp, 0, c); }
+                if (ChoOn) coro.Procesar(b, o, c, ChoVel, ChoProf, 0f, ChoMix, ChoAncho);
+                if (FlaOn) flan.Procesar(b, o, c, FlaVel, FlaProf, FlaFb, FlaMix, FlaAncho);
                 if (DelOn && RetDel != null) eco.Procesar(tmp, c, DelFb, DelMix, RetDel.Asegurar(c));
-                if (RevOn && RetRev != null) rev.Procesar(tmp, c, RevSize, RevMix, RetRev.Asegurar(c));
+                if (RevOn && RetRev != null) rev.Procesar(tmp, c, RevSize, RevMix, RetRev.Asegurar(c), RevDamp, RevPre, RevDecay, RevAncho);
             }
             return c;
         }
@@ -597,13 +602,14 @@ namespace OLProducciones.Broadcast
         public readonly Deck Aux = new Deck { Name = "Auxiliar", Repeat = false };
         public readonly Deck Jingle = new Deck { Name = "Jingles", Auto = false, FadeIn = 0, FadeOut = 0 };
         public readonly Deck Intro = new Deck { Name = "Intros", Auto = false, FadeIn = 0, FadeOut = 0 }; public volatile bool IntroDuck = true; public float IntroLevel = 0.5f;
+        public int DuckHoldMs = 1500; public float PresBaja = 0.12f, PresSube = 0.03f;
         public readonly Deck Overlay = new Deck { Name = "Pisadores", Auto = false, FadeIn = 0, FadeOut = 0 };
         public readonly Deck Voz = new Deck { Name = "Locutor", Auto = false, FadeIn = 0, FadeOut = 0 }; public volatile bool VozDuck = true; public float VozLevel = 0.3f;
         public readonly Deck Fondo = new Deck { Name = "Fondo del locutor", Auto = false, FadeIn = 0, FadeOut = 0 };
         public readonly MicInput[] Mics = { new MicInput(), new MicInput(), new MicInput(), new MicInput() };
         public MicInput Mic { get { return Mics[0]; } }
         public volatile bool VoiceDuck; public float VoiceDb = -35f; long voiceUntil;
-        bool VoiceActive() { if (!VoiceDuck) return false; long n = Environment.TickCount; float th = (float)Math.Pow(10, VoiceDb / 20.0); foreach (var x in Mics) if (x.Running && x.Open && x.Peak > th) voiceUntil = n + 1500; foreach (var f in Sources.Fuentes) { var er = f as EntradaRemota; if (er != null && er.Abierta && er.Nivel > th) voiceUntil = n + 1500; } return (int)(voiceUntil - n) > 0; }
+        bool VoiceActive() { if (!VoiceDuck) return false; long n = Environment.TickCount; float th = (float)Math.Pow(10, VoiceDb / 20.0); foreach (var x in Mics) if (x.Running && x.Open && x.Peak > th) voiceUntil = n + DuckHoldMs; foreach (var f in Sources.Fuentes) { var er = f as EntradaRemota; if (er != null && er.Abierta && er.Nivel > th) voiceUntil = n + DuckHoldMs; } return (int)(voiceUntil - n) > 0; }
         public bool MicAnyOpen { get { foreach (var x in Mics) if (x.Open) return true; return false; } }
         public readonly Recorder Rec = new Recorder();
         public readonly Streamer Strm = new Streamer();
@@ -784,11 +790,13 @@ namespace OLProducciones.Broadcast
                     // bajada de volumen (ducking)
                     float target = 1f;
                     if ((DuckOnMic && MicAnyOpen) || ((DuckOnJingle && Jingle.Active) || Overlay.Active) || Sources.DuckingActivo || VoiceActive()) target = DuckLevel;
-                    if (IntroDuck && Intro.Active) target = Math.Min(target, IntroLevel);
+                    bool porPres = false;
+                    if (IntroDuck && Intro.Active) { target = Math.Min(target, IntroLevel); porPres = target == IntroLevel; }
                     if (VozDuck && Voz.Active) target = Math.Min(target, VozLevel);
                     bool vz = VoiceActive() && !(DuckOnMic && MicAnyOpen);
                     if (vz) target = AutoLevel;
-                    duck += (target - duck) * (target < duck ? (vz ? FallA : FallM) : (vz ? RiseA : RiseM));
+                    float cBaja = porPres ? PresBaja : (vz ? FallA : FallM), cSube = porPres ? PresSube : (vz ? RiseA : RiseM);
+                    duck += (target - duck) * (target < duck ? cBaja : cSube);
                     mixer.Read(f, 0, f.Length); if (silGen > 0) { Array.Clear(f, 0, f.Length); silGen -= frames; } if (raw.Length != f.Length) raw = new float[f.Length]; Array.Copy(f, raw, f.Length);
                     float pl = 0, pr = 0; double sum = 0; float pin = 0;
                     for (int i = 0; i < f.Length; i++) { float a = Math.Abs(f[i]) * MasterVolume; if (a > pin) pin = a; }

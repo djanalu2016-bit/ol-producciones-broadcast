@@ -81,11 +81,11 @@ mk("ex"); var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK
             for (int d = 0; d < 8; d++) { var t = now.Date.AddDays(d) + ts; int dow = ((int)t.DayOfWeek + 6) % 7; if (t > now && (m & (1 << dow)) != 0) return d == 0 ? "hoy a las " + r.Hora : d == 1 ? "mañana a las " + r.Hora : t.ToString("dddd d", new System.Globalization.CultureInfo("es-ES")) + " a las " + r.Hora; }
             return "sin fecha";
         }
-        void PlanificadorDlg()
+        /// <summary>Arma el planificador como panel, para usarlo en su ventana o dentro de Ajustes.</summary>
+        FlowLayoutPanel PanelPlanificador(Form f, bool conCerrar)
         {
-            using (var f = Dlg("Planificador de eventos", 860, 640))
             {
-                var p = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(8) }; f.Controls.Add(p);
+                var p = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, Padding = new Padding(8) };
                 p.Controls.Add(new Label { Text = "&Categoría", AutoSize = true });
                 var cb = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 500, AccessibleName = "Categoría" }; p.Controls.Add(cb);
                 var lb = new ListBox { Width = 800, Height = 240, IntegralHeight = false, SelectionMode = SelectionMode.MultiExtended, AccessibleName = "Eventos de la categoría. Insertar añade, F2 modifica, Suprimir suprime, Intro dispara ahora, Espacio activa o desactiva" };
@@ -123,8 +123,19 @@ mk("ex"); var ok = new Button { Text = "Aceptar", DialogResult = DialogResult.OK
                 var r2 = Row(); r2.Controls.Add(B("Activar o desactivar", (o, e) => alt())); p.Controls.Add(r2);
                 if (ctlPlan != null) { ctlPlan.Parent?.Controls.Remove(ctlPlan); p.Controls.Add(ctlPlan); RefrescarPlanBtn(); }
                 Label lop = null; if (ctlPlanOpc != null) { lop = new Label { Text = "Opciones del planificador: hora e identificación", AutoSize = true, Margin = new Padding(3, 12, 3, 2) }; p.Controls.Add(lop); ctlPlanOpc.Parent?.Controls.Remove(ctlPlanOpc); p.Controls.Add(ctlPlanOpc); }
-                var cer = B("&Cerrar", (o, e) => f.Close()); p.Controls.Add(cer); f.CancelButton = cer;
-                cargarCats(null); f.Shown += (o, e) => { if (lb.Items.Count > 0) lb.Focus(); else cb.Focus(); }; f.ShowDialog(this);
+                if (conCerrar) { var cer = B("&Cerrar", (o, e) => f.Close()); p.Controls.Add(cer); f.CancelButton = cer; }
+                cargarCats(null);
+                f.Shown += (o, e) => { if (lb.Items.Count > 0) lb.Focus(); else cb.Focus(); };
+                return p;
+            }
+        }
+        void PlanificadorDlg()
+        {
+            using (var f = Dlg("Planificador de eventos", 860, 640))
+            {
+                var p = PanelPlanificador(f, true);
+                f.Controls.Add(p);
+                f.ShowDialog(this);
                 if (ctlPlan != null) p.Controls.Remove(ctlPlan);
                 if (ctlPlanOpc != null) p.Controls.Remove(ctlPlanOpc);
             }
