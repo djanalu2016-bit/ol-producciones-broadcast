@@ -14,7 +14,7 @@ Si olvidas una tecla, pulsa Control más H.
 
 Parte tres. Reproducir música.
 Ve a la sección Principal con Control más uno. Primero agrega canciones: pulsa el botón Añadir archivos (Alt más A), Control más Mayúsculas más A desde cualquier pestaña, o la tecla O sola estando en la lista o en la tira de pestañas, y elige uno o varios archivos. También puedes arrastrar archivos o carpetas de audio desde el Explorador a la lista. Las listas empiezan vacías. Con las flechas recorres la lista. Enter reproduce la canción elegida. Suprimir la quita de la lista.
-Control más P pausa y continúa. Control más flecha derecha pasa a la siguiente. Control más S detiene. Control más flecha arriba y abajo cambian el volumen de cinco en cinco, y el programa dice el valor. La tecla F once dice qué está sonando, y la F doce dice la hora.
+Control más P pausa y continúa. Control más flecha derecha pasa a la siguiente. Control más S detiene. Control más flecha arriba y abajo cambian el volumen de cinco en cinco y el programa dice cuál cambió y el valor nuevo: mueven el volumen de la pestaña que está sonando, sea Principal o Auxiliar, así que sirve igual con la canción andando. El volumen general de la emisión es aparte, Control más Mayúsculas más Re Pág y Av Pág. La tecla F once dice qué está sonando, y la F doce dice la hora.
 Debajo de la lista hay ajustes. Fundido de entrada y de salida, en segundos. Y el solapamiento entre pistas: es el fundido cruzado. Si pones tres segundos, la canción siguiente empieza a sonar tres segundos antes de que termine la actual, y se mezclan con suavidad. Con cero, una termina y luego entra la otra.
 El Auxiliar funciona igual y sirve para poner cuñas largas o programas sin cortar la música principal.
 
