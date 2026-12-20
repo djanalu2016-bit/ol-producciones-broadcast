@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -333,6 +333,15 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         TabPage VstPage()
         {
             var p = Page("Plugins"); var f = Col(p);
+            // Interruptor general y ganancias: lo único de la referencia que nuestro programa puede hacer de verdad.
+            CheckBox vstOn = null;
+            vstOn = C("Activar VST experimental en emisión y grabación", G("vstOn", "0") == "1", (o, e) => { S("vstOn", vstOn.Checked ? "1" : "0"); VstEnableUI(); });
+            f.Controls.Add(vstOn);
+            var rGan = Row();
+            rGan.Controls.Add(L("Ganancia de entrada VST, en dB")); var nvIn = N("Ganancia de entrada VST, en dB", -24, 24, GI("vstIn", 0)); nvIn.ValueChanged += (o, e) => { S("vstIn", ((int)nvIn.Value).ToString()); }; rGan.Controls.Add(nvIn);
+            rGan.Controls.Add(L("Ganancia de salida VST, en dB")); var nvOut = N("Ganancia de salida VST, en dB", -24, 24, GI("vstOut", 0)); nvOut.ValueChanged += (o, e) => { S("vstOut", ((int)nvOut.Value).ToString()); }; rGan.Controls.Add(nvOut);
+            f.Controls.Add(rGan);
+            f.Controls.Add(B("Consultar &estado real de VST", (o, e) => VstEstadoReal()));
             f.Controls.Add(L("Cadena de efectos"));
             vstChain = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 320, AccessibleName = "Cadena de efectos" }; vstChain.Items.AddRange(CadNom); vstChain.SelectedIndex = 4;
             vstChain.SelectedIndexChanged += (o, e) => ReloadVst(); f.Controls.Add(vstChain);
@@ -349,8 +358,22 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             vstState = RO("Estado de los plugins", 90);
             vstState.Text = "Esta versión guarda las cadenas pero todavía no procesa audio con plugins. Solo se aceptan plugins VST2 (.dll). Los plugins VST3 todavía no son compatibles. Un plugin que falle nunca debe cortar la emisión.";
             f.Controls.Add(L("Estado")); f.Controls.Add(vstState);
+            f.Controls.Add(L("La referencia tiene además dos casillas para pedir compatibilidad de 32 y 64 bits. No están porque son del puente VSTBridge, que este programa no usa: es de 64 bits y carga VST2 de 64 bits directamente."));
             ReloadVst();
+            VstEnableUI();
             return p;
+        }
+        void VstEnableUI() { bool on = G("vstOn", "0") == "1"; if (vstChain != null) vstChain.Enabled = on; if (lbVst != null) lbVst.Enabled = on; }
+        void VstEstadoReal()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append(G("vstOn", "0") == "1" ? "VST activado en la configuración. " : "VST apagado: las cadenas quedan guardadas pero no se usan. ");
+            sb.Append("Plugins guardados en total: " + cfg.Vst.Count + ", en bypass: " + cfg.Vst.Count(x => x.Bypass) + ". ");
+            sb.Append("En la cadena elegida hay " + VstCur().Count + ". ");
+            sb.Append("Ganancia de entrada " + G("vstIn", "0") + " dB, ganancia de salida " + G("vstOut", "0") + " dB. ");
+            sb.Append("Anfitrión de plugins: no instalado. Esta versión guarda las cadenas pero todavía no procesa audio con plugins.");
+            vstState.Text = sb.ToString();
+            Aviso(sb.ToString(), true);
         }
         string VstId { get { return CadIds[Math.Max(0, vstChain.SelectedIndex)]; } }
         List<VstItem> VstCur() { return cfg.Vst.Where(x => x.Cadena == VstId).ToList(); }

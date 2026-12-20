@@ -364,7 +364,7 @@ namespace OLProducciones.Broadcast
                 // Fundidos
                 } catch (Exception exFun) { AnotarAjustes("Fundidos", exFun); }
                 try {
-                t = tFun; p = SubP(t, "Reproductor principal");
+                t = tFun; p = SubP(t, "Reproductor principal"); var pFun = p;
                 OLink(p, "Fundido de entrada, en segundos", mainFi, 0, 20, 1, 0.5m); OLink(p, "Fundido de salida, en segundos", mainFo, 0, 20, 1, 0.5m); OLink(p, "Solapamiento, en segundos", mainOv, 0, 20, 1, 0.5m);
                 OCmb(p, "curva", "Tipo de curva de fundido", new[] { "Lineal", "Equipotencia", "Logarítmica" }, "Lineal");
                 OChk(p, "omitirSil", "Omitir silencios al principio y al final de las pistas", false); ONum(p, "umbralSil", "Umbral de silencio, en dBFS negativos", 20, 90, 50);
@@ -376,7 +376,8 @@ namespace OLProducciones.Broadcast
                 OCmb(p, "sonorLufs", "Objetivo de sonoridad, en LUFS", new[] { "-14 LUFS", "-16 LUFS", "-18 LUFS", "-20 LUFS", "-23 LUFS" }, "-14 LUFS");
                 OCmb(p, "sonorTp", "Pico real máximo, en dBTP", new[] { "-1,5 dBTP", "-1 dBTP", "-2 dBTP", "-3 dBTP" }, "-1,5 dBTP");
                 ONota(p, "La sonoridad se corrige despacio, midiendo el promedio de los últimos 60 segundos con el pesaje de la norma ITU-R BS.1770, así que una canción más baja o más alta no cambia el volumen del aire. El limitador de pico real trabaja entre muestras, con ataque inmediato y liberación lenta: es el único limitador de la cadena. No hay compresor ni control automático de ganancia. Con la casilla marcada, la corrección está activa desde el arranque, igual que en la versión anterior.");
-                p.Controls.Add(B("Fundidos personalizados por &carpetas", (o, e) => FundidosCarpetas(dlg)));
+                pFun.Controls.Add(B("Fundidos personalizados por &carpetas", (o, e) => FundidosCarpetas(dlg)));
+                ONota(pFun, "La referencia tiene dos cosas más que este programa todavía no hace, y por eso no están: un interruptor general \"Activar Fundidos\" (acá los fundidos se apagan poniendo los segundos en cero) y los fundidos personalizados por URL de un feed RSS.");
                 // Detector de silencio: vive dentro de Fundidos y solo vigila las retransmisiones (petición de Ana)
                 traer(t, "Detector de silencio", aj("Detector de silencio").Controls.Cast<Control>().ToArray(), true, false);
                 // Grabador
@@ -588,8 +589,8 @@ namespace OLProducciones.Broadcast
                 } catch (Exception exMapa) { AnotarAjustes("Mapa de secciones", exMapa); }
                 try {
                 // ---- Red: lo que todavía no está, con su lugar reservado ----
-                Pendiente(tRed, "DNS dinámico");
-                Pendiente(tRed, "Sincronización de hora");
+                { var tpDns = Pag(tRed, "DNS dinámico"); ONota(Pan(tpDns), "Pendiente: para actualizar un DNS dinámico hace falta contratar un proveedor y guardar sus datos de acceso. Esta versión todavía no lo hace, y por eso la pestaña queda vacía. La referencia, además, consulta la IP pública con un servicio externo; nada de eso está conectado acá."); }
+                { var tpNtp = Pag(tRed, "Sincronización de hora"); ONota(Pan(tpNtp), "Pendiente: el reloj interno todavía no se sincroniza con servidores NTP. Hoy la hora del programa es la de Windows, y el Planificador usa esa. Cuando esté, va a poder elegir servidor, intervalo, enviar la hora a los equipos conectados y sincronizar con el principal, como en la referencia."); }
                 // ---- Procesador: Ecualizador, Compresor multibanda y AGC, como en la referencia ----
                 { var tpEq = new TabPage("Ecualizador") { AccessibleName = "Ecualizador" }; tProc.TabPages.Add(tpEq); var pe = Pan(tpEq);
                   ONota(pe, "Una sola configuración. Se aplica en las salidas donde active su casilla. Los cambios se oyen al momento; guarda los ajustes para conservarlos.");
@@ -652,7 +653,17 @@ namespace OLProducciones.Broadcast
                           ONota(pp, "Un perfil guarda un nombre y su archivo. Pendiente: el disparo automático de los pisadores todavía no está conectado; los perfiles quedan guardados para cuando la función esté lista.");
                           refrescar();
                       }
-                      foreach (var nl in new[] { "Publicidad", "Informativo", "Promos", "Programas enlatados" }) if (PL(nl) == null) Pendiente(tL, nl);
+                      Action<string, string> ConPlanificador = (nom, que) =>
+                      {
+                          if (PL(nom) != null) return;
+                          var tp = new TabPage(nom) { AccessibleName = nom }; tL.TabPages.Add(tp); var fl = Pan(tp);
+                          ONota(fl, "En la referencia, esta pestaña programa " + que + ". En este programa eso se hace en el Planificador de eventos, que es ventana aparte: se abre con Control más E o con F2.");
+                          fl.Controls.Add(B("&Abrir el Planificador de eventos", (o, e) => PlanificadorDlg()));
+                      };
+                      ConPlanificador("Publicidad", "las pautas publicitarias y sus horarios");
+                      ConPlanificador("Informativo", "los informativos y sus horarios");
+                      ConPlanificador("Promos", "las promociones y sus horarios");
+                      ConPlanificador("Programas enlatados", "los programas grabados y sus horarios");
                       for (int i = 0; i < ordenL.Length; i++) { var x = PL(ordenL[i]); if (x != null) { tL.TabPages.Remove(x); tL.TabPages.Insert(Math.Min(i, tL.TabPages.Count), x); } }
                   } }
                 // Orden final de las trece.
