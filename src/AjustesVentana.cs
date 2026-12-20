@@ -36,6 +36,14 @@ namespace OLProducciones.Broadcast
             eng.FallM = Coef(GI("duckManBaja", 80)); eng.RiseM = Coef(GI("duckManSube", 150));
             eng.FallA = Coef(GI("duckAutoBaja", 100)); eng.RiseA = Coef(GI("duckAutoSube", 500));
             eng.DuckHoldMs = GI("duckVozRet", 1500); eng.PresBaja = Coef(GI("duckPresBaja", 1000)); eng.PresSube = Coef(GI("duckPresSube", 2000));
+            for (int i = 0; i < eng.DuckMic.Length; i++) eng.DuckMic[i] = GB("duckMic" + i, true);
+            eng.Agc.Activo = GB("agcOn", false); eng.Agc.ObjetivoDb = -GI("agcObj", 18); eng.Agc.RealceMaxDb = GI("agcMax", 12); eng.Agc.RespuestaSeg = Math.Max(1, GI("agcResp", 3));
+            eng.Comp.Activo = GB("compOn", false); int[] umb = { 14, 16, 18, 20 };
+            for (int b2 = 0; b2 < 4; b2++) { eng.Comp.UmbralDb[b2] = -GI("compThr" + b2, umb[b2]); eng.Comp.Relacion[b2] = Math.Max(1f, GI("compRel" + b2, 10) / 10f); }
+            eng.Comp.Ajustar();
+            if (GB("recProcOn", false) || GB("recAgcOn", false)) { if (recProc != null) recProc.Checked = true; }
+            eng.Eq.Activo = GB("eqOn", false); eng.Eq.Ajustar(GI("eqGraves", 0), GI("eqCuerpo", 0), GI("eqMedios", 0), GI("eqAgudos", 0));
+            eng.Eq.Salida = (float)Math.Pow(10, GI("eqSalida", 0) / 20.0);
             for (int q = 0; q < 4; q++) { eng.Mics[q].Pre = (float)Math.Pow(10, GI("mic" + (q + 1) + "Pre", 0) / 20.0); eng.Sources.PreLinea[q] = (float)Math.Pow(10, GI("lin" + (q + 1) + "Pre", 0) / 20.0); eng.EncExcl[q] = !GB("mic" + (q + 1) + "Enc", true); eng.EncExcl[4 + q] = !GB("lin" + (q + 1) + "Enc", true); if (q == 0) { eng.EncExcl[8] = !GB("encDel", true); eng.EncExcl[9] = !GB("encRev", true); } var mq = eng.Mics[q]; string P = "mic" + (q + 1); mq.DspOn = GB(P + "Dsp", true); mq.GateOn = GB(P + "GateOn", false); mq.GateThr = -GI(P + "GateThr", 45); mq.GateRel = GI(P + "GateRel", 200);
                 mq.DelOn = GB(P + "DelOn", false); mq.AjustarEco(GI(P + "DelMsL", GI(P + "DelMs", 300)), GI(P + "DelMsR", GI(P + "DelMs", 300))); mq.DelFb = GI(P + "DelFb", 30) / 100f; mq.DelMix = GI(P + "DelMix", 30) / 100f; mq.RevOn = GB(P + "RevOn", false); mq.RevSize = GI(P + "RevSize", 50) / 100f; mq.RevMix = GI(P + "RevMix", 25) / 100f;
                 mq.ChoOn = GB(P + "ChoOn", false); mq.ChoVel = GI(P + "ChoVel", 8) / 10f; mq.ChoProf = GI(P + "ChoProf", 10); mq.ChoMix = GI(P + "ChoMix", 30) / 100f; mq.FlaOn = GB(P + "FlaOn", false); mq.FlaVel = GI(P + "FlaVel", 5) / 10f; mq.FlaProf = GI(P + "FlaProf", 3); mq.FlaFb = GI(P + "FlaFb", 40) / 100f; mq.FlaMix = GI(P + "FlaMix", 40) / 100f;
@@ -309,9 +317,12 @@ namespace OLProducciones.Broadcast
                 OLinkChk(p, "Activar atenuación automática por voz", voiceChk); OLink(p, "Automática: umbral de voz, en dBFS", voiceDb, -80, 0);
                 OLinkChk(p, "Bajar la música mientras el micrófono está al aire", duckMic);
                 ONum(p, "duckAutoNivel", "Automática: nivel de la música, porcentaje", 0, 100, 30); ONum(p, "duckAutoBaja", "Automática: tiempo de bajada, en milisegundos", 20, 5000, 100); ONum(p, "duckAutoSube", "Automática: tiempo de subida, en milisegundos", 20, 5000, 500);
-                ONum(p, "duckVozRet", "Por voz: retención, en milisegundos (cuánto sigue baja la música después de que se calla la voz)", 0, 5000, 1500);
+                ONum(p, "duckVozRet", "Automática: espera sin voz, en milisegundos (cuánto sigue baja la música después de que se calla la voz)", 0, 5000, 1500);
                 ONum(p, "duckPresBaja", "Por presentador: tiempo de bajada, en milisegundos", 20, 5000, 1000); ONum(p, "duckPresSube", "Por presentador: tiempo de subida, en milisegundos", 20, 5000, 2000);
-                ONota(p, "Detectar voz por micrófono o línea: por ahora el atenuador escucha los micrófonos abiertos y las entradas remotas que tengan marcada la opción de bajar la música.");
+                for (int i = 0; i < 4; i++) { int q = i; var chk = new CheckBox { Text = "Detectar voz en Micrófono " + (i + 1), AutoSize = true, Checked = GB("duckMic" + i, true), AccessibleName = "Detectar voz en Micrófono " + (i + 1), Margin = new Padding(3, 2, 3, 2) };
+                    chk.CheckedChanged += (o, e) => { S("duckMic" + q, chk.Checked ? "1" : "0"); eng.DuckMic[q] = chk.Checked; }; p.Controls.Add(chk); }
+                foreach (var f in eng.Sources.Fuentes) { var er = f as EntradaRemota; if (er == null) continue; var chl = new CheckBox { Text = "Detectar voz en " + er.Nombre, AutoSize = true, Checked = er.Ducking, AccessibleName = "Detectar voz en " + er.Nombre, Margin = new Padding(3, 2, 3, 2) };
+                    var erl = er; chl.CheckedChanged += (o, e) => erl.Ducking = chl.Checked; p.Controls.Add(chl); }
                 // Encoders
                 EncodersTab(Top(tc, "Encoders"), dlg);
                 // Fundidos
@@ -337,7 +348,14 @@ namespace OLProducciones.Broadcast
                 p.Controls.Add(new Label { Text = "Formato de grabación", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var cf = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Formato de grabación" }; foreach (var x in recFmt.Items) cf.Items.Add(x); cf.SelectedIndex = Math.Max(0, recFmt.SelectedIndex); cf.SelectedIndexChanged += (o, e) => recFmt.SelectedIndex = cf.SelectedIndex; p.Controls.Add(cf);
                 p.Controls.Add(new Label { Text = "Calidad en kilobits por segundo (WAV y FLAC no la usan)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var cq = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200, AccessibleName = "Calidad de grabación en kilobits por segundo" }; foreach (var x in recCal.Items) cq.Items.Add(x); cq.SelectedIndex = Math.Max(0, recCal.SelectedIndex); cq.SelectedIndexChanged += (o, e) => recCal.SelectedIndex = cq.SelectedIndex; p.Controls.Add(cq);
                 OLinkChk(p, "Grabar con o sin procesamiento", recProc); ONota(p, "Marcada: la grabación sale igual que en la salida principal, con el volumen general y los limitadores. Desmarcada: sale la mezcla limpia, sin volumen general ni limitadores; si pasa de 0 dBFS se corta.");
-                p = SubP(t, "División de archivos"); OLinkChk(p, "Dividir la grabación en archivos", recDiv); OLink(p, "Minutos de cada archivo, de 1 a 600", recSplit, 1, 600);
+                p = SubP(t, "Procesamiento");
+                OChk(p, "recVst", "Grabar con VST", false); OChk(p, "recProcOn", "Grabar con el Procesador Ol Producciones", false); OChk(p, "recAgcOn", "Grabar con AGC", false);
+                ONota(p, "Para grabar sin estos efectos, deja las casillas desmarcadas. Marcar el procesador o el AGC hace que la grabación salga con el procesamiento, igual que el aire. La casilla de VST queda guardada, pero la grabación con VST todavía no está conectada: se completa en una próxima tanda.");
+                p = SubP(t, "División y horarios");
+                OLinkChk(p, "Dividir grabaciones en bloques de tiempo continuos", recDiv); OLink(p, "Intervalo de archivo, en minutos, de 1 a 600", recSplit, 1, 600);
+                ONota(p, "En WAV, divide las grabaciones largas para no superar el límite de un archivo. La grabación continúa entre archivos.");
+                OChk(p, "recAuto", "Activar grabación automática", false);
+                ONota(p, "Pendiente: la grabación automática por franjas horarias, sin depender del Planificador, todavía no está en la app. La casilla queda guardada para cuando la función esté lista.");
                 // Entradas: sub-pestañas Micrófonos y Líneas de Entrada, como en las capturas
                 var tEnt = Sub(Top(tc, "Entradas"), "Entradas");
                 var tpMi = new TabPage("Micrófonos") { AccessibleName = "Micrófonos" }; tEnt.TabPages.Add(tpMi);
@@ -429,6 +447,7 @@ namespace OLProducciones.Broadcast
                 {
                     p = SubP(rt, sal[q]); ONota(p, "Qué entra en " + sal[q] + ". La música, los jingles, los pisadores y los intros siempre entran.");
                     for (int k = 0; k < 10; k++) { string nom2 = k < 4 ? "Micrófono " + (k + 1) : k < 8 ? "Línea de entrada " + (k - 3) : k == 8 ? "Delay" : "Reverb"; OChk(p, "ruta" + q + "_" + k, "Incluir " + nom2 + " en " + sal[q], RutaDef(q, k)); }
+                    ONota(p, "Pendiente: el Procesador Ol Producciones y el AGC trabajan hoy sobre la mezcla completa, así que no se pueden incluir o dejar afuera salida por salida. La casilla de inclusión por salida se agrega cuando el procesador pueda correr por salida.");
                     OChk(p, "ruta" + q + "_vst", "Incluir VST en " + sal[q], RutaVstDef(q));
                     OChk(p, "soloFx" + q, "Solo efectos en " + sal[q] + ": llevar únicamente delay y reverb, sin la mezcla seca", false);
                 }
@@ -519,7 +538,36 @@ namespace OLProducciones.Broadcast
                 // El procesador de Ol Producciones pasa de Fundidos a Audio, como en la referencia.
                 { var tFun = Hijo("Fundidos"); TabPage proc = null;
                   if (tFun != null) foreach (TabPage x in tFun.TabPages) if (x.Text == "Procesador Ol Producciones") { proc = x; break; }
-                  if (proc != null) { tFun.TabPages.Remove(proc); proc.Text = "Procesador Ol Producciones"; proc.AccessibleName = "Procesador Ol Producciones"; tAudio.TabPages.Add(proc); }
+                  if (proc != null)
+                  {
+                      tFun.TabPages.Remove(proc); proc.Text = "Procesador Ol Producciones"; proc.AccessibleName = "Procesador Ol Producciones";
+                      // Tres sub-pestañas como en la referencia: Ecualizador, Compresor multibanda y AGC. La sonoridad de siempre queda primero.
+                      var hijoP = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Procesador Ol Producciones" };
+                      var viejos = new System.Collections.Generic.List<Control>(); foreach (Control c0 in proc.Controls) viejos.Add(c0); proc.Controls.Clear();
+                      var tpSon = new TabPage("Sonoridad") { AccessibleName = "Sonoridad" }; foreach (var c0 in viejos) tpSon.Controls.Add(c0); hijoP.TabPages.Add(tpSon);
+                      var tpEq = new TabPage("Ecualizador") { AccessibleName = "Ecualizador" }; hijoP.TabPages.Add(tpEq); var pe = Pan(tpEq);
+                      ONota(pe, "Una sola configuración. Se aplica en las salidas donde active su casilla. Los cambios se oyen al momento; guarda los ajustes para conservarlos.");
+                      OChk(pe, "eqOn", "Activar el Procesador Ol Producciones", false);
+                      ONota(pe, "Realce de bandas y ganancia de salida. Todo en cero de fábrica: no cambia el sonido de antes.");
+                      ONum(pe, "eqGraves", "Realce de graves, en dB", -12, 12, 0); ONum(pe, "eqCuerpo", "Realce de cuerpo, en dB", -12, 12, 0);
+                      ONum(pe, "eqMedios", "Realce de medios, en dB", -12, 12, 0); ONum(pe, "eqAgudos", "Realce de agudos, en dB", -12, 12, 0);
+                      ONum(pe, "eqSalida", "Ganancia de salida, en dB", -12, 12, 0);
+                      ONota(pe, "Un nivel demasiado alto puede saturar la salida digital.");
+                      OChk(pe, "eqPre", "Aplicar el Procesador Ol Producciones a la preescucha independiente", false);
+                      var tpCo = new TabPage("Compresor multibanda") { AccessibleName = "Compresor multibanda" }; hijoP.TabPages.Add(tpCo); var pc = Pan(tpCo);
+                      ONota(pc, "El umbral indica a partir de qué nivel comprime cada banda. La relación 1 a 1 no comprime. El realce está en Ecualizador. Los cambios se guardan solos.");
+                      OChk(pc, "compOn", "Activar el compresor multibanda", false);
+                      string[] bandas = { "Graves", "Cuerpo", "Medios", "Agudos" }; int[] umb2 = { 14, 16, 18, 20 };
+                      for (int b3 = 0; b3 < 4; b3++) { ONum(pc, "compThr" + b3, bandas[b3] + ": umbral, en dBFS negativos", 0, 60, umb2[b3]); ONum(pc, "compRel" + b3, bandas[b3] + ": relación en décimas, 10 es 1 a 1 y 40 es 4 a 1", 10, 200, 10); }
+                      ONota(pc, "Guardado automático.");
+                      var tpAg = new TabPage("AGC") { AccessibleName = "AGC" }; hijoP.TabPages.Add(tpAg); var pa = Pan(tpAg);
+                      ONota(pa, "Nivela el volumen del programa hacia el objetivo, antes del procesador. Apagado de fábrica: con el procesador encendido deshace la sonoridad de menos 14 LUFS.");
+                      OChk(pa, "agcOn", "Activar AGC", false);
+                      ONum(pa, "agcObj", "Nivel objetivo, en dBFS negativos", 0, 40, 18); ONum(pa, "agcMax", "Realce máximo, en dB", 0, 24, 12); ONum(pa, "agcResp", "Tiempo de respuesta, en segundos", 1, 20, 3);
+                      OChk(pa, "agcPre", "Aplicar AGC a la preescucha independiente", false);
+                      pa.Controls.Add(B("&Guardar ajustes de AGC", (o, e) => { ApplyAll(); cfg.Guardar(); Aviso("Ajustes de AGC guardados.", true); }));
+                      proc.Controls.Add(hijoP); tAudio.TabPages.Add(proc);
+                  }
                   else Pendiente(tAudio, "Procesador Ol Producciones"); }
                 // Idioma y Planificador son de segundo nivel bajo Sistema, como en la referencia.
                 { var tSis = Hijo("Sistema");
@@ -553,7 +601,35 @@ namespace OLProducciones.Broadcast
                       Func<string, TabPage> PL = nom => { foreach (TabPage x in tL.TabPages) if (x.Text == nom) return x; return null; };
                       var intro = PL("Intros automáticos"); if (intro != null) { intro.Text = "Auto intros"; intro.AccessibleName = "Auto intros"; }
                       string[] ordenL = { "Locuciones horarias", "Toks horarios", "Presentador automático", "Pisadores automáticos", "Publicidad", "Informativo", "Promos", "Programas enlatados", "Auto intros" };
-                      foreach (var nl in new[] { "Pisadores automáticos", "Publicidad", "Informativo", "Promos", "Programas enlatados" }) if (PL(nl) == null) Pendiente(tL, nl);
+                      // Pisadores automáticos: perfiles que se añaden, se editan y se eliminan, como en la referencia.
+                      if (PL("Pisadores automáticos") == null)
+                      {
+                          var tPis = new TabPage("Pisadores automáticos") { AccessibleName = "Pisadores automáticos" }; tL.TabPages.Add(tPis); var pp = Pan(tPis);
+                          var lbPis = new ListBox { Width = 760, Height = 300, IntegralHeight = false, AccessibleName = "Perfiles de pisadores automáticos" }; pp.Controls.Add(lbPis);
+                          Action refrescar = () => { lbPis.Items.Clear(); int cant = GI("pisCant", 0); for (int i = 0; i < cant; i++) { string v = G("pis" + i, ""); if (v.Length == 0) continue; int barra = v.IndexOf('|'); lbPis.Items.Add(barra > 0 ? v.Substring(0, barra) + ". Archivo: " + v.Substring(barra + 1) : v); } };
+                          Func<string, string, string> preguntar = (nombre, archivo) =>
+                          {
+                              using (var d2 = new Form { Text = "Perfil de pisador", Width = 700, Height = 220, StartPosition = FormStartPosition.CenterParent, AccessibleName = "Perfil de pisador" })
+                              {
+                                  var fl = Pan(d2);
+                                  fl.Controls.Add(new Label { Text = "Nombre del perfil", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                                  var tn = new TextBox { Width = 520, Text = nombre, AccessibleName = "Nombre del perfil" }; fl.Controls.Add(tn);
+                                  fl.Controls.Add(new Label { Text = "Archivo del pisador", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                                  var rf = Row(); var ta = new TextBox { Width = 420, Text = archivo, AccessibleName = "Archivo del pisador" }; rf.Controls.Add(ta);
+                                  rf.Controls.Add(B("E&xaminar archivo", (o2, e2) => { using (var od = new OpenFileDialog { Filter = "Audio|*.mp3;*.wav;*.ogg;*.flac|Todos|*.*" }) if (od.ShowDialog(d2) == DialogResult.OK) ta.Text = od.FileName; })); fl.Controls.Add(rf);
+                                  var rb = Row(); rb.Controls.Add(B("&Aceptar", (o2, e2) => { d2.DialogResult = DialogResult.OK; d2.Close(); })); rb.Controls.Add(B("&Cancelar", (o2, e2) => { d2.DialogResult = DialogResult.Cancel; d2.Close(); })); fl.Controls.Add(rb);
+                                  d2.AcceptButton = null;
+                                  return d2.ShowDialog(dlg) == DialogResult.OK ? tn.Text.Trim() + "|" + ta.Text.Trim() : null;
+                              }
+                          };
+                          Action<int> guardar = (i) => { if (i < 0) return; int cant = GI("pisCant", 0); var lista = new System.Collections.Generic.List<string>(); for (int k = 0; k < cant; k++) { string v = G("pis" + k, ""); if (v.Length > 0) lista.Add(v); } if (i < lista.Count) lista.RemoveAt(i); S("pisCant", lista.Count.ToString()); for (int k = 0; k < lista.Count; k++) S("pis" + k, lista[k]); refrescar(); };
+                          pp.Controls.Add(B("&Añadir perfil", (o2, e2) => { string v = preguntar("", ""); if (string.IsNullOrEmpty(v) || v.StartsWith("|")) return; int cant = GI("pisCant", 0); S("pis" + cant, v); S("pisCant", (cant + 1).ToString()); refrescar(); Aviso("Perfil de pisador agregado.", true); }));
+                          pp.Controls.Add(B("&Editar perfil", (o2, e2) => { int i = lbPis.SelectedIndex; if (i < 0) { Aviso("Elige primero un perfil de la lista.", false); return; } string v = G("pis" + i, ""); int barra = v.IndexOf('|'); string n0 = barra > 0 ? v.Substring(0, barra) : v, a0 = barra > 0 ? v.Substring(barra + 1) : ""; string nv = preguntar(n0, a0); if (string.IsNullOrEmpty(nv) || nv.StartsWith("|")) return; S("pis" + i, nv); refrescar(); Aviso("Perfil de pisador modificado.", true); }));
+                          pp.Controls.Add(B("&Eliminar perfil", (o2, e2) => { int i = lbPis.SelectedIndex; if (i < 0) { Aviso("Elige primero un perfil de la lista.", false); return; } guardar(i); Aviso("Perfil de pisador eliminado.", true); }));
+                          ONota(pp, "Un perfil guarda un nombre y su archivo. Pendiente: el disparo automático de los pisadores todavía no está conectado; los perfiles quedan guardados para cuando la función esté lista.");
+                          refrescar();
+                      }
+                      foreach (var nl in new[] { "Publicidad", "Informativo", "Promos", "Programas enlatados" }) if (PL(nl) == null) Pendiente(tL, nl);
                       for (int i = 0; i < ordenL.Length; i++) { var x = PL(ordenL[i]); if (x != null) { tL.TabPages.Remove(x); tL.TabPages.Insert(Math.Min(i, tL.TabPages.Count), x); } }
                   } }
                 // Orden final de las trece.
@@ -570,7 +646,7 @@ namespace OLProducciones.Broadcast
                 var propios = new List<TabPage>(); var ajenas = new List<TabPage>();
                 Action<string, Control[]> nueva = (nom, cs) => { var tp = new TabPage(nom) { AccessibleName = nom }; foreach (var c in cs) { tp.Controls.Add(c); } propios.Add(tp); tc.TabPages.Add(tp); };
                                                 foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().Where(x => x.Text != "Intros automáticos" && x.Text != "Entradas remotas" && x.Text != "Micrófonos" && x.Text != "Salidas de audio" && x.Text != "Grabación" && x.Text != "Registro" && x.Text != "Detector de silencio").ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); tc.TabPages.Add(tp); }
-                string[] ordenFijo = { "Sistema", "Salidas", "Preescucha", "Entradas", "Ducking", "Encoders", "Grabador Local", "Locuciones", "Fundidos" };
+                string[] ordenFijo = { "Sistema", "Audio", "Red", "Locuciones", "Fundidos" };
                 var todas = tc.TabPages.Cast<TabPage>().ToList(); tc.TabPages.Clear();
                 foreach (var nf in ordenFijo) { var tpf = todas.FirstOrDefault(x => x.Text == nf); if (tpf != null) tc.TabPages.Add(tpf); }
                 foreach (var tpr in todas) if (!tc.TabPages.Contains(tpr)) tc.TabPages.Add(tpr);

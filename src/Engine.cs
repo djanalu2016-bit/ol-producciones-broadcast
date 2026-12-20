@@ -609,12 +609,16 @@ namespace OLProducciones.Broadcast
         public readonly MicInput[] Mics = { new MicInput(), new MicInput(), new MicInput(), new MicInput() };
         public MicInput Mic { get { return Mics[0]; } }
         public volatile bool VoiceDuck; public float VoiceDb = -35f; long voiceUntil;
-        bool VoiceActive() { if (!VoiceDuck) return false; long n = Environment.TickCount; float th = (float)Math.Pow(10, VoiceDb / 20.0); foreach (var x in Mics) if (x.Running && x.Open && x.Peak > th) voiceUntil = n + DuckHoldMs; foreach (var f in Sources.Fuentes) { var er = f as EntradaRemota; if (er != null && er.Abierta && er.Nivel > th) voiceUntil = n + DuckHoldMs; } return (int)(voiceUntil - n) > 0; }
+        public readonly bool[] DuckMic = { true, true, true, true };
+        bool VoiceActive() { if (!VoiceDuck) return false; long n = Environment.TickCount; float th = (float)Math.Pow(10, VoiceDb / 20.0); for (int i = 0; i < Mics.Length; i++) { if (i < DuckMic.Length && !DuckMic[i]) continue; var x = Mics[i]; if (x.Running && x.Open && x.Peak > th) voiceUntil = n + DuckHoldMs; } foreach (var f in Sources.Fuentes) { var er = f as EntradaRemota; if (er != null && er.Ducking && er.Abierta && er.Nivel > th) voiceUntil = n + DuckHoldMs; } return (int)(voiceUntil - n) > 0; }
         public bool MicAnyOpen { get { foreach (var x in Mics) if (x.Open) return true; return false; } }
         public readonly Recorder Rec = new Recorder();
         public readonly Streamer Strm = new Streamer();
         public readonly ServidorIntegrado Srv = new ServidorIntegrado();
         public readonly MezcladorEntradas Sources = new MezcladorEntradas();
+        public readonly Ecualizador4 Eq = new Ecualizador4();
+        public readonly CompresorMulti Comp = new CompresorMulti();
+        public readonly AgcPrograma Agc = new AgcPrograma();
         public readonly DetectorDtmf Dtmf = new DetectorDtmf { Canales = 2 }; public readonly DetectorMf Mf = new DetectorMf { Canales = 2 }; public TapDtmf tapD, tapM;
         public readonly DisparadorSintonias Disparador = new DisparadorSintonias();
         public float MasterVolume = 1f;
@@ -798,6 +802,10 @@ namespace OLProducciones.Broadcast
                     float cBaja = porPres ? PresBaja : (vz ? FallA : FallM), cSube = porPres ? PresSube : (vz ? RiseA : RiseM);
                     duck += (target - duck) * (target < duck ? cBaja : cSube);
                     mixer.Read(f, 0, f.Length); if (silGen > 0) { Array.Clear(f, 0, f.Length); silGen -= frames; } if (raw.Length != f.Length) raw = new float[f.Length]; Array.Copy(f, raw, f.Length);
+                    // Cadena del procesador, en el orden de la referencia: AGC del programa, compresor multibanda y ecualizador, antes del limitador.
+                    if (Agc.Activo) { Agc.Bloque(f, f.Length); float ag = Agc.Ganancia; if (ag != 1f) for (int i = 0; i < f.Length; i++) f[i] *= ag; }
+                    if (Comp.Activo) Comp.Procesar(f);
+                    Eq.Procesar(f);
                     float pl = 0, pr = 0; double sum = 0; float pin = 0;
                     for (int i = 0; i < f.Length; i++) { float a = Math.Abs(f[i]) * MasterVolume; if (a > pin) pin = a; }
                     float need = Limitar && pin > LimTh ? LimTh / pin : 1f; if (need < limG) limG = need; else limG = Math.Min(1f, limG + 0.0005f * (f.Length / 2f) / 441f * 10f); if (!Limitar) limG = 1f;

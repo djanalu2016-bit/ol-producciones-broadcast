@@ -199,3 +199,157 @@ namespace OLProducciones.Broadcast
         public void Procesar(float[] buf, int n, int hz) { }
     }
 }
+
+namespace OLProducciones.Broadcast
+{
+    /// <summary>Una etapa de segundo orden (bicuadrada) con sus coeficientes normalizados.</summary>
+    class Bicuadra
+    {
+        float a1, a2, b0, b1, b2, x1, x2, y1, y2;
+        public void Coeficientes(double b0_, double b1_, double b2_, double a0_, double a1_, double a2_)
+        { b0 = (float)(b0_ / a0_); b1 = (float)(b1_ / a0_); b2 = (float)(b2_ / a0_); a1 = (float)(a1_ / a0_); a2 = (float)(a2_ / a0_); }
+        public void Limpiar() { x1 = x2 = y1 = y2 = 0f; }
+        public float Procesar(float x)
+        { float y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }
+    }
+
+    /// <summary>Ecualizador de cuatro bandas y ganancia de salida del Procesador Ol Producciones. Todo en cero de fábrica: no cambia nada.</summary>
+    class Ecualizador4
+    {
+        readonly Bicuadra gL = new Bicuadra(), gR = new Bicuadra(), cL = new Bicuadra(), cR = new Bicuadra();
+        readonly Bicuadra mL = new Bicuadra(), mR = new Bicuadra(), aL = new Bicuadra(), aR = new Bicuadra();
+        public float Salida = 1f;
+        public bool Activo;
+        const double Hz = 44100.0;
+
+        public void Ajustar(float graves, float cuerpo, float medios, float agudos)
+        {
+            Estante(gL, Hz, 120, graves, true); Estante(gR, Hz, 120, graves, true);
+            Campana(cL, Hz, 500, cuerpo, 0.9); Campana(cR, Hz, 500, cuerpo, 0.9);
+            Campana(mL, Hz, 2000, medios, 0.9); Campana(mR, Hz, 2000, medios, 0.9);
+            Estante(aL, Hz, 6000, agudos, false); Estante(aR, Hz, 6000, agudos, false);
+        }
+
+        static void Estante(Bicuadra b, double hz, double f0, double db, bool grave)
+        {
+            if (Math.Abs(db) < 0.01) { b.Coeficientes(1, 0, 0, 1, 0, 0); return; }
+            double A = Math.Pow(10, db / 40.0), w = 2 * Math.PI * f0 / hz, cw = Math.Cos(w), sw = Math.Sin(w);
+            double S = 1.0, al = sw / 2 * Math.Sqrt((A + 1 / A) * (1 / S - 1) + 2), ra = 2 * Math.Sqrt(A) * al;
+            double b0, b1, b2, a0, a1, a2;
+            if (grave)
+            {
+                b0 = A * ((A + 1) - (A - 1) * cw + ra); b1 = 2 * A * ((A - 1) - (A + 1) * cw); b2 = A * ((A + 1) - (A - 1) * cw - ra);
+                a0 = (A + 1) + (A - 1) * cw + ra; a1 = -2 * ((A - 1) + (A + 1) * cw); a2 = (A + 1) + (A - 1) * cw - ra;
+            }
+            else
+            {
+                b0 = A * ((A + 1) + (A - 1) * cw + ra); b1 = -2 * A * ((A - 1) + (A + 1) * cw); b2 = A * ((A + 1) + (A - 1) * cw - ra);
+                a0 = (A + 1) - (A - 1) * cw + ra; a1 = 2 * ((A - 1) - (A + 1) * cw); a2 = (A + 1) - (A - 1) * cw - ra;
+            }
+            b.Coeficientes(b0, b1, b2, a0, a1, a2);
+        }
+
+        static void Campana(Bicuadra b, double hz, double f0, double db, double q)
+        {
+            if (Math.Abs(db) < 0.01) { b.Coeficientes(1, 0, 0, 1, 0, 0); return; }
+            double A = Math.Pow(10, db / 40.0), w = 2 * Math.PI * f0 / hz, cw = Math.Cos(w), al = Math.Sin(w) / (2 * q);
+            double b0 = 1 + al * A, b1 = -2 * cw, b2 = 1 - al * A, a0 = 1 + al / A, a1 = -2 * cw, a2 = 1 - al / A;
+            b.Coeficientes(b0, b1, b2, a0, a1, a2);
+        }
+
+        public void Procesar(float[] f)
+        {
+            for (int i = 0; i + 1 < f.Length; i += 2)
+            {
+                float l = f[i], r = f[i + 1];
+                if (Activo) { l = aL.Procesar(mL.Procesar(cL.Procesar(gL.Procesar(l)))); r = aR.Procesar(mR.Procesar(cR.Procesar(gR.Procesar(r)))); }
+                f[i] = l * Salida; f[i + 1] = r * Salida;
+            }
+        }
+    }
+
+    /// <summary>Compresor de cuatro bandas (graves, cuerpo, medios, agudos), con cruces Linkwitz-Riley de cuarto orden.</summary>
+    class CompresorMulti
+    {
+        readonly Bicuadra[] lpL = new Bicuadra[3], hpL = new Bicuadra[3], lpR = new Bicuadra[3], hpR = new Bicuadra[3];
+        readonly float[] env = new float[4];
+        public bool Activo;
+        public readonly float[] UmbralDb = { -14f, -16f, -18f, -20f };
+        public readonly float[] Relacion = { 1f, 1f, 1f, 1f };
+        float rel; public int Hz = 44100;
+
+        public void Ajustar()
+        {
+            double[] f = { 120, 500, 2000 };
+            for (int k = 0; k < 3; k++)
+            {
+                if (lpL[k] == null) { lpL[k] = new Bicuadra(); hpL[k] = new Bicuadra(); lpR[k] = new Bicuadra(); hpR[k] = new Bicuadra(); }
+                Coef(lpL[k], f[k], true); Coef(lpR[k], f[k], true); Coef(hpL[k], f[k], false); Coef(hpR[k], f[k], false);
+            }
+            rel = (float)Math.Exp(-1.0 / (Hz * 0.150));
+        }
+        static void Coef(Bicuadra b, double f0, bool pasoBajo)
+        {
+            double w = 2 * Math.PI * f0 / 44100.0, cw = Math.Cos(w), sw = Math.Sin(w), al = sw / (2 * 0.7071067811865476);
+            double a0 = 1 + al, a1 = -2 * cw, a2 = 1 - al;
+            double b0 = pasoBajo ? (1 - cw) / 2 : (1 + cw) / 2, b1 = pasoBajo ? (1 - cw) : -(1 + cw), b2 = b0;
+            b.Coeficientes(b0, b1, b2, a0, a1, a2);
+        }
+        public void Limpiar()
+        { for (int k = 0; k < 3; k++) if (lpL[k] != null) { lpL[k].Limpiar(); hpL[k].Limpiar(); lpR[k].Limpiar(); hpR[k].Limpiar(); } Array.Clear(env, 0, env.Length); }
+
+        public void Procesar(float[] f)
+        {
+            for (int i = 0; i + 1 < f.Length; i += 2)
+            {
+                float l = f[i], r = f[i + 1];
+                float b1L = Dos(lpL[0], l), b1R = Dos(lpR[0], r);
+                float r1L = Dos(hpL[0], l), r1R = Dos(hpR[0], r);
+                float b2L = Dos(lpL[1], r1L), b2R = Dos(lpR[1], r1R);
+                float r2L = Dos(hpL[1], r1L), r2R = Dos(hpR[1], r1R);
+                float b3L = Dos(lpL[2], r2L), b3R = Dos(lpR[2], r2R);
+                float b4L = Dos(hpL[2], r2L), b4R = Dos(hpR[2], r2R);
+                float g1 = Ganancia(0, b1L, b1R), g2 = Ganancia(1, b2L, b2R), g3 = Ganancia(2, b3L, b3R), g4 = Ganancia(3, b4L, b4R);
+                f[i] = b1L * g1 + b2L * g2 + b3L * g3 + b4L * g4;
+                f[i + 1] = b1R * g1 + b2R * g2 + b3R * g3 + b4R * g4;
+            }
+        }
+        static float Dos(Bicuadra b, float x) { return b.Procesar(b.Procesar(x)); }
+        float Ganancia(int b, float l, float r)
+        {
+            float pico = Math.Max(Math.Abs(l), Math.Abs(r));
+            env[b] = pico > env[b] ? pico : env[b] * rel;
+            float db = env[b] <= 1e-7f ? -120f : (float)(20 * Math.Log10(env[b]));
+            if (db <= UmbralDb[b] || Relacion[b] <= 1.001f) return 1f;
+            float sobre = db - UmbralDb[b];
+            float quitar = sobre - sobre / Relacion[b];
+            return (float)Math.Pow(10, -quitar / 20.0);
+        }
+    }
+
+    /// <summary>Control automático de ganancia del programa, antes del procesador. Apagado de fábrica.</summary>
+    class AgcPrograma
+    {
+        public bool Activo;
+        public float ObjetivoDb = -18f, RealceMaxDb = 12f, RespuestaSeg = 3f;
+        public float GananciaDb { get; private set; }
+        public int Hz = 44100;
+        public void Reiniciar() { GananciaDb = 0f; }
+        /// <summary>Corrige la ganancia con el nivel del bloque que acaba de entrar.</summary>
+        public void Bloque(float[] f, int n)
+        {
+            if (!Activo) { GananciaDb = 0f; return; }
+            double suma = 0; for (int i = 0; i < n; i++) suma += (double)f[i] * f[i];
+            if (suma <= 0) return;
+            float rms = (float)Math.Sqrt(suma / n);
+            float db = rms <= 1e-7f ? -120f : (float)(20 * Math.Log10(rms));
+            float quiero = ObjetivoDb - db;
+            if (quiero > RealceMaxDb) quiero = RealceMaxDb;
+            if (quiero < -24f) quiero = -24f;
+            float ms = n / 2f / Hz * 1000f;
+            float k = (float)(1 - Math.Exp(-ms / Math.Max(200f, RespuestaSeg * 1000f)));
+            GananciaDb += (quiero - GananciaDb) * k;
+        }
+        public float Ganancia { get { return (float)Math.Pow(10, GananciaDb / 20.0); } }
+    }
+}
