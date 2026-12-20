@@ -67,7 +67,7 @@ namespace OLProducciones.Broadcast
             loading = false; ApplyAll(); ApplyOutputs(); ApplyMic();
             eng.Start(); IniciarLineas();
 
-            tick = new System.Windows.Forms.Timer { Interval = 500 }; tick.Tick += (o, e) => { Meters(); RevisarFranjas(); RevisarDns(); }; tick.Start();
+            tick = new System.Windows.Forms.Timer { Interval = 500 }; tick.Tick += (o, e) => { Meters(); RevisarFranjas(); RevisarDns(); RevisarNtp(); }; tick.Start();
             sched = new System.Windows.Forms.Timer { Interval = 1000 }; sched.Tick += (o, e) => Schedule(); sched.Start();
             updTimer = new System.Windows.Forms.Timer { Interval = 20000 };
             bool primera = true; updTimer.Tick += (o, e) => { SetUpdInterval(); if (primera || cfg.UpdMin > 0 || updPend != null) CheckUpdate(); primera = false; };
@@ -232,6 +232,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
 
         void InitPlan()
         {
+            plan.Ahora = () => AhoraCorregida();
             plan.EstaLibre = () => !eng.Jingle.Active;
             plan.Aviso += s => Aviso(s, false);
             plan.Disparar += (r, files) => { var fl = new List<string>(files); try { BeginInvoke((Action)(() => FireRule(r, fl))); } catch { } };
@@ -1188,7 +1189,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         void Schedule()
         {
             HorariasYAvisos();
-            var now = DateTime.Now; string hm = now.ToString("HH:mm"); int dow = ((int)now.DayOfWeek + 6) % 7;
+            var now = AhoraCorregida(); string hm = now.ToString("HH:mm"); int dow = ((int)now.DayOfWeek + 6) % 7;
             string key0 = now.ToString("yyyyMMddHHmm");
             if (now.Second > 3) return;
             if (lastKey == key0) return; lastKey = key0;
@@ -1350,6 +1351,83 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         // sonando sin encoder no llega a ningún oyente, así que no cuenta. El servidor integrado es un tipo de
         // encoder, así que cuando transmite por ahí también cuenta.
         bool AlAire() { try { return eng.AnyEnc(); } catch { return false; } }
+        // Reloj del programa: nunca se toca el de Windows. La corrección se guarda acá y la usan el Planificador,
+        // los avisos horarios y el reloj interno.
+        double corrMs = 0; string ntpEstado = "sin sincronizar"; DateTime proxNtp = DateTime.MinValue, ultNtp = DateTime.MinValue;
+        DateTime AhoraCorregida() { return DateTime.Now.AddMilliseconds(corrMs); }
+        static double? ConsultarNtp(string servidor)
+        {
+            try
+            {
+                var partes = new byte[48]; partes[0] = 0x1B;
+                using (var udp = new System.Net.Sockets.UdpClient())
+                {
+                    udp.Client.ReceiveTimeout = 3000;
+                    udp.Connect(servidor, 123);
+                    var t1 = DateTime.UtcNow;
+                    udp.Send(partes, partes.Length);
+                    var ip = new System.Net.IPEndPoint(System.Net.IPAddress.Any, 0);
+                    var resp = udp.Receive(ref ip);
+                    var t4 = DateTime.UtcNow;
+                    if (resp == null || resp.Length < 48) return null;
+                    long seg = ((long)resp[40] << 24) | ((long)resp[41] << 16) | ((long)resp[42] << 8) | resp[43];
+                    long frac = ((long)resp[44] << 24) | ((long)resp[45] << 16) | ((long)resp[46] << 8) | resp[47];
+                    var t2 = new DateTime(1900, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(seg).AddTicks(frac * 10000000L / 4294967296L);
+                    long seg3 = ((long)resp[32] << 24) | ((long)resp[33] << 16) | ((long)resp[34] << 8) | resp[35];
+                    long frac3 = ((long)resp[36] << 24) | ((long)resp[37] << 16) | ((long)resp[38] << 8) | resp[39];
+                    var t3 = new DateTime(1900, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(seg3).AddTicks(frac3 * 10000000L / 4294967296L);
+                    return ((t2 - t1) + (t3 - t4)).TotalMilliseconds / 2.0;
+                }
+            }
+            catch { return null; }
+        }
+        // No se aplica una corrección si hay un evento a punto de dispararse: se avisa una vez y se reintenta después.
+        bool EventoCerca()
+        {
+            try
+            {
+                var ahora = AhoraCorregida(); int dow = ((int)ahora.DayOfWeek + 6) % 7;
+                for (int i = 0; i < cfg.Events.Count; i++)
+                {
+                    var x = cfg.Events[i]; TimeSpan ts;
+                    if ((x.Days & (1 << dow)) == 0 || !TimeSpan.TryParse(x.Time, out ts)) continue;
+                    double seg = (ahora.Date + ts - ahora).TotalSeconds;
+                    if (seg > -60 && seg < 120) return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+        void RevisarNtp()
+        {
+            try
+            {
+                if (DateTime.Now < proxNtp) return;
+                int min = 15; int.TryParse(G("ntpMin", "15"), out min); if (min < 1) min = 15;
+                proxNtp = DateTime.Now.AddMinutes(min);
+                if (G("ntpOn", "0") != "1") return;
+                string srv = G("ntpSrv", "pool.ntp.org"); if (srv.Length == 0) return;
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    var off = ConsultarNtp(srv);
+                    BeginInvoke((Action)(() =>
+                    {
+                        if (off == null) { ntpEstado = "no se pudo consultar " + srv; return; }
+                        double nuevo = off.Value;
+                        if (EventoCerca())
+                        {
+                            ntpEstado = "corrección de " + nuevo.ToString("0") + " ms aplazada: hay un evento cerca";
+                            Aviso("Sincronización de hora: hay un evento programado en los próximos dos minutos, así que la corrección de " + nuevo.ToString("0") + " milisegundos queda aplazada para no moverlo. Se reintenta en la próxima sincronización.", true);
+                            return;
+                        }
+                        corrMs = nuevo; ultNtp = DateTime.Now;
+                        ntpEstado = "sincronizado con " + srv + ", desfase " + corrMs.ToString("0") + " milisegundos";
+                        Aviso("Hora del programa corregida: " + corrMs.ToString("0") + " milisegundos. No se tocó el reloj de Windows.", true);
+                    }));
+                });
+            }
+            catch { }
+        }
         bool recAutoIniciada = false;
         DateTime proxFranja = DateTime.MinValue;
         // Grabación automática por franjas: nunca corta lo que está sonando ni una grabación manual.

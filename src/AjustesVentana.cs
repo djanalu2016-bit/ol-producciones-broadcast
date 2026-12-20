@@ -134,7 +134,7 @@ namespace OLProducciones.Broadcast
         void HorariasYAvisos()
         {
             PresentadorTick();
-            if (cfg == null) return; var now = DateTime.Now;
+            if (cfg == null) return; var now = AhoraCorregida();
             if (GB("locOn", false) && now.Second <= 3 && !Excluido(now))
             {
                 string k = now.ToString("yyyyMMddHHmm");
@@ -677,7 +677,20 @@ namespace OLProducciones.Broadcast
                   rDns.Controls.Add(B("&Borrar la clave guardada", (o, e) => { S("dnsPass", ""); tCl.Text = ""; Aviso("Clave del proveedor borrada.", true); }));
                   pd.Controls.Add(rDns);
                   ONota(pd, "La clave se guarda cifrada con la protección de Windows, atada a este usuario. No queda escrita en texto plano en el archivo de ajustes."); }
-                { var tpNtp = Pag(tRed, "Sincronización de hora"); ONota(Pan(tpNtp), "Pendiente: el reloj interno todavía no se sincroniza con servidores NTP. Hoy la hora del programa es la de Windows, y el Planificador usa esa. Cuando esté, va a poder elegir servidor, intervalo, enviar la hora a los equipos conectados y sincronizar con el principal, como en la referencia."); }
+                { var tpNtp = Pag(tRed, "Sincronización de hora"); var pn = Pan(tpNtp);
+                  ONota(pn, "Corrige la hora que usa el programa para la programación. No cambia el reloj ni la zona horaria de Windows. Viene apagado.");
+                  OChk(pn, "ntpOn", "Sincronizar el reloj interno con NTP", false);
+                  OCmb(pn, "ntpSrv", "Servidor NTP", new[] { "pool.ntp.org", "time.windows.com", "time.google.com", "time.cloudflare.com" }, "pool.ntp.org");
+                  ONum(pn, "ntpMin", "Intervalo de sincronización, en minutos", 5, 1440, 15);
+                  var lNtp = new Label { Text = "Estado: " + ntpEstado + ". Desfase aplicado: " + corrMs.ToString("0") + " milisegundos.", AutoSize = true, AccessibleName = "Estado de la sincronización de hora", Margin = new Padding(3, 10, 3, 2) }; pn.Controls.Add(lNtp);
+                  var rNtp = Row();
+                  rNtp.Controls.Add(B("&Sincronizar ahora", (o, e) => { proxNtp = DateTime.MinValue; RevisarNtp(); Aviso("Se pidió la sincronización de hora. El resultado se avisa cuando termina.", true); }));
+                  rNtp.Controls.Add(B("&Volver a la hora de Windows", (o, e) => { corrMs = 0; ntpEstado = "sin corrección, usando la hora de Windows"; Aviso("El programa vuelve a usar la hora de Windows, sin corrección.", true); }));
+                  pn.Controls.Add(rNtp);
+                  ONota(pn, "Si una corrección cayera justo cuando hay un evento programado, el programa no la aplica: avisa y espera a la próxima sincronización, para no mover el evento.");
+                  ONota(pn, "La referencia tiene además dos casillas, enviar mi hora a los equipos conectados y sincronizar con el principal. No están porque necesitan un acuerdo de hora entre computadoras que este programa todavía no tiene.");
+                  var tNtp = new Timer { Interval = 1000 }; tNtp.Tick += (o, e) => { lNtp.Text = "Estado: " + ntpEstado + ". Desfase aplicado: " + corrMs.ToString("0") + " milisegundos."; };
+                  dlg.Shown += (o, e) => tNtp.Start(); dlg.FormClosed += (o, e) => { try { tNtp.Stop(); tNtp.Dispose(); } catch { } }; }
                 // ---- Procesador: Ecualizador, Compresor multibanda y AGC, como en la referencia ----
                 { var tpEq = new TabPage("Ecualizador") { AccessibleName = "Ecualizador" }; tProc.TabPages.Add(tpEq); var pe = Pan(tpEq);
                   ONota(pe, "Una sola configuración. Se aplica en las salidas donde active su casilla. Los cambios se oyen al momento; guarda los ajustes para conservarlos.");
