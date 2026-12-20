@@ -468,7 +468,14 @@ namespace OLProducciones.Broadcast
             List<object> lista = raiz as List<object>;
             Dictionary<string, object> obj = raiz as Dictionary<string, object>;
             object val;
-            if (lista == null && obj != null && obj.TryGetValue("Eventos", out val)) lista = val as List<object>;
+            // Acepta la lista bajo "Reglas" (como la escribe el programa), "Eventos" (formato anterior) o sin nombre.
+            if (lista == null && obj != null)
+            {
+                foreach (string clave in new[] { "Reglas", "reglas", "Eventos", "eventos" })
+                {
+                    if (obj.TryGetValue(clave, out val)) { lista = val as List<object>; if (lista != null) break; }
+                }
+            }
             if (lista == null) { problemas.Add("El JSON no tiene una lista de eventos."); return problemas; }
             List<ReglaProgramacion> nuevas = new List<ReglaProgramacion>();
             for (int i = 0; i < lista.Count; i++)
