@@ -271,6 +271,13 @@ namespace OLProducciones.Broadcast
         string[] Dispositivos(bool entrada) { var l = new List<string> { "Sin dispositivo" }; int n = entrada ? WaveIn.DeviceCount : WaveOut.DeviceCount; for (int i = 0; i < n; i++) l.Add(entrada ? WaveIn.GetCapabilities(i).ProductName : WaveOut.GetCapabilities(i).ProductName); return l.ToArray(); }
 
         // ---------- ventana de ajustes: pestañas por orden alfabético ----------
+        string EstadoProcesador()
+        {
+            bool son = GB("sonor", false), eq = GB("eqOn", false), co = GB("compOn", false), ag = GB("agcOn", false);
+            if (!son && !eq && !co && !ag) return "Procesador Ol Producciones: apagado. El audio sale sin procesar.";
+            var partes = new List<string>(); if (son) partes.Add("sonoridad"); if (eq) partes.Add("ecualizador"); if (co) partes.Add("compresor multibanda"); if (ag) partes.Add("AGC");
+            return "Procesador Ol Producciones: encendido, con " + string.Join(", ", partes.ToArray()) + ".";
+        }
         static void AnotarAjustes(Exception e)
         {
             if (e == null) return;
@@ -304,7 +311,7 @@ namespace OLProducciones.Broadcast
                 var tpDuck = Pag(tAudio, "Ducking");
                 var tProc = SubSeccion(tAudio, "Procesador Ol Producciones");
                 var tGra = SubSeccion(tAudio, "Grabador local");
-                FlowLayoutPanel p = null; TabControl t = null; TabControl tAcc = null; TabPage tpDuck2 = null;
+                FlowLayoutPanel p = null; TabControl t = null; TabControl tAcc = null; TabPage tpDuck2 = null; Label lEstProc = null;
                 Func<string, TabPage> aj = n => tabsX.TabPages.Cast<TabPage>().First(x => x.Text == n);
                 Action<TabControl, string, Control[], bool, bool> traer = (st, nom, cs, primero, envolver) =>
                 {
@@ -372,7 +379,10 @@ namespace OLProducciones.Broadcast
                 ONota(p, "Omitir silencios recorta el silencio del principio y del final de cada pista, buscando en los primeros y últimos 30 segundos. Los fundidos por carpeta valen por el nombre de la carpeta de la pista. El Auxiliar tiene sus fundidos en su sección.");
                 OChk(p, "fadeStop", "Fundir la salida al detener la música (baja el volumen en vez de cortar de golpe)", false);
                 p = SubP(tProc, "Sonoridad");
-                OChk(p, "sonor", "Normalizar la sonoridad del aire a menos 14 LUFS, con un solo limitador y sin control automático de ganancia", true);
+                lEstProc = new Label { AutoSize = true, AccessibleName = "Estado del Procesador Ol Producciones", Text = EstadoProcesador(), Margin = new Padding(3, 10, 3, 2) };
+                p.Controls.Add(lEstProc);
+                OChk(p, "sonor", "Normalizar la sonoridad del aire a menos 14 LUFS, con un solo limitador y sin control automático de ganancia", false);
+                { var ckS = p.Controls[p.Controls.Count - 1] as CheckBox; if (ckS != null) ckS.CheckedChanged += (o, e) => { if (lEstProc != null) lEstProc.Text = EstadoProcesador(); Aviso(EstadoProcesador(), true); }; }
                 OCmb(p, "sonorLufs", "Objetivo de sonoridad, en LUFS", new[] { "-14 LUFS", "-16 LUFS", "-18 LUFS", "-20 LUFS", "-23 LUFS" }, "-14 LUFS");
                 OCmb(p, "sonorTp", "Pico real máximo, en dBTP", new[] { "-1,5 dBTP", "-1 dBTP", "-2 dBTP", "-3 dBTP" }, "-1,5 dBTP");
                 ONota(p, "La sonoridad se corrige despacio, midiendo el promedio de los últimos 60 segundos con el pesaje de la norma ITU-R BS.1770, así que una canción más baja o más alta no cambia el volumen del aire. El limitador de pico real trabaja entre muestras, con ataque inmediato y liberación lenta: es el único limitador de la cadena. No hay compresor ni control automático de ganancia. Con la casilla marcada, la corrección está activa desde el arranque, igual que en la versión anterior.");
@@ -595,6 +605,7 @@ namespace OLProducciones.Broadcast
                 { var tpEq = new TabPage("Ecualizador") { AccessibleName = "Ecualizador" }; tProc.TabPages.Add(tpEq); var pe = Pan(tpEq);
                   ONota(pe, "Una sola configuración. Se aplica en las salidas donde active su casilla. Los cambios se oyen al momento; guarda los ajustes para conservarlos.");
                   OChk(pe, "eqOn", "Activar el Procesador Ol Producciones", false);
+                  { var ckE = pe.Controls[pe.Controls.Count - 1] as CheckBox; if (ckE != null) ckE.CheckedChanged += (o, e) => { if (lEstProc != null) lEstProc.Text = EstadoProcesador(); Aviso(EstadoProcesador(), true); }; }
                   ONota(pe, "Realce de bandas y ganancia de salida. Todo en cero de fábrica: no cambia el sonido de antes.");
                   ONum(pe, "eqGraves", "Realce de graves, en dB", -12, 12, 0); ONum(pe, "eqCuerpo", "Realce de cuerpo, en dB", -12, 12, 0);
                   ONum(pe, "eqMedios", "Realce de medios, en dB", -12, 12, 0); ONum(pe, "eqAgudos", "Realce de agudos, en dB", -12, 12, 0);
@@ -604,12 +615,14 @@ namespace OLProducciones.Broadcast
                   var tpCo = new TabPage("Compresor multibanda") { AccessibleName = "Compresor multibanda" }; tProc.TabPages.Add(tpCo); var pc = Pan(tpCo);
                   ONota(pc, "El umbral indica a partir de qué nivel comprime cada banda. La relación 1 a 1 no comprime. El realce está en Ecualizador. Los cambios se guardan solos.");
                   OChk(pc, "compOn", "Activar el compresor multibanda", false);
+                  { var ckC = pc.Controls[pc.Controls.Count - 1] as CheckBox; if (ckC != null) ckC.CheckedChanged += (o, e) => { if (lEstProc != null) lEstProc.Text = EstadoProcesador(); Aviso(EstadoProcesador(), true); }; }
                   string[] bandas = { "Graves", "Cuerpo", "Medios", "Agudos" }; int[] umb2 = { 14, 16, 18, 20 };
                   for (int b3 = 0; b3 < 4; b3++) { ONum(pc, "compThr" + b3, bandas[b3] + ": umbral, en dBFS negativos", 0, 60, umb2[b3]); ONum(pc, "compRel" + b3, bandas[b3] + ": relación en décimas, 10 es 1 a 1 y 40 es 4 a 1", 10, 200, 10); }
                   ONota(pc, "Guardado automático.");
                   var tpAg = new TabPage("AGC") { AccessibleName = "AGC" }; tProc.TabPages.Add(tpAg); var pa = Pan(tpAg);
                   ONota(pa, "Nivela el volumen del programa hacia el objetivo, antes del procesador. Apagado de fábrica: con el procesador encendido deshace la sonoridad de menos 14 LUFS.");
                   OChk(pa, "agcOn", "Activar AGC", false);
+                  { var ckA = pa.Controls[pa.Controls.Count - 1] as CheckBox; if (ckA != null) ckA.CheckedChanged += (o, e) => { if (lEstProc != null) lEstProc.Text = EstadoProcesador(); Aviso(EstadoProcesador(), true); }; }
                   ONum(pa, "agcObj", "Nivel objetivo, en dBFS negativos", 0, 40, 18); ONum(pa, "agcMax", "Realce máximo, en dB", 0, 24, 12); ONum(pa, "agcResp", "Tiempo de respuesta, en segundos", 1, 20, 3);
                   OChk(pa, "agcPre", "Aplicar AGC a la preescucha independiente", false);
                   pa.Controls.Add(B("&Guardar ajustes de AGC", (o, e) => { ApplyAll(); cfg.Guardar(); Aviso("Ajustes de AGC guardados.", true); })); }
@@ -694,7 +707,7 @@ namespace OLProducciones.Broadcast
                 dlg.KeyDown += (o, e) => { if (e.Control && e.KeyCode == Keys.K) { e.SuppressKeyPress = true; OpenPisadores(); } };
                 { var nombres = new List<string>(); foreach (TabPage tp in tc.TabPages) nombres.Add(tp.Text);
                   var faltan = new List<string>(); foreach (var nf in new[] { "Sistema", "Audio", "Red", "Locuciones", "Fundidos" }) if (!nombres.Contains(nf)) faltan.Add(nf);
-                  Aviso("Configuración, " + nombres.Count + " secciones: " + string.Join(", ", nombres.ToArray()) + (faltan.Count > 0 ? ". Faltan: " + string.Join(", ", faltan.ToArray()) : "") + ". Primera: " + tc.TabPages[0].Text + ". Con Control más Av Pág y Re Pág cambias de sección.", true); }
+                  Aviso("Configuración, " + nombres.Count + " secciones: " + string.Join(", ", nombres.ToArray()) + (faltan.Count > 0 ? ". Faltan: " + string.Join(", ", faltan.ToArray()) : "") + ". " + EstadoProcesador() + " Primera: " + tc.TabPages[0].Text + ". Con Control más Av Pág y Re Pág cambias de sección.", true); }
                 dlg.Shown += (o, e) => { if (selTab != null) foreach (TabPage tp in tc.TabPages) if (tp.Text == selTab) tc.SelectedTab = tp; tc.Focus(); };
                 var res = dlg.ShowDialog(this);
                 if (res != DialogResult.OK && copia != null)

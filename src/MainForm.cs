@@ -1072,7 +1072,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             eng.Main.FadeIn = (float)cfg.MainFi; eng.Main.FadeOut = (float)cfg.MainFo; eng.Aux.FadeIn = (float)cfg.AuxFi; eng.Aux.FadeOut = (float)cfg.AuxFo; eng.Main.Overlap = (float)cfg.MainOv; eng.Aux.Overlap = (float)cfg.AuxOv;
             eng.Main.Repeat = cfg.MainRepeat; eng.Aux.Repeat = cfg.AuxRepeat;
             Deck.FadeStop = G("fadeStop", "0") == "1";
-            { bool antes = eng.Sonoridad; eng.Sonoridad = G("sonor", "1") == "1";
+            { bool antes = eng.Sonoridad; eng.Sonoridad = G("sonor", "0") == "1";
               eng.SonoridadLufs = Num("sonorLufs", "-14 LUFS", -14f); eng.SonoridadTp = Num("sonorTp", "-1,5 dBTP", -1.5f);
               if (antes != eng.Sonoridad) eng.ReiniciarSonoridad(); }
             for (int q = 0; q < 4; q++) eng.SoloFx[q] = G("soloFx" + q, "0") == "1";
