@@ -430,6 +430,19 @@ namespace OLProducciones.Broadcast
                 Action pubVis = () => { int n = GI("pubN", 1); for (int q = 0; q < 4; q++) foreach (var cc in pubCtl[q]) cc.Enabled = q < n; };
                 if (nCtl != null) nCtl.ValueChanged += (o, e) => pubVis(); pubVis();
                 ONota(p, "Los avisos se repiten cada intervalo desde el preaviso hasta que empieza la pauta. Sólo se usan las pautas habilitadas según Pautas por hora.");
+                // Avisos nuevos de accesibilidad: cada uno se puede apagar desde su sub-pestaña.
+                p = SubP(tAcc, "Avisos del reproductor");
+                OChk(p, "anunTitulo", "Avisar por el lector el título al empezar cada pista", false);
+                OChk(p, "anunFinLista", "Avisar cuando se termina la lista de reproducción", false);
+                OChk(p, "anunRestante", "Permitir que Control más Mayúsculas más F diga cuánto falta de la pista actual", true);
+                ONota(p, "Con Control más Mayúsculas más F, el lector dice el nombre de la pista y cuánto falta. Si esta casilla está desmarcada, la tecla no dice nada.");
+                p = SubP(tAcc, "Avisos de la emisión");
+                OChk(p, "anunAireCaido", "Avisar cuando el aire queda caído treinta segundos", false);
+                ONota(p, "Los avisos de conexión y de pérdida de conexión de cada encoder ya existen y ya se dicen por el lector; no se repiten acá.");
+                p = SubP(tAcc, "Avisos de tiempo");
+                OChk(p, "anunCuarto", "Avisar cada cuarto de hora", false);
+                OChk(p, "teclaHora", "Permitir que la tecla H diga la hora", true);
+                ONota(p, "La tecla H dice la hora con las locuciones horarias, si están configuradas, o con el lector si no hay archivo para esa hora.");
                 } catch (Exception exLoc) { AnotarAjustes("Locuciones", exLoc); }
                 try {
                 p = SubP(tLoc, "Intros automáticos");

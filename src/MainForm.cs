@@ -67,7 +67,7 @@ namespace OLProducciones.Broadcast
             loading = false; ApplyAll(); ApplyOutputs(); ApplyMic();
             eng.Start(); IniciarLineas();
 
-            tick = new System.Windows.Forms.Timer { Interval = 500 }; tick.Tick += (o, e) => { Meters(); RevisarFranjas(); RevisarDns(); RevisarNtp(); }; tick.Start();
+            tick = new System.Windows.Forms.Timer { Interval = 500 }; tick.Tick += (o, e) => { Meters(); RevisarFranjas(); RevisarDns(); RevisarNtp(); RevisarAire(); }; tick.Start();
             sched = new System.Windows.Forms.Timer { Interval = 1000 }; sched.Tick += (o, e) => Schedule(); sched.Start();
             updTimer = new System.Windows.Forms.Timer { Interval = 20000 };
             bool primera = true; updTimer.Tick += (o, e) => { SetUpdInterval(); if (primera || cfg.UpdMin > 0 || updPend != null) CheckUpdate(); primera = false; };
@@ -134,7 +134,8 @@ namespace OLProducciones.Broadcast
                 BeginInvoke((Action)(() =>
                 {
                     var tb = d == eng.Main ? nowMain : nowAux; if (tb != null) tb.Text = name.Length > 0 ? name : "Nada suena";
-                    if (name.Length > 0) { TryIntro(d); PresCancion(d); Aviso(d.Name + ": suena " + name, false); if (d == eng.Main) { eng.Strm.Song = name; eng.Srv.Song = name; EncSong(name); try { Directory.CreateDirectory(Ajustes.Dir); File.WriteAllText(Path.Combine(Ajustes.Dir, "ahora-suena.txt"), name, Encoding.UTF8); } catch { } } }
+                    if (name.Length == 0 && G("anunFinLista", "0") == "1") Aviso("Se terminó la lista de " + d.Name + ".", true);
+                    if (name.Length > 0) { TryIntro(d); PresCancion(d); Aviso(d.Name + ": suena " + name, G("anunTitulo", "0") == "1"); if (d == eng.Main) { eng.Strm.Song = name; eng.Srv.Song = name; EncSong(name); try { Directory.CreateDirectory(Ajustes.Dir); File.WriteAllText(Path.Combine(Ajustes.Dir, "ahora-suena.txt"), name, Encoding.UTF8); } catch { } } }
                     var lb = d == eng.Main ? lbMain : lbAux; if (lb != null && d.Index >= 0 && d.Index < lb.Items.Count && d.Active) lb.SelectedIndex = d.Index;
                 }));
             }
@@ -1197,6 +1198,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (cfg.HourSpeech && now.Minute == 0) Fire("Hora", "");
             else if (cfg.HalfHour && now.Minute == 30) Fire("Hora", "");
             if (cfg.IdEvery > 0 && File.Exists(cfg.IdFile) && (now.Hour * 60 + now.Minute) % cfg.IdEvery == 0) Fire("Identificación", cfg.IdFile);
+            if (G("anunCuarto", "0") == "1" && now.Minute % 15 == 0) Aviso("Son las " + now.ToString("HH:mm") + ".", true);
         }
         void Fire(string kind, string file)
         {
@@ -1290,6 +1292,8 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (k == (Keys.Control | Keys.Shift | Keys.D)) { AlternarPlanificador(); return true; }
             if (k == Keys.H && !(ActiveControl is TextBox) && !(ActiveControl is ComboBox) && !(ActiveControl is NumericUpDown)) { SpeakTime(); return true; }
             if (k == (Keys.Control | Keys.H)) { ShowText("Atajos de teclado", KeysText()); return true; }
+            if (k == (Keys.Control | Keys.Shift | Keys.F)) { DecirRestante(); return true; }
+            if (k == Keys.H && !(ActiveControl is TextBox) && !(ActiveControl is ComboBox) && !(ActiveControl is NumericUpDown) && G("teclaHora", "1") == "0") return true;
             if (k == Keys.M && !(ActiveControl is TextBox) && !(ActiveControl is ComboBox) && !(ActiveControl is NumericUpDown)) { voiceChk.Checked = !voiceChk.Checked; return true; }
             if (k == (Keys.Control | Keys.I)) { StartRelay(); return true; }
             if (k == (Keys.Control | Keys.D)) { StopRelay(); return true; }
@@ -1534,6 +1538,31 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             if (string.IsNullOrEmpty(t)) return "";
             try { var b = System.Security.Cryptography.ProtectedData.Unprotect(Convert.FromBase64String(t), null, System.Security.Cryptography.DataProtectionScope.CurrentUser); return Encoding.UTF8.GetString(b); }
             catch { return ""; }
+        }
+        void DecirRestante()
+        {
+            if (G("anunRestante", "1") != "1") return;
+            var d = (eng.Main.Active && !eng.Aux.Active) ? eng.Main : (eng.Aux.Active ? eng.Aux : eng.Main);
+            if (!d.Active || string.IsNullOrEmpty(d.Current)) { Aviso("No hay ninguna pista sonando.", true); return; }
+            double falta = Math.Max(0, d.Length - d.Position);
+            Aviso(d.Name + ": " + d.Current + ". Faltan " + ((int)Math.Ceiling(falta / 60)) + " minutos con " + ((int)Math.Ceiling(falta)) % 60 + " segundos.", true);
+        }
+        DateTime aireCaidoDesde = DateTime.MinValue; bool aireCaidoAvisado = false;
+        void RevisarAire()
+        {
+            try
+            {
+                if (G("anunAireCaido", "0") != "1") { aireCaidoDesde = DateTime.MinValue; aireCaidoAvisado = false; return; }
+                bool alAire = eng.AnyEnc();
+                if (alAire) { aireCaidoDesde = DateTime.MinValue; aireCaidoAvisado = false; return; }
+                if (aireCaidoDesde == DateTime.MinValue) { aireCaidoDesde = DateTime.Now; return; }
+                if (!aireCaidoAvisado && (DateTime.Now - aireCaidoDesde).TotalSeconds >= 30)
+                {
+                    aireCaidoAvisado = true;
+                    Aviso("El aire está caído: no hay ningún encoder encendido desde hace treinta segundos.", true);
+                }
+            }
+            catch { }
         }
         void AvisoAireUnaVez()
         {
