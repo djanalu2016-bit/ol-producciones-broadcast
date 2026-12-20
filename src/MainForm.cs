@@ -226,6 +226,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             ctlPlanOpc.Controls.Add(L("Identificación de la emisora cada cuántos minutos (0 para apagar)")); idEvery = N("Identificación cada cuántos minutos", 0, 240, 0); ctlPlanOpc.Controls.Add(idEvery);
             ctlPlanOpc.Controls.Add(L("Archivo de la identificación")); var ri = Row(); idFile = T("Archivo de la identificación", "", 520); ri.Controls.Add(idFile);
             ri.Controls.Add(B("Exa&minar identificación", (o, e) => { using (var dlg = new OpenFileDialog { Filter = Filtro }) if (dlg.ShowDialog(this) == DialogResult.OK) idFile.Text = dlg.FileName; })); ctlPlanOpc.Controls.Add(ri);
+            LimpiarCacheRss();
             InitPlan();
             return p;
         }

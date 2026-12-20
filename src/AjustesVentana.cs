@@ -271,6 +271,62 @@ namespace OLProducciones.Broadcast
         string[] Dispositivos(bool entrada) { var l = new List<string> { "Sin dispositivo" }; int n = entrada ? WaveIn.DeviceCount : WaveOut.DeviceCount; for (int i = 0; i < n; i++) l.Add(entrada ? WaveIn.GetCapabilities(i).ProductName : WaveOut.GetCapabilities(i).ProductName); return l.ToArray(); }
 
         // ---------- ventana de ajustes: pestañas por orden alfabético ----------
+        static string DirRss { get { return Path.Combine(Ajustes.Dir, "episodios"); } }
+        static List<string[]> LeerFeed(string url)
+        {
+            var lista = new List<string[]>();
+            var rq = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
+            rq.UserAgent = "OlProduccionesBroadcast-RSS"; rq.Timeout = 20000; rq.ReadWriteTimeout = 20000;
+            string xml;
+            using (var rs = rq.GetResponse()) using (var st = rs.GetResponseStream()) using (var sr = new StreamReader(st, Encoding.UTF8)) xml = sr.ReadToEnd();
+            if (xml.Length > 4 * 1024 * 1024) throw new Exception("el feed es demasiado grande");
+            var doc = new System.Xml.XmlDocument(); doc.XmlResolver = null; doc.LoadXml(xml);
+            foreach (System.Xml.XmlNode it in doc.SelectNodes("//*[local-name()='item' or local-name()='entry']"))
+            {
+                string titulo = "", audio = "", dur = "";
+                var tn = it.SelectSingleNode("*[local-name()='title']"); if (tn != null) titulo = tn.InnerText.Trim();
+                var en = it.SelectSingleNode("*[local-name()='enclosure']"); if (en != null) { var a = en.Attributes["url"]; if (a != null) audio = a.Value; }
+                if (audio.Length == 0)
+                {
+                    var ln = it.SelectSingleNode("*[local-name()='link']");
+                    if (ln != null) { var h = ln.Attributes["href"]; if (h != null) { string v = h.Value.ToLowerInvariant(); if (v.EndsWith(".mp3") || v.EndsWith(".m4a") || v.EndsWith(".ogg") || v.EndsWith(".aac")) audio = h.Value; } }
+                }
+                var dn = it.SelectSingleNode("*[local-name()='duration']"); if (dn != null) dur = dn.InnerText.Trim();
+                if (audio.Length > 0) lista.Add(new string[] { titulo.Length > 0 ? titulo : "Sin título", audio, dur });
+            }
+            return lista;
+        }
+        static string BajarEpisodio(string titulo, string audio)
+        {
+            Directory.CreateDirectory(DirRss);
+            string ext = ".mp3";
+            try { string e0 = Path.GetExtension(new Uri(audio).AbsolutePath); if (e0.Length > 0 && e0.Length <= 5) ext = e0; } catch { }
+            var limpio = new StringBuilder(); foreach (char c in titulo) limpio.Append(char.IsLetterOrDigit(c) ? c : '_');
+            string nom = limpio.ToString(); if (nom.Length > 60) nom = nom.Substring(0, 60); if (nom.Length == 0) nom = "episodio";
+            string ruta = Path.Combine(DirRss, nom + ext);
+            var rq = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(audio);
+            rq.UserAgent = "OlProduccionesBroadcast-RSS"; rq.Timeout = 60000; rq.ReadWriteTimeout = 60000;
+            using (var rs = rq.GetResponse()) using (var st = rs.GetResponseStream()) using (var fs = File.Create(ruta)) st.CopyTo(fs);
+            if (new FileInfo(ruta).Length < 1024) { try { File.Delete(ruta); } catch { } throw new Exception("la descarga quedó vacía"); }
+            return ruta;
+        }
+        static int BorrarCacheRss()
+        {
+            int n = 0;
+            try { if (Directory.Exists(DirRss)) foreach (var f in Directory.GetFiles(DirRss)) { try { File.Delete(f); n++; } catch { } } } catch { }
+            return n;
+        }
+        // Los episodios descargados se guardan siete días; después se borran solos.
+        static void LimpiarCacheRss()
+        {
+            try
+            {
+                if (!Directory.Exists(DirRss)) return;
+                foreach (var f in Directory.GetFiles(DirRss))
+                    try { if ((DateTime.Now - File.GetLastWriteTime(f)).TotalDays > 7) File.Delete(f); } catch { }
+            }
+            catch { }
+        }
         static string TextoFranja(string v)
         {
             var p = (v ?? "").Split('|'); if (p.Length < 4) return v ?? "";
@@ -398,7 +454,83 @@ namespace OLProducciones.Broadcast
                 OCmb(p, "sonorTp", "Pico real máximo, en dBTP", new[] { "-1,5 dBTP", "-1 dBTP", "-2 dBTP", "-3 dBTP" }, "-1,5 dBTP");
                 ONota(p, "La sonoridad se corrige despacio, midiendo el promedio de los últimos 60 segundos con el pesaje de la norma ITU-R BS.1770, así que una canción más baja o más alta no cambia el volumen del aire. El limitador de pico real trabaja entre muestras, con ataque inmediato y liberación lenta: es el único limitador de la cadena. No hay compresor ni control automático de ganancia. Con la casilla marcada, la corrección está activa desde el arranque, igual que en la versión anterior.");
                 pFun.Controls.Add(B("Fundidos personalizados por &carpetas", (o, e) => FundidosCarpetas(dlg)));
-                ONota(pFun, "Pendiente: los fundidos personalizados por URL de un feed RSS. Este programa no reproduce feeds RSS, así que no hay pistas de esas direcciones a las que aplicarles un fundido.");
+                ONota(pFun, "Los fundidos por URL de feed RSS van en la pestaña Feeds RSS, cuando esté esa función.");
+                // Feeds RSS: solo audio, tipo podcast. El episodio se baja a una carpeta y se agrega a la lista principal.
+                { var tpRss = Pag(tFun, "Feeds RSS"); var pr = Pan(tpRss);
+                  ONota(pr, "Sirve solo para feeds de audio, del tipo podcast: no funciona con feeds de video ni con flujos continuos. Hace falta internet para bajar el episodio; si la descarga falla, el episodio no queda en la lista y se avisa. Los episodios descargados se guardan en una carpeta aparte y se borran solos a los siete días.");
+                  var lbFeeds = new ListBox { Width = 720, Height = 110, IntegralHeight = false, AccessibleName = "Feeds RSS guardados" }; pr.Controls.Add(lbFeeds);
+                  var lbEnt = new ListBox { Width = 720, Height = 200, IntegralHeight = false, AccessibleName = "Episodios del feed elegido" }; pr.Controls.Add(lbEnt);
+                  var lRssEst = new Label { Text = "Elige un feed y pulsa Ver episodios.", AutoSize = true, AccessibleName = "Estado de los feeds", Margin = new Padding(3, 10, 3, 2) }; pr.Controls.Add(lRssEst);
+                  Func<int, string> urlFeed = i => G("rss" + i, "");
+                  Action verFeeds = () => { lbFeeds.Items.Clear(); int n = GI("rssCant", 0); for (int i = 0; i < n; i++) { string u = urlFeed(i); if (u.Length > 0) lbFeeds.Items.Add(u); } };
+                  var entradas = new List<string[]>();
+                  Action<string> cargarEntradas = url =>
+                  {
+                      lRssEst.Text = "Bajando el feed...";
+                      System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+                      {
+                          string err = null; var lista = new List<string[]>();
+                          try { lista = LeerFeed(url); } catch (Exception ex) { err = ex.Message; }
+                          dlg.BeginInvoke((Action)(() =>
+                          {
+                              entradas.Clear(); lbEnt.Items.Clear();
+                              if (err != null) { lRssEst.Text = "No se pudo leer el feed: " + err; return; }
+                              if (lista.Count == 0) { lRssEst.Text = "El feed no tiene episodios de audio."; return; }
+                              entradas.AddRange(lista);
+                              foreach (var e0 in lista) lbEnt.Items.Add(e0[0] + (e0[2].Length > 0 ? "  (" + e0[2] + ")" : ""));
+                              lRssEst.Text = lista.Count + " episodios encontrados.";
+                          }));
+                      });
+                  };
+                  var rF = Row();
+                  rF.Controls.Add(B("&Agregar feed", (o, e) =>
+                  {
+                      using (var d2 = new Form { Text = "Agregar feed RSS", Width = 760, Height = 200, StartPosition = FormStartPosition.CenterParent, AccessibleName = "Agregar feed RSS", Font = Font })
+                      {
+                          var fl = Pan(d2);
+                          fl.Controls.Add(new Label { Text = "Dirección del feed (empieza con http)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                          var t0 = new TextBox { Width = 660, AccessibleName = "Dirección del feed" }; fl.Controls.Add(t0);
+                          var rb2 = Row(); rb2.Controls.Add(B("&Aceptar", (o2, e2) => { d2.DialogResult = DialogResult.OK; d2.Close(); })); rb2.Controls.Add(B("&Cancelar", (o2, e2) => { d2.DialogResult = DialogResult.Cancel; d2.Close(); })); fl.Controls.Add(rb2);
+                          if (d2.ShowDialog(dlg) != DialogResult.OK) return;
+                          string u = t0.Text.Trim(); if (!u.StartsWith("http")) { Aviso("La dirección tiene que empezar con http.", false); return; }
+                          int n = GI("rssCant", 0); S("rss" + n, u); S("rssCant", (n + 1).ToString()); verFeeds(); Aviso("Feed agregado.", true);
+                      }
+                  }));
+                  rF.Controls.Add(B("&Quitar feed", (o, e) =>
+                  {
+                      int i = lbFeeds.SelectedIndex; if (i < 0) { Aviso("Elige primero un feed de la lista.", false); return; }
+                      int n = GI("rssCant", 0); var lista = new List<string>(); for (int k = 0; k < n; k++) { string u = urlFeed(k); if (u.Length > 0) lista.Add(u); }
+                      if (i < lista.Count) lista.RemoveAt(i);
+                      S("rssCant", lista.Count.ToString()); for (int k = 0; k < lista.Count; k++) S("rss" + k, lista[k]); verFeeds(); lbEnt.Items.Clear(); entradas.Clear(); Aviso("Feed quitado.", true);
+                  }));
+                  rF.Controls.Add(B("&Ver episodios", (o, e) => { int i = lbFeeds.SelectedIndex; if (i < 0) { Aviso("Elige primero un feed de la lista.", false); return; } cargarEntradas(lbFeeds.Items[i].ToString()); }));
+                  pr.Controls.Add(rF);
+                  var rE = Row();
+                  rE.Controls.Add(B("&Agregar el episodio a la lista principal", (o, e) =>
+                  {
+                      int i = lbEnt.SelectedIndex; if (i < 0 || i >= entradas.Count) { Aviso("Elige primero un episodio.", false); return; }
+                      var ep = entradas[i]; string titulo = ep[0], audio = ep[1];
+                      if (audio.Length == 0) { Aviso("Ese episodio no trae un archivo de audio.", false); return; }
+                      lRssEst.Text = "Bajando el episodio...";
+                      System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+                      {
+                          string ruta = null; string err = null;
+                          try { ruta = BajarEpisodio(titulo, audio); } catch (Exception ex) { err = ex.Message; }
+                          dlg.BeginInvoke((Action)(() =>
+                          {
+                              if (ruta == null) { lRssEst.Text = "No se pudo bajar el episodio: " + err + ". No se agregó a la lista."; Aviso("No se pudo bajar el episodio. No se agregó a la lista.", true); return; }
+                              eng.Main.Items.Add(ruta);
+                              if (lbMain != null) lbMain.Items.Add(Path.GetFileName(ruta));
+                              cfg.MainList = new List<string>(eng.Main.Items); cfg.Guardar();
+                              lRssEst.Text = "Episodio agregado a la lista principal: " + titulo;
+                              Aviso("Episodio agregado a la lista principal.", true);
+                          }));
+                      });
+                  }));
+                  rE.Controls.Add(B("&Borrar los episodios descargados", (o, e) => { int n = BorrarCacheRss(); Aviso("Episodios descargados borrados: " + n + ".", true); }));
+                  pr.Controls.Add(rE);
+                  ONota(pr, "Los fundidos por feed van a venir después, en esta misma pestaña.");
+                  verFeeds(); }
                 // Detector de silencio: vive dentro de Fundidos y solo vigila las retransmisiones (petición de Ana)
                 traer(t, "Detector de silencio", aj("Detector de silencio").Controls.Cast<Control>().ToArray(), true, false);
                 // Grabador
