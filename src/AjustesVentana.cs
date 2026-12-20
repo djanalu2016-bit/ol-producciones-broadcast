@@ -271,6 +271,15 @@ namespace OLProducciones.Broadcast
         string[] Dispositivos(bool entrada) { var l = new List<string> { "Sin dispositivo" }; int n = entrada ? WaveIn.DeviceCount : WaveOut.DeviceCount; for (int i = 0; i < n; i++) l.Add(entrada ? WaveIn.GetCapabilities(i).ProductName : WaveOut.GetCapabilities(i).ProductName); return l.ToArray(); }
 
         // ---------- ventana de ajustes: pestañas por orden alfabético ----------
+        static string TextoFranja(string v)
+        {
+            var p = (v ?? "").Split('|'); if (p.Length < 4) return v ?? "";
+            string[] nom = { "lun", "mar", "mié", "jue", "vie", "sáb", "dom" };
+            string ds = "";
+            for (int k = 0; k < 7; k++) if (p[1].Contains((k + 1).ToString())) ds += (ds.Length > 0 ? ", " : "") + nom[k];
+            if (ds.Length == 0) ds = "sin días";
+            return (p[0].Length > 0 ? p[0] : "Franja") + ": " + ds + ", de " + p[2] + " a " + p[3];
+        }
         string EstadoProcesador()
         {
             bool son = GB("sonor", false), eq = GB("eqOn", false), co = GB("compOn", false), ag = GB("agcOn", false);
@@ -372,6 +381,8 @@ namespace OLProducciones.Broadcast
                 } catch (Exception exFun) { AnotarAjustes("Fundidos", exFun); }
                 try {
                 t = tFun; p = SubP(t, "Reproductor principal"); var pFun = p;
+                OChk(pFun, "fadeOn", "Activar Fundidos", true);
+                ONota(pFun, "Con el interruptor apagado, los fundidos no se aplican, pero los valores que ya están configurados quedan guardados tal como están. Al volver a encenderlo, vuelven a funcionar con esos mismos valores.");
                 OLink(p, "Fundido de entrada, en segundos", mainFi, 0, 20, 1, 0.5m); OLink(p, "Fundido de salida, en segundos", mainFo, 0, 20, 1, 0.5m); OLink(p, "Solapamiento, en segundos", mainOv, 0, 20, 1, 0.5m);
                 OCmb(p, "curva", "Tipo de curva de fundido", new[] { "Lineal", "Equipotencia", "Logarítmica" }, "Lineal");
                 OChk(p, "omitirSil", "Omitir silencios al principio y al final de las pistas", false); ONum(p, "umbralSil", "Umbral de silencio, en dBFS negativos", 20, 90, 50);
@@ -387,7 +398,7 @@ namespace OLProducciones.Broadcast
                 OCmb(p, "sonorTp", "Pico real máximo, en dBTP", new[] { "-1,5 dBTP", "-1 dBTP", "-2 dBTP", "-3 dBTP" }, "-1,5 dBTP");
                 ONota(p, "La sonoridad se corrige despacio, midiendo el promedio de los últimos 60 segundos con el pesaje de la norma ITU-R BS.1770, así que una canción más baja o más alta no cambia el volumen del aire. El limitador de pico real trabaja entre muestras, con ataque inmediato y liberación lenta: es el único limitador de la cadena. No hay compresor ni control automático de ganancia. Con la casilla marcada, la corrección está activa desde el arranque, igual que en la versión anterior.");
                 pFun.Controls.Add(B("Fundidos personalizados por &carpetas", (o, e) => FundidosCarpetas(dlg)));
-                ONota(pFun, "La referencia tiene dos cosas más que este programa todavía no hace, y por eso no están: un interruptor general \"Activar Fundidos\" (acá los fundidos se apagan poniendo los segundos en cero) y los fundidos personalizados por URL de un feed RSS.");
+                ONota(pFun, "Pendiente: los fundidos personalizados por URL de un feed RSS. Este programa no reproduce feeds RSS, así que no hay pistas de esas direcciones a las que aplicarles un fundido.");
                 // Detector de silencio: vive dentro de Fundidos y solo vigila las retransmisiones (petición de Ana)
                 traer(t, "Detector de silencio", aj("Detector de silencio").Controls.Cast<Control>().ToArray(), true, false);
                 // Grabador
@@ -406,6 +417,49 @@ namespace OLProducciones.Broadcast
                 OLinkChk(p, "Dividir grabaciones en bloques de tiempo continuos", recDiv); OLink(p, "Intervalo de archivo, en minutos, de 1 a 600", recSplit, 1, 600);
                 ONota(p, "En WAV, divide las grabaciones largas para no superar el límite de un archivo. La grabación continúa entre archivos.");
                 OChk(p, "recAuto", "Activar grabación automática", false);
+                ONota(p, "Graba la mezcla local por franja horaria, sin depender del Planificador. Las franjas superpuestas se graban juntas, en un solo archivo. Una grabación manual no se corta al terminar la franja, y una franja nunca corta lo que esté sonando.");
+                var lbFranjas = new ListBox { Width = 760, Height = 180, IntegralHeight = false, AccessibleName = "Franjas de grabación automática" }; p.Controls.Add(lbFranjas);
+                Action verFranjas = () =>
+                {
+                    lbFranjas.Items.Clear();
+                    int n = GI("franjaCant", 0);
+                    for (int i = 0; i < n; i++) { string v = G("franja" + i, ""); if (v.Length == 0) continue; lbFranjas.Items.Add(TextoFranja(v)); }
+                };
+                Func<int, string, string, string> pedirFranja = (indice, nombre, valor) =>
+                {
+                    using (var d2 = new Form { Text = "Franja de grabación", Width = 620, Height = 420, StartPosition = FormStartPosition.CenterParent, AccessibleName = "Franja de grabación", Font = Font })
+                    {
+                        var fl = Pan(d2);
+                        fl.Controls.Add(new Label { Text = "Nombre de la franja", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                        var tn = new TextBox { Width = 460, Text = nombre, AccessibleName = "Nombre de la franja" }; fl.Controls.Add(tn);
+                        fl.Controls.Add(new Label { Text = "Días", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                        var rd = Row(); var dias = new CheckBox[7]; string[] nomDias = { "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo" };
+                        for (int k = 0; k < 7; k++) { dias[k] = new CheckBox { Text = nomDias[k], AutoSize = true, AccessibleName = nomDias[k], Margin = new Padding(3, 3, 8, 3) }; rd.Controls.Add(dias[k]); }
+                        fl.Controls.Add(rd);
+                        string[] partes = (valor ?? "").Split('|');
+                        if (partes.Length >= 4) { for (int k = 0; k < 7; k++) dias[k].Checked = partes[1].Contains((k + 1).ToString()); }
+                        else for (int k = 0; k < 7; k++) dias[k].Checked = true;
+                        var rh = Row();
+                        rh.Controls.Add(new Label { Text = "Desde (HH:MM)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                        var td1 = new TextBox { Width = 80, Text = partes.Length >= 4 ? partes[2] : "08:00", AccessibleName = "Desde, hora y minutos" }; rh.Controls.Add(td1);
+                        rh.Controls.Add(new Label { Text = "Hasta (HH:MM)", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                        var td2 = new TextBox { Width = 80, Text = partes.Length >= 4 ? partes[3] : "09:00", AccessibleName = "Hasta, hora y minutos" }; rh.Controls.Add(td2);
+                        fl.Controls.Add(rh);
+                        ONota(fl, "Si la hora de fin es menor que la de inicio, la franja pasa de un día para el otro.");
+                        var rb = Row(); rb.Controls.Add(B("&Aceptar", (o2, e2) => { d2.DialogResult = DialogResult.OK; d2.Close(); })); rb.Controls.Add(B("&Cancelar", (o2, e2) => { d2.DialogResult = DialogResult.Cancel; d2.Close(); })); fl.Controls.Add(rb);
+                        if (d2.ShowDialog(dlg) != DialogResult.OK) return null;
+                        string ds = ""; for (int k = 0; k < 7; k++) if (dias[k].Checked) ds += (k + 1).ToString();
+                        if (ds.Length == 0) ds = "1234567";
+                        TimeSpan t1, t2; if (!TimeSpan.TryParse(td1.Text.Trim(), out t1) || !TimeSpan.TryParse(td2.Text.Trim(), out t2)) return null;
+                        return tn.Text.Trim() + "|" + ds + "|" + t1.ToString(@"hh\:mm") + "|" + t2.ToString(@"hh\:mm");
+                    }
+                };
+                var rFranjas = Row();
+                rFranjas.Controls.Add(B("&Añadir horario", (o, e) => { string v = pedirFranja(-1, "", ""); if (v == null) return; int n = GI("franjaCant", 0); S("franja" + n, v); S("franjaCant", (n + 1).ToString()); verFranjas(); Aviso("Horario de grabación agregado.", true); }));
+                rFranjas.Controls.Add(B("&Editar horario", (o, e) => { int i = lbFranjas.SelectedIndex; if (i < 0) { Aviso("Elige primero un horario de la lista.", false); return; } string v = G("franja" + i, ""); var pp2 = v.Split('|'); string nv = pedirFranja(i, pp2.Length > 0 ? pp2[0] : "", v); if (nv == null) return; S("franja" + i, nv); verFranjas(); Aviso("Horario de grabación modificado.", true); }));
+                rFranjas.Controls.Add(B("&Quitar horario", (o, e) => { int i = lbFranjas.SelectedIndex; if (i < 0) { Aviso("Elige primero un horario de la lista.", false); return; } int n = GI("franjaCant", 0); var lista = new List<string>(); for (int k = 0; k < n; k++) { string v = G("franja" + k, ""); if (v.Length > 0) lista.Add(v); } if (i < lista.Count) lista.RemoveAt(i); S("franjaCant", lista.Count.ToString()); for (int k = 0; k < lista.Count; k++) S("franja" + k, lista[k]); verFranjas(); Aviso("Horario de grabación quitado.", true); }));
+                p.Controls.Add(rFranjas);
+                verFranjas();
                 ONota(p, "Pendiente: la grabación automática por franjas horarias, sin depender del Planificador, todavía no está en la app. La casilla queda guardada para cuando la función esté lista.");
                 // Entradas: sub-pestañas Micrófonos y Líneas de Entrada, como en las capturas
                 } catch (Exception exEnt) { AnotarAjustes("Entradas", exEnt); }
@@ -605,7 +659,24 @@ namespace OLProducciones.Broadcast
                 } catch (Exception exMapa) { AnotarAjustes("Mapa de secciones", exMapa); }
                 try {
                 // ---- Red: lo que todavía no está, con su lugar reservado ----
-                { var tpDns = Pag(tRed, "DNS dinámico"); ONota(Pan(tpDns), "Pendiente: para actualizar un DNS dinámico hace falta contratar un proveedor y guardar sus datos de acceso. Esta versión todavía no lo hace, y por eso la pestaña queda vacía. La referencia, además, consulta la IP pública con un servicio externo; nada de eso está conectado acá."); }
+                { var tpDns = Pag(tRed, "DNS dinámico"); var pd = Pan(tpDns);
+                  ONota(pd, "Sirve para que un nombre de dominio apunte siempre a la dirección de internet de esta computadora, aunque el proveedor de internet la cambie. Necesita una cuenta en un proveedor de DNS dinámico: hasta que cargues esos datos y lo actives, esto no hace nada.");
+                  OChk(pd, "dnsOn", "Activar DNS dinámico", false);
+                  OCmb(pd, "dnsProv", "Proveedor", new[] { "Sin proveedor", "DuckDNS", "No-IP", "DynDNS", "Personalizado" }, "Sin proveedor");
+                  pd.Controls.Add(new Label { Text = "Nombre de host", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                  var tHost = new TextBox { Width = 420, Text = G("dnsHost", ""), AccessibleName = "Nombre de host" }; tHost.Leave += (o, e) => S("dnsHost", tHost.Text.Trim()); pd.Controls.Add(tHost);
+                  pd.Controls.Add(new Label { Text = "Usuario del proveedor", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                  var tUs = new TextBox { Width = 420, Text = G("dnsUser", ""), AccessibleName = "Usuario del proveedor" }; tUs.Leave += (o, e) => S("dnsUser", tUs.Text.Trim()); pd.Controls.Add(tUs);
+                  pd.Controls.Add(new Label { Text = "Clave o token del proveedor", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                  var tCl = new TextBox { Width = 420, UseSystemPasswordChar = true, AccessibleName = "Clave o token del proveedor" }; tCl.Leave += (o, e) => S("dnsPass", Cifrar(tCl.Text.Trim())); pd.Controls.Add(tCl);
+                  pd.Controls.Add(new Label { Text = "Dirección de actualización (solo para Personalizado; admite {host}, {usuario}, {clave} e {ip})", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                  var tUrl = new TextBox { Width = 640, Text = G("dnsUrl", ""), AccessibleName = "Dirección de actualización" }; tUrl.Leave += (o, e) => S("dnsUrl", tUrl.Text.Trim()); pd.Controls.Add(tUrl);
+                  var lDnsEst = new Label { Text = "Última dirección informada: " + (G("dnsLastIp", "").Length > 0 ? G("dnsLastIp", "") : "ninguna todavía"), AutoSize = true, AccessibleName = "Estado del DNS dinámico", Margin = new Padding(3, 10, 3, 2) }; pd.Controls.Add(lDnsEst);
+                  var rDns = Row();
+                  rDns.Controls.Add(B("&Actualizar ahora", (o, e) => { proxDns = DateTime.MinValue; RevisarDns(); Aviso("Se pidió la actualización del DNS dinámico. Si algo falla, queda en el registro.", true); }));
+                  rDns.Controls.Add(B("&Borrar la clave guardada", (o, e) => { S("dnsPass", ""); tCl.Text = ""; Aviso("Clave del proveedor borrada.", true); }));
+                  pd.Controls.Add(rDns);
+                  ONota(pd, "La clave se guarda cifrada con la protección de Windows, atada a este usuario. No queda escrita en texto plano en el archivo de ajustes."); }
                 { var tpNtp = Pag(tRed, "Sincronización de hora"); ONota(Pan(tpNtp), "Pendiente: el reloj interno todavía no se sincroniza con servidores NTP. Hoy la hora del programa es la de Windows, y el Planificador usa esa. Cuando esté, va a poder elegir servidor, intervalo, enviar la hora a los equipos conectados y sincronizar con el principal, como en la referencia."); }
                 // ---- Procesador: Ecualizador, Compresor multibanda y AGC, como en la referencia ----
                 { var tpEq = new TabPage("Ecualizador") { AccessibleName = "Ecualizador" }; tProc.TabPages.Add(tpEq); var pe = Pan(tpEq);

@@ -67,7 +67,7 @@ namespace OLProducciones.Broadcast
             loading = false; ApplyAll(); ApplyOutputs(); ApplyMic();
             eng.Start(); IniciarLineas();
 
-            tick = new System.Windows.Forms.Timer { Interval = 500 }; tick.Tick += (o, e) => Meters(); tick.Start();
+            tick = new System.Windows.Forms.Timer { Interval = 500 }; tick.Tick += (o, e) => { Meters(); RevisarFranjas(); RevisarDns(); }; tick.Start();
             sched = new System.Windows.Forms.Timer { Interval = 1000 }; sched.Tick += (o, e) => Schedule(); sched.Start();
             updTimer = new System.Windows.Forms.Timer { Interval = 20000 };
             bool primera = true; updTimer.Tick += (o, e) => { SetUpdInterval(); if (primera || cfg.UpdMin > 0 || updPend != null) CheckUpdate(); primera = false; };
@@ -1069,9 +1069,13 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             cfg.MainList = new List<string>(eng.Main.Items); cfg.AuxList = new List<string>(eng.Aux.Items);
 
             eng.Main.Volume = cfg.MainVol / 100f; eng.Aux.Volume = cfg.AuxVol / 100f;
-            eng.Main.FadeIn = (float)cfg.MainFi; eng.Main.FadeOut = (float)cfg.MainFo; eng.Aux.FadeIn = (float)cfg.AuxFi; eng.Aux.FadeOut = (float)cfg.AuxFo; eng.Main.Overlap = (float)cfg.MainOv; eng.Aux.Overlap = (float)cfg.AuxOv;
+            // Interruptor general de Fundidos: apagado no borra nada, solo hace que el motor use cero segundos.
+            { bool fund = G("fadeOn", "1") == "1";
+              eng.Main.FadeIn = fund ? (float)cfg.MainFi : 0f; eng.Main.FadeOut = fund ? (float)cfg.MainFo : 0f;
+              eng.Aux.FadeIn = fund ? (float)cfg.AuxFi : 0f; eng.Aux.FadeOut = fund ? (float)cfg.AuxFo : 0f;
+              eng.Main.Overlap = fund ? (float)cfg.MainOv : 0f; eng.Aux.Overlap = fund ? (float)cfg.AuxOv : 0f; }
             eng.Main.Repeat = cfg.MainRepeat; eng.Aux.Repeat = cfg.AuxRepeat;
-            Deck.FadeStop = G("fadeStop", "0") == "1";
+            Deck.FadeStop = G("fadeOn", "1") == "1" && G("fadeStop", "0") == "1";
             { bool antes = eng.Sonoridad; eng.Sonoridad = G("sonor", "0") == "1";
               eng.SonoridadLufs = Num("sonorLufs", "-14 LUFS", -14f); eng.SonoridadTp = Num("sonorTp", "-1,5 dBTP", -1.5f);
               if (antes != eng.Sonoridad) eng.ReiniciarSonoridad(); }
@@ -1346,6 +1350,112 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         // sonando sin encoder no llega a ningún oyente, así que no cuenta. El servidor integrado es un tipo de
         // encoder, así que cuando transmite por ahí también cuenta.
         bool AlAire() { try { return eng.AnyEnc(); } catch { return false; } }
+        bool recAutoIniciada = false;
+        DateTime proxFranja = DateTime.MinValue;
+        // Grabación automática por franjas: nunca corta lo que está sonando ni una grabación manual.
+        void RevisarFranjas()
+        {
+            try
+            {
+                if (DateTime.Now < proxFranja) return;
+                proxFranja = DateTime.Now.AddSeconds(20);
+                if (G("recAuto", "0") != "1")
+                {
+                    if (recAutoIniciada && eng.Rec.Running) { eng.Rec.End(); Aviso("Terminó el horario de grabación automática. Grabación cerrada.", true); }
+                    recAutoIniciada = false;
+                    return;
+                }
+                if (!eng.Rec.Running) recAutoIniciada = false;
+                bool dentro = EnFranja();
+                if (dentro && !eng.Rec.Running)
+                {
+                    ApplyAll(); AlternarGrabacion(); recAutoIniciada = true;
+                    Aviso("Empezó el horario de grabación automática. Grabando.", true);
+                }
+                else if (!dentro && eng.Rec.Running && recAutoIniciada)
+                {
+                    eng.Rec.End(); recAutoIniciada = false;
+                    Aviso("Terminó el horario de grabación automática. Grabación cerrada.", true);
+                }
+            }
+            catch { }
+        }
+        bool EnFranja()
+        {
+            int n = 0; int.TryParse(G("franjaCant", "0"), out n);
+            var ahora = DateTime.Now; int dia = ((int)ahora.DayOfWeek + 6) % 7 + 1; // 1 lunes ... 7 domingo
+            var hm = ahora.TimeOfDay;
+            for (int i = 0; i < n; i++)
+            {
+                string v = G("franja" + i, ""); var p = v.Split('|');
+                if (p.Length < 4) continue;
+                if (!p[1].Contains(dia.ToString())) continue;
+                TimeSpan a, b;
+                if (!TimeSpan.TryParse(p[2], out a) || !TimeSpan.TryParse(p[3], out b)) continue;
+                if (a == b) continue;
+                if (a < b) { if (hm >= a && hm < b) return true; }
+                else { if (hm >= a || hm < b) return true; }
+            }
+            return false;
+        }
+        DateTime proxDns = DateTime.MinValue; string dnsIp = "";
+        // DNS dinámico: apagado y sin datos no hace nada. La clave se guarda cifrada con la protección de Windows.
+        void RevisarDns()
+        {
+            try
+            {
+                if (DateTime.Now < proxDns) return;
+                proxDns = DateTime.Now.AddMinutes(5);
+                if (G("dnsOn", "0") != "1") return;
+                string host = G("dnsHost", ""); if (host.Length == 0) return;
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    string ip = "";
+                    try
+                    {
+                        using (var wc = new System.Net.WebClient())
+                        {
+                            wc.Headers["Cache-Control"] = "no-cache";
+                            ip = wc.DownloadString("https://api.ipify.org").Trim();
+                        }
+                    }
+                    catch { return; }
+                    if (ip.Length == 0 || ip == G("dnsLastIp", "")) return;
+                    string url = UrlDns(ip);
+                    if (url.Length == 0) return;
+                    try { using (var wc2 = new System.Net.WebClient()) { wc2.Headers["User-Agent"] = "OlProduccionesBroadcast-DNS"; wc2.DownloadString(url); } }
+                    catch { return; }
+                    BeginInvoke((Action)(() => { S("dnsLastIp", ip); Aviso("DNS dinámico actualizado con la dirección " + ip + ".", true); }));
+                });
+            }
+            catch { }
+        }
+        string UrlDns(string ip)
+        {
+            string prov = G("dnsProv", "Sin proveedor"), host = G("dnsHost", ""), us = G("dnsUser", ""), cl = Descifrar(G("dnsPass", ""));
+            switch (prov)
+            {
+                case "DuckDNS": return "https://www.duckdns.org/update?domains=" + Uri.EscapeDataString(host) + "&token=" + Uri.EscapeDataString(cl) + "&ip=" + ip;
+                case "No-IP": return "https://" + Uri.EscapeDataString(us) + ":" + Uri.EscapeDataString(cl) + "@dynupdate.no-ip.com/nic/update?hostname=" + Uri.EscapeDataString(host) + "&myip=" + ip;
+                case "DynDNS": return "https://" + Uri.EscapeDataString(us) + ":" + Uri.EscapeDataString(cl) + "@members.dyndns.org/nic/update?hostname=" + Uri.EscapeDataString(host) + "&myip=" + ip;
+                case "Personalizado":
+                    string u = G("dnsUrl", "");
+                    return u.Replace("{host}", Uri.EscapeDataString(host)).Replace("{usuario}", Uri.EscapeDataString(us)).Replace("{clave}", Uri.EscapeDataString(cl)).Replace("{ip}", ip);
+                default: return "";
+            }
+        }
+        static string Cifrar(string t)
+        {
+            if (string.IsNullOrEmpty(t)) return "";
+            try { var b = System.Security.Cryptography.ProtectedData.Protect(Encoding.UTF8.GetBytes(t), null, System.Security.Cryptography.DataProtectionScope.CurrentUser); return Convert.ToBase64String(b); }
+            catch { return ""; }
+        }
+        static string Descifrar(string t)
+        {
+            if (string.IsNullOrEmpty(t)) return "";
+            try { var b = System.Security.Cryptography.ProtectedData.Unprotect(Convert.FromBase64String(t), null, System.Security.Cryptography.DataProtectionScope.CurrentUser); return Encoding.UTF8.GetString(b); }
+            catch { return ""; }
+        }
         void AvisoAireUnaVez()
         {
             if (updAireAvisado || updPend == null) return;

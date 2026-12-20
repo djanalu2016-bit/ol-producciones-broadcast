@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -884,7 +884,7 @@ namespace OLProducciones.Broadcast
                         if (AnyEx(k => EncExcl[k])) { var ef = Restar(k => EncExcl[k]); for (int i = 0; i < ef.Length; i += 2) { short a1 = (short)(ef[i] * 32767f), a2 = (short)(ef[i + 1] * 32767f); int kk = (i / 2) * 4; copy[kk] = (byte)a1; copy[kk + 1] = (byte)(a1 >> 8); copy[kk + 2] = (byte)a2; copy[kk + 3] = (byte)(a2 >> 8); } } byte[] rawPcm = null;
                         if ((RecSinProc || EmiSinProc) && !AnyEx(k => EncExcl[k])) { rawPcm = new byte[pcm.Length]; for (int i = 0; i + 1 < raw.Length && (i / 2) * 4 + 3 < rawPcm.Length; i += 2) { float rl = raw[i], rr = raw[i + 1]; if (rl > 1f) rl = 1f; else if (rl < -1f) rl = -1f; if (rr > 1f) rr = 1f; else if (rr < -1f) rr = -1f; short r1 = (short)(rl * 32767f), r2 = (short)(rr * 32767f); int kq = (i / 2) * 4; rawPcm[kq] = (byte)r1; rawPcm[kq + 1] = (byte)(r1 >> 8); rawPcm[kq + 2] = (byte)r2; rawPcm[kq + 3] = (byte)(r2 >> 8); } }
                         byte[] em = (EmiSinProc && rawPcm != null) ? rawPcm : copy;
-                        if (Rec.Running) Rec.Push((RecSinProc && rawPcm != null) ? rawPcm : copy); if (Strm.Running) Strm.Push(em); if (Srv.Running) Srv.Push((byte[])em.Clone()); EncPush((EmiSinProc && rawPcm != null) ? rawPcm : pcm, em); }
+                        if (Rec.Running) { try { Rec.Push((RecSinProc && rawPcm != null) ? rawPcm : copy); } catch { } } if (Strm.Running) Strm.Push(em); if (Srv.Running) Srv.Push((byte[])em.Clone()); EncPush((EmiSinProc && rawPcm != null) ? rawPcm : pcm, em); }
                     Silence();
                 }
                 catch { }
