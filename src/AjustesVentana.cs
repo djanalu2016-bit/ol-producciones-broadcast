@@ -271,6 +271,11 @@ namespace OLProducciones.Broadcast
         string[] Dispositivos(bool entrada) { var l = new List<string> { "Sin dispositivo" }; int n = entrada ? WaveIn.DeviceCount : WaveOut.DeviceCount; for (int i = 0; i < n; i++) l.Add(entrada ? WaveIn.GetCapabilities(i).ProductName : WaveOut.GetCapabilities(i).ProductName); return l.ToArray(); }
 
         // ---------- ventana de ajustes: pestañas por orden alfabético ----------
+        static void AnotarAjustes(Exception e)
+        {
+            if (e == null) return;
+            try { Directory.CreateDirectory(Ajustes.Dir); File.AppendAllText(Path.Combine(Ajustes.Dir, "errores.log"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  Configuración: " + e + "\r\n\r\n", Encoding.UTF8); } catch { }
+        }
         void OpenSettings() { OpenSettings(null); }
         void OpenSettings(string selTab)
         {
@@ -286,6 +291,9 @@ namespace OLProducciones.Broadcast
                     foreach (var c in cs) { movidos.Add(Tuple.Create(c, c.Parent, dest)); dest.Controls.Add(c); }
                     if (primero) st.TabPages.Insert(0, np); else st.TabPages.Add(np);
                 };
+                // Cada sección se construye protegida: si una falla, queda anotada y las demás siguen.
+                try
+                {
                 string[] modos = { "Lector de pantalla", "Pitidos", "Ambos" };
                 // Accesibilidad (grupo dentro de Sistema)
                 var tAcc = new PestanasTab { Dock = DockStyle.Fill, AccessibleName = "Accesibilidad" };
@@ -573,8 +581,8 @@ namespace OLProducciones.Broadcast
                 { var tSis = Hijo("Sistema");
                   if (tSis != null)
                   {
-                      foreach (var nm2 in new[] { "Idioma", "Planificador" }) { var x = Pagina(nm2); if (x == null) continue; tc.TabPages.Remove(x); x.Text = nm2; tSis.TabPages.Add(x); }
-                      string[] ordenS = { "Opciones de inicio y actualización", "Idioma", "Reproductores", "Planificador", "Rendimiento y estabilidad", "Registros", "Accesibilidad", "Plugins VST" };
+                      foreach (var nm2 in new[] { "Idioma" }) { var x = Pagina(nm2); if (x == null) continue; tc.TabPages.Remove(x); x.Text = nm2; tSis.TabPages.Add(x); }
+                      string[] ordenS = { "Opciones de inicio y actualización", "Idioma", "Reproductores", "Rendimiento y estabilidad", "Registros", "Accesibilidad", "Plugins VST" };
                       Func<string, TabPage> PS = nom => { foreach (TabPage x in tSis.TabPages) if (x.Text == nom) return x; return null; };
                       for (int i = 0; i < ordenS.Length; i++) { var x = PS(ordenS[i]); if (x != null) { tSis.TabPages.Remove(x); tSis.TabPages.Insert(Math.Min(i, tSis.TabPages.Count), x); } }
                   } }
@@ -590,10 +598,6 @@ namespace OLProducciones.Broadcast
                     fl.Controls.Add(B("Crear copia de seguridad...", (o, e) => CopiaSeg(dlg, true)));
                     fl.Controls.Add(B("Restaurar copia de seguridad...", (o, e) => CopiaSeg(dlg, false)));
                 } }
-                { var tpPlan = new TabPage("Planificador") { AccessibleName = "Planificador" };
-                  var panPlan = PanelPlanificador(dlg, false); tpPlan.Controls.Add(panPlan); tc.TabPages.Add(tpPlan);
-                  // Al cerrar Ajustes, los controles compartidos vuelven a la ventana principal.
-                  dlg.FormClosed += (o, e) => { if (ctlPlan != null) panPlan.Controls.Remove(ctlPlan); if (ctlPlanOpc != null) panPlan.Controls.Remove(ctlPlanOpc); }; }
                 // Locuciones: mismo orden y mismos nombres que la referencia; lo que no tenemos queda marcado.
                 { var tL = Hijo("Locuciones");
                   if (tL != null)
@@ -633,10 +637,10 @@ namespace OLProducciones.Broadcast
                       for (int i = 0; i < ordenL.Length; i++) { var x = PL(ordenL[i]); if (x != null) { tL.TabPages.Remove(x); tL.TabPages.Insert(Math.Min(i, tL.TabPages.Count), x); } }
                   } }
                 // Orden final de las trece.
-                { string[] orden = { "Sistema", "Audio", "Red", "Locuciones", "Fundidos" };
-                  for (int i = 0; i < orden.Length; i++) { var x = Pagina(orden[i]); if (x != null) { tc.TabPages.Remove(x); tc.TabPages.Insert(Math.Min(i, tc.TabPages.Count), x); } }
-                  // Lo que no esté en la lista (restos de la estructura vieja) se quita.
-                  foreach (var vq in new[] { "Entradas", "Salidas", "Ducking", "Grabador Local", "Encoders", "Preescucha" }) { var x = Pagina(vq); if (x != null) tc.TabPages.Remove(x); } }
+                // Lo que no esté en la lista (restos de la estructura vieja) se quita.
+                foreach (var vq in new[] { "Entradas", "Salidas", "Ducking", "Grabador Local", "Encoders", "Preescucha", "Planificador" }) { var x = Pagina(vq); if (x != null) tc.TabPages.Remove(x); }
+                }
+                catch (Exception exAjustes) { AnotarAjustes(exAjustes); }
                 var cerrar = new Panel { Dock = DockStyle.Bottom, Height = 56 };
                 var bAc = new Button { Text = "&Aceptar", DialogResult = DialogResult.OK, Width = 140, Height = 40, Left = 8, Top = 8, AccessibleName = "Aceptar" };
                 var bCa = new Button { Text = "&Cancelar", DialogResult = DialogResult.Cancel, Width = 140, Height = 40, Left = 160, Top = 8, AccessibleName = "Cancelar" };
@@ -645,16 +649,22 @@ namespace OLProducciones.Broadcast
                 // Páginas que antes estaban en la ventana principal o en las secciones: ahora viven aquí.
                 var propios = new List<TabPage>(); var ajenas = new List<TabPage>();
                 Action<string, Control[]> nueva = (nom, cs) => { var tp = new TabPage(nom) { AccessibleName = nom }; foreach (var c in cs) { tp.Controls.Add(c); } propios.Add(tp); tc.TabPages.Add(tp); };
-                                                foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().Where(x => x.Text != "Intros automáticos" && x.Text != "Entradas remotas" && x.Text != "Micrófonos" && x.Text != "Salidas de audio" && x.Text != "Grabación" && x.Text != "Registro" && x.Text != "Detector de silencio").ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); tc.TabPages.Add(tp); }
-                string[] ordenFijo = { "Sistema", "Audio", "Red", "Locuciones", "Fundidos" };
-                var todas = tc.TabPages.Cast<TabPage>().ToList(); tc.TabPages.Clear();
-                foreach (var nf in ordenFijo) { var tpf = todas.FirstOrDefault(x => x.Text == nf); if (tpf != null) tc.TabPages.Add(tpf); }
-                foreach (var tpr in todas) if (!tc.TabPages.Contains(tpr)) tc.TabPages.Add(tpr);
+                                                // Las pestañas de la ventana principal se apartan mientras la configuración está abierta, sin mostrarse acá.
+                                                foreach (TabPage tp in tabsX.TabPages.Cast<TabPage>().Where(x => x.Text != "Intros automáticos" && x.Text != "Entradas remotas" && x.Text != "Micrófonos" && x.Text != "Salidas de audio" && x.Text != "Grabación" && x.Text != "Registro" && x.Text != "Detector de silencio").ToList()) { tabsX.TabPages.Remove(tp); ajenas.Add(tp); }
+                // Orden final: las cinco secciones de primer nivel, siempre, sin vaciar el juego de pestañas.
+                { string[] ordenFijo = { "Sistema", "Audio", "Red", "Locuciones", "Fundidos" }; int posF = 0;
+                  foreach (var nf in ordenFijo)
+                  {
+                      var tpf = tc.TabPages.Cast<TabPage>().FirstOrDefault(x => x.Text == nf);
+                      if (tpf == null) { tpf = new TabPage(nf) { AccessibleName = nf }; ONota(Pan(tpf), "Esta sección no se pudo cargar en esta apertura. Queda anotado en errores.log."); tc.TabPages.Add(tpf); }
+                      tc.TabPages.Remove(tpf); tc.TabPages.Insert(Math.Min(posF, tc.TabPages.Count), tpf); posF++;
+                  } }
                 cfgTc = tc;
                 dlg.FormClosing += (o, e) => { AplicarSalidas(); cfgTc = null; foreach (var m in movidos) { m.Item3.Controls.Remove(m.Item1); if (m.Item2 != null) m.Item2.Controls.Add(m.Item1); } foreach (var tp in propios) { tc.TabPages.Remove(tp); tp.Controls.Clear(); } foreach (var tp in ajenas) { tc.TabPages.Remove(tp); tabsX.TabPages.Add(tp); } };
                 dlg.Controls.Add(tc); dlg.Controls.Add(cerrar);
                 dlg.KeyDown += (o, e) => { if (e.Control && e.KeyCode == Keys.K) { e.SuppressKeyPress = true; OpenPisadores(); } };
-                Aviso("Configuración. Primera pestaña: " + tc.TabPages[0].Text + ". Con Control más Av Pág y Re Pág cambias de pestaña.", true);
+                { var nombres = new List<string>(); foreach (TabPage tp in tc.TabPages) nombres.Add(tp.Text);
+                  Aviso("Configuración, " + nombres.Count + " secciones: " + string.Join(", ", nombres.ToArray()) + ". Primera: " + tc.TabPages[0].Text + ". Con Control más Av Pág y Re Pág cambias de sección.", true); }
                 dlg.Shown += (o, e) => { if (selTab != null) foreach (TabPage tp in tc.TabPages) if (tp.Text == selTab) tc.SelectedTab = tp; tc.Focus(); };
                 var res = dlg.ShowDialog(this);
                 if (res != DialogResult.OK && copia != null)
