@@ -41,16 +41,19 @@ namespace OLProducciones.Broadcast
             eng.Comp.Activo = GB("compOn", false); int[] umb = { 14, 16, 18, 20 };
             for (int b2 = 0; b2 < 4; b2++) { eng.Comp.UmbralDb[b2] = -GI("compThr" + b2, umb[b2]); eng.Comp.Relacion[b2] = Math.Max(1f, GI("compRel" + b2, 10) / 10f); }
             eng.Comp.Ajustar();
+            // La segunda cadena (salidas que dejan el AGC afuera) lleva los mismos ajustes que la principal.
+            eng.CompB.Activo = eng.Comp.Activo; for (int b2 = 0; b2 < 4; b2++) { eng.CompB.UmbralDb[b2] = eng.Comp.UmbralDb[b2]; eng.CompB.Relacion[b2] = eng.Comp.Relacion[b2]; } eng.CompB.Ajustar();
             if (GB("recProcOn", false) || GB("recAgcOn", false)) { if (recProc != null) recProc.Checked = true; }
             eng.Eq.Activo = GB("eqOn", false); eng.Eq.Ajustar(GI("eqGraves", 0), GI("eqCuerpo", 0), GI("eqMedios", 0), GI("eqAgudos", 0));
             eng.Eq.Salida = (float)Math.Pow(10, GI("eqSalida", 0) / 20.0);
+            eng.EqB.Activo = eng.Eq.Activo; eng.EqB.Ajustar(GI("eqGraves", 0), GI("eqCuerpo", 0), GI("eqMedios", 0), GI("eqAgudos", 0)); eng.EqB.Salida = eng.Eq.Salida;
             for (int q = 0; q < 4; q++) { eng.Mics[q].Pre = (float)Math.Pow(10, GI("mic" + (q + 1) + "Pre", 0) / 20.0); eng.Sources.PreLinea[q] = (float)Math.Pow(10, GI("lin" + (q + 1) + "Pre", 0) / 20.0); eng.EncExcl[q] = !GB("mic" + (q + 1) + "Enc", true); eng.EncExcl[4 + q] = !GB("lin" + (q + 1) + "Enc", true); if (q == 0) { eng.EncExcl[8] = !GB("encDel", true); eng.EncExcl[9] = !GB("encRev", true); } var mq = eng.Mics[q]; string P = "mic" + (q + 1); mq.DspOn = GB(P + "Dsp", true); mq.GateOn = GB(P + "GateOn", false); mq.GateThr = -GI(P + "GateThr", 45); mq.GateRel = GI(P + "GateRel", 200);
                 mq.DelOn = GB(P + "DelOn", false); mq.AjustarEco(GI(P + "DelMsL", GI(P + "DelMs", 300)), GI(P + "DelMsR", GI(P + "DelMs", 300))); mq.DelFb = GI(P + "DelFb", 30) / 100f; mq.DelMix = GI(P + "DelMix", 30) / 100f; mq.RevOn = GB(P + "RevOn", false); mq.RevSize = GI(P + "RevSize", 50) / 100f; mq.RevMix = GI(P + "RevMix", 25) / 100f;
                 mq.ChoOn = GB(P + "ChoOn", false); mq.ChoVel = GI(P + "ChoVel", 8) / 10f; mq.ChoProf = GI(P + "ChoProf", 10); mq.ChoMix = GI(P + "ChoMix", 30) / 100f; mq.FlaOn = GB(P + "FlaOn", false); mq.FlaVel = GI(P + "FlaVel", 5) / 10f; mq.FlaProf = GI(P + "FlaProf", 3); mq.FlaFb = GI(P + "FlaFb", 40) / 100f; mq.FlaMix = GI(P + "FlaMix", 40) / 100f;
                 mq.GateAtt = GI(P + "GateAtt", 3); mq.GateHold = GI(P + "GateHold", 0); mq.GateRed = -GI(P + "GateRed", 80);
                 mq.ChoAncho = GI(P + "ChoAncho", 0); mq.FlaAncho = GI(P + "FlaAncho", 0);
                 mq.RevPre = GI(P + "RevPre", 0); mq.RevDecay = GI(P + "RevDecay", 0); mq.RevDamp = GI(P + "RevDamp", 25) / 100f; mq.RevAncho = GI(P + "RevAncho", 0) / 100f;
-                for (int k = 0; k < 10; k++) eng.Ruta[q, k] = !GB("ruta" + q + "_" + k, RutaDef(q, k)); }
+                for (int k = 0; k < 10; k++) eng.Ruta[q, k] = !GB("ruta" + q + "_" + k, RutaDef(q, k)); eng.OutProc[q] = GB("outProc" + q, true); eng.OutAgc[q] = GB("outAgc" + q, true); }
             for (int q = 0; q < 4; q++)
             {
                 var fx = eng.Sources.Fx[q]; string P = "lin" + (q + 1); fx.DspOn = GB(P + "Dsp", false); fx.GateOn = GB(P + "GateOn", false); fx.GateThr = -GI(P + "GateThr", 45); fx.GateRel = GI(P + "GateRel", 200);
@@ -727,8 +730,10 @@ namespace OLProducciones.Broadcast
                 {
                     p = SubP(rt, sal[q]); ONota(p, "Qué entra en " + sal[q] + ". La música, los jingles, los pisadores y los intros siempre entran.");
                     for (int k = 0; k < 10; k++) { string nom2 = k < 4 ? "Micrófono " + (k + 1) : k < 8 ? "Línea de entrada " + (k - 3) : k == 8 ? "Delay" : "Reverb"; OChk(p, "ruta" + q + "_" + k, "Incluir " + nom2 + " en " + sal[q], RutaDef(q, k)); }
-                    ONota(p, "Pendiente: el Procesador Ol Producciones y el AGC trabajan hoy sobre la mezcla completa, así que no se pueden incluir o dejar afuera salida por salida. La casilla de inclusión por salida se agrega cuando el procesador pueda correr por salida.");
                     OChk(p, "ruta" + q + "_vst", "Incluir VST en " + sal[q], RutaVstDef(q));
+                    OChk(p, "outProc" + q, "Incluir el Procesador Ol Producciones en " + sal[q], true);
+                    OChk(p, "outAgc" + q, "Incluir AGC en " + sal[q], true);
+                    ONota(p, "Con las dos casillas marcadas, esta salida suena como siempre. Si sacás el procesador, esta salida lleva la mezcla sin AGC, sin compresor, sin ecualizador y sin sonoridad, pero con el volumen general y los mismos limitadores. Si sacás solo el AGC, lleva el procesador sin la corrección de nivel del AGC.");
                     OChk(p, "soloFx" + q, "Solo efectos en " + sal[q] + ": llevar únicamente delay y reverb, sin la mezcla seca", false);
                 }
                 // Preescucha va al final, como en la referencia: Dispositivos, Enrutado, Preescucha.

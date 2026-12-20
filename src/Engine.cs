@@ -633,6 +633,76 @@ namespace OLProducciones.Broadcast
         float sonG = 1f, tpG = 1f, prevL, prevL2, prevR, prevR2;
         readonly Biquad k1L = Biquad.Estante(44100), k2L = Biquad.PasoAlto(44100), k1R = Biquad.Estante(44100), k2R = Biquad.PasoAlto(44100);
         readonly float[] bloques = new float[600]; int nBloques, posBloque; double sumaBloque; int muestrasBloque;
+        // Segunda cadena, solo para las salidas que llevan el procesador pero dejan afuera el AGC.
+        public readonly CompresorMulti CompB = new CompresorMulti(); public readonly Ecualizador4 EqB = new Ecualizador4();
+        float limGB = 1f, segGB = 1f, sonGB = 1f, tpGB = 1f, prevLB, prevL2B, prevRB, prevR2B;
+        readonly Biquad k1LB = Biquad.Estante(44100), k2LB = Biquad.PasoAlto(44100), k1RB = Biquad.Estante(44100), k2RB = Biquad.PasoAlto(44100);
+        readonly float[] bloquesB = new float[600]; int nBloquesB, posBloqueB; double sumaBloqueB; int muestrasBloqueB;
+        float[] fSinProc, fB;
+        // Cierra un bloque de 100 ms de la segunda cadena (sin AGC): igual que la principal, sin medidores.
+        void CerrarBloqueB()
+        {
+            if (muestrasBloqueB == 0) return;
+            float ms = (float)(sumaBloqueB / muestrasBloqueB);
+            float lufs = ms <= 1e-10f ? -90f : (float)(-0.691 + 10 * Math.Log10(ms));
+            bloquesB[posBloqueB] = lufs; posBloqueB = (posBloqueB + 1) % bloquesB.Length; if (nBloquesB < bloquesB.Length) nBloquesB++;
+            sumaBloqueB = 0; muestrasBloqueB = 0;
+            double acum = 0; int cuantos = 0;
+            for (int i = 0; i < nBloquesB; i++) if (bloquesB[i] > -70f) { acum += Math.Pow(10, bloquesB[i] / 10.0); cuantos++; }
+            if (cuantos == 0) return;
+            double media = acum / cuantos;
+            double corte = media / 10.0; acum = 0; cuantos = 0;
+            for (int i = 0; i < nBloquesB; i++) { double e = Math.Pow(10, bloquesB[i] / 10.0); if (bloquesB[i] > -70f && e >= corte) { acum += e; cuantos++; } }
+            if (cuantos == 0) return;
+            float lufsAhora = (float)(10 * Math.Log10(acum / cuantos));
+            if (!Sonoridad) { sonGB = 1f; return; }
+            float error = SonoridadLufs - lufsAhora;
+            if (Math.Abs(error) > 0.5f)
+            {
+                float paso = Math.Max(-0.4f, Math.Min(0.4f, error * 0.2f));
+                sonGB *= (float)Math.Pow(10, paso / 20.0);
+                float tope = (float)Math.Pow(10, 12 / 20.0);
+                if (sonGB > tope) sonGB = tope; else if (sonGB < 1f / tope) sonGB = 1f / tope;
+            }
+        }
+        // Corre el procesador sin el AGC sobre la mezcla sin procesar. Solo se usa si alguna salida deja el AGC afuera.
+        void ProcesarCadenaB()
+        {
+            if (fB == null || fB.Length != raw.Length) fB = new float[raw.Length];
+            Array.Copy(raw, fB, raw.Length);
+            if (CompB.Activo) CompB.Procesar(fB);
+            EqB.Procesar(fB);
+            float pin = 0; for (int i = 0; i < fB.Length; i++) { float a = Math.Abs(fB[i]) * MasterVolume; if (a > pin) pin = a; }
+            float need = Limitar && pin > LimTh ? LimTh / pin : 1f; if (need < limGB) limGB = need; else limGB = Math.Min(1f, limGB + 0.0005f * (fB.Length / 2f) / 441f * 10f); if (!Limitar) limGB = 1f;
+            for (int i = 0; i < fB.Length; i += 2)
+            {
+                float v = fB[i] * MasterVolume * limGB, w = fB[i + 1] * MasterVolume * limGB;
+                { float pk = Math.Max(Math.Abs(v), Math.Abs(w)); float tg = pk > 0.989f ? 0.989f / pk : 1f; if (tg < segGB) segGB = tg; else segGB += (1f - segGB) * 0.000227f; v *= segGB; w *= segGB; }
+                if (Sonoridad)
+                {
+                    v *= sonGB; w *= sonGB;
+                    float tpl = Math.Max(Math.Abs(v), EntreMuestras(prevL2B, prevLB, v));
+                    float tpr = Math.Max(Math.Abs(w), EntreMuestras(prevR2B, prevRB, w));
+                    float tp = tpl > tpr ? tpl : tpr;
+                    float tope = (float)Math.Pow(10, (SonoridadTp - 0.1f) / 20.0);
+                    float tg2 = tp > tope ? tope / tp : 1f;
+                    if (tg2 < tpGB) tpGB = tg2; else tpGB += (1f - tpGB) * 0.000113f;
+                    v *= tpGB; w *= tpGB;
+                    prevL2B = prevLB; prevLB = v; prevR2B = prevRB; prevRB = w;
+                }
+                else { prevL2B = prevLB; prevLB = v; prevR2B = prevRB; prevRB = w; }
+                if (v > 1f) v = 1f; else if (v < -1f) v = -1f;
+                if (w > 1f) w = 1f; else if (w < -1f) w = -1f;
+                if (Sonoridad)
+                {
+                    float kl = k2LB.Procesar(k1LB.Procesar(v)), kr = k2RB.Procesar(k1RB.Procesar(w));
+                    sumaBloqueB += (double)kl * kl + (double)kr * kr;
+                    muestrasBloqueB++;
+                    if (muestrasBloqueB >= 4410) CerrarBloqueB();
+                }
+                fB[i] = v; fB[i + 1] = w;
+            }
+        }
         public void ReiniciarSonoridad() { k1L.Limpiar(); k2L.Limpiar(); k1R.Limpiar(); k2R.Limpiar(); Array.Clear(bloques, 0, bloques.Length); nBloques = 0; posBloque = 0; sumaBloque = 0; muestrasBloque = 0; sonG = 1f; tpG = 1f; LufsAhora = -90f; TpAhora = -90f; }
         // Cierra un bloque de 100 ms: calcula la sonoridad del momento y corrige despacio la ganancia hacia el objetivo.
         void CerrarBloqueSonoridad()
@@ -726,6 +796,8 @@ namespace OLProducciones.Broadcast
         readonly Cap[] capMic = new Cap[4]; public readonly RetornoFx RetDel = new RetornoFx(), RetRev = new RetornoFx(); Cap capDel, capRev; float[] raw = new float[0];
         public readonly bool[,] Ruta = new bool[4, 10]; public readonly bool[] EncExcl = new bool[10]; // true = no entra
         public readonly bool[] SoloFx = new bool[4]; // salida que lleva solo delay y reverb
+        // Por salida: si lleva el Procesador Ol Producciones y si lleva su AGC. Encendidas de fábrica: el aire suena igual que siempre.
+        public readonly bool[] OutProc = { true, true, true, true }; public readonly bool[] OutAgc = { true, true, true, true };
         bool AnyEx(Func<int, bool> ex) { for (int k = 0; k < 10; k++) if (ex(k)) return true; return false; }
         float[] Lin(int k) { return k < 4 ? capMic[k].Last : k < 8 ? Sources.Linea[k - 4] : k == 8 ? capDel.Last : capRev.Last; }
         float[] Restar(Func<int, bool> ex)
@@ -802,6 +874,14 @@ namespace OLProducciones.Broadcast
                     float cBaja = porPres ? PresBaja : (vz ? FallA : FallM), cSube = porPres ? PresSube : (vz ? RiseA : RiseM);
                     duck += (target - duck) * (target < duck ? cBaja : cSube);
                     mixer.Read(f, 0, f.Length); if (silGen > 0) { Array.Clear(f, 0, f.Length); silGen -= frames; } if (raw.Length != f.Length) raw = new float[f.Length]; Array.Copy(f, raw, f.Length);
+                    // Qué señales hacen falta este bloque, según lo que pida cada salida.
+                    bool necesitaSinProc = false, necesitaSinAgc = false;
+                    for (int q = 0; q < 4; q++)
+                    {
+                        if (!OutProc[q]) necesitaSinProc = true;
+                        else if (!OutAgc[q] && Agc.Activo) necesitaSinAgc = true;
+                    }
+                    if (necesitaSinProc && (fSinProc == null || fSinProc.Length != f.Length)) fSinProc = new float[f.Length];
                     // Cadena del procesador, en el orden de la referencia: AGC del programa, compresor multibanda y ecualizador, antes del limitador.
                     if (Agc.Activo) { Agc.Bloque(f, f.Length); float ag = Agc.Ganancia; if (ag != 1f) for (int i = 0; i < f.Length; i++) f[i] *= ag; }
                     if (Comp.Activo) Comp.Procesar(f);
@@ -815,6 +895,14 @@ namespace OLProducciones.Broadcast
                         float v = f[i] * MasterVolume * limG, w = f[i + 1] * MasterVolume * limG;
                         // Limitador de seguridad (siempre activo): evita el recorte duro cuando dos canciones suman mas de 0 dBFS en un fundido.
                         { float pk = Math.Max(Math.Abs(v), Math.Abs(w)); float tg = pk > 0.989f ? 0.989f / pk : 1f; if (tg < segG) segG = tg; else segG += (1f - segG) * 0.000227f; v *= segG; w *= segG; }
+                        // La mezcla sin el procesador: mismo volumen general y mismos limitadores, sin AGC, compresor, ecualizador ni sonoridad.
+                        if (necesitaSinProc)
+                        {
+                            float vr = raw[i] * MasterVolume * limG * segG, wr = raw[i + 1] * MasterVolume * limG * segG;
+                            if (vr > 1f) vr = 1f; else if (vr < -1f) vr = -1f;
+                            if (wr > 1f) wr = 1f; else if (wr < -1f) wr = -1f;
+                            fSinProc[i] = vr; fSinProc[i + 1] = wr;
+                        }
                         // Cadena de sonoridad: ganancia de normalización, un solo limitador de pico real y medición del pesaje K.
                         if (Sonoridad)
                         {
@@ -852,12 +940,18 @@ namespace OLProducciones.Broadcast
                     PeakL = pl; PeakR = pr; { float po = Math.Max(pl, pr); PkOut = po; if (po > PkMax) PkMax = po; }
                     double rms = Math.Sqrt(sum / f.Length); RmsDb = rms < 1e-6 ? -90f : (float)(20 * Math.Log10(rms));
                     Buffer.BlockCopy(f, 0, bytes, 0, bytes.Length);
+                    if (necesitaSinAgc) ProcesarCadenaB();
                     lock (outLock)
                     {
                         foreach (var d in outs)
                         {
                             if (d.MuteOnMic && MicAnyOpen) { d.Buf.AddSamples(new byte[bytes.Length], 0, bytes.Length); continue; }
                             float[] sf = f; byte[] bb = bytes; int di = d.Idx;
+                            if (di >= 0 && di < 4)
+                            {
+                                if (!OutProc[di] && fSinProc != null) { sf = fSinProc; bb = new byte[bytes.Length]; Buffer.BlockCopy(sf, 0, bb, 0, bb.Length); }
+                                else if (!OutAgc[di] && necesitaSinAgc && fB != null) { sf = fB; bb = new byte[bytes.Length]; Buffer.BlockCopy(sf, 0, bb, 0, bb.Length); }
+                            }
                             if (d.EffectOnly)
                             {
                                 // Solo efectos: esta salida lleva unicamente los retornos de delay y reverb, sin nada seco.

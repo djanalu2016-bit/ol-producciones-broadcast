@@ -1082,7 +1082,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             { bool antes = eng.Sonoridad; eng.Sonoridad = G("sonor", "0") == "1";
               eng.SonoridadLufs = Num("sonorLufs", "-14 LUFS", -14f); eng.SonoridadTp = Num("sonorTp", "-1,5 dBTP", -1.5f);
               if (antes != eng.Sonoridad) eng.ReiniciarSonoridad(); }
-            for (int q = 0; q < 4; q++) eng.SoloFx[q] = G("soloFx" + q, "0") == "1";
+            for (int q = 0; q < 4; q++) { eng.SoloFx[q] = G("soloFx" + q, "0") == "1"; eng.OutProc[q] = G("outProc" + q, "1") != "0"; eng.OutAgc[q] = G("outAgc" + q, "1") != "0"; }
             eng.DuckOnJingle = cfg.DuckJingle; eng.DuckOnMic = cfg.DuckMic; eng.DuckLevel = cfg.DuckPct / 100f; eng.BufferMs = BufMs(); eng.VoiceDuck = cfg.VoiceDuck; eng.VoiceDb = cfg.VoiceDb; for (int q = 0; q < 4; q++) eng.Mics[q].Gain = cfg.MicGains[q] / 100f; eng.MasterVolume = cfg.MasterVol / 100f;
             eng.Rec.Folder = cfg.RecFolder; eng.Rec.Formato = cfg.RecFmt; eng.Rec.Kbps = cfg.RecKbps; eng.Rec.SplitMin = cfg.RecSplit; eng.RecSinProc = cfg.RecSinProc; eng.EmiSinProc = cfg.EmiSinProc;
             var s = eng.Strm; if (!s.Running) { s.Kind = cfg.StKind; s.Host = cfg.StHost; s.Port = cfg.StPort; s.Mount = cfg.StMount; s.User = cfg.StUser; s.Pass = stPass.Text; s.Ssl = cfg.StSsl; s.Name = cfg.StName; s.Genre = cfg.StGenre; s.Url = cfg.StUrl; s.Kbps = cfg.StKbps; }
