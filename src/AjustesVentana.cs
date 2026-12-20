@@ -312,6 +312,12 @@ namespace OLProducciones.Broadcast
                 OChk(p, "omitirSil", "Omitir silencios al principio y al final de las pistas", false); ONum(p, "umbralSil", "Umbral de silencio, en dBFS negativos", 20, 90, 50);
                 ONota(p, "Los fundidos cruzados (solapamiento mayor que 0) usan siempre curva de equipotencia, para que el volumen no se hunda ni suba en el cruce; la curva elegida aquí vale para los fundidos de entrada y de salida sin solapamiento.");
                 ONota(p, "Omitir silencios recorta el silencio del principio y del final de cada pista, buscando en los primeros y últimos 30 segundos. Los fundidos por carpeta valen por el nombre de la carpeta de la pista. El Auxiliar tiene sus fundidos en su sección.");
+                OChk(p, "fadeStop", "Fundir la salida al detener la música (baja el volumen en vez de cortar de golpe)", false);
+                p = SubP(t, "Sonoridad");
+                OChk(p, "sonor", "Normalizar la sonoridad del aire a menos 14 LUFS, con un solo limitador y sin control automático de ganancia", true);
+                OCmb(p, "sonorLufs", "Objetivo de sonoridad, en LUFS", new[] { "-14 LUFS", "-16 LUFS", "-18 LUFS", "-20 LUFS", "-23 LUFS" }, "-14 LUFS");
+                OCmb(p, "sonorTp", "Pico real máximo, en dBTP", new[] { "-1,5 dBTP", "-1 dBTP", "-2 dBTP", "-3 dBTP" }, "-1,5 dBTP");
+                ONota(p, "La sonoridad se corrige despacio, midiendo el promedio de los últimos 60 segundos con el pesaje de la norma ITU-R BS.1770, así que una canción más baja o más alta no cambia el volumen del aire. El limitador de pico real trabaja entre muestras, con ataque inmediato y liberación lenta: es el único limitador de la cadena. No hay compresor ni control automático de ganancia. Con la casilla marcada, la corrección está activa desde el arranque, igual que en la versión anterior.");
                 p.Controls.Add(B("Fundidos personalizados por &carpetas", (o, e) => FundidosCarpetas(dlg)));
                 // Detector de silencio: vive dentro de Fundidos y solo vigila las retransmisiones (petición de Ana)
                 traer(t, "Detector de silencio", aj("Detector de silencio").Controls.Cast<Control>().ToArray(), true, false);
@@ -415,6 +421,7 @@ namespace OLProducciones.Broadcast
                     p = SubP(rt, sal[q]); ONota(p, "Qué entra en " + sal[q] + ". La música, los jingles, los pisadores y los intros siempre entran.");
                     for (int k = 0; k < 10; k++) { string nom2 = k < 4 ? "Micrófono " + (k + 1) : k < 8 ? "Línea de entrada " + (k - 3) : k == 8 ? "Delay" : "Reverb"; OChk(p, "ruta" + q + "_" + k, "Incluir " + nom2 + " en " + sal[q], RutaDef(q, k)); }
                     OChk(p, "ruta" + q + "_vst", "Incluir VST en " + sal[q], RutaVstDef(q));
+                    OChk(p, "soloFx" + q, "Solo efectos en " + sal[q] + ": llevar únicamente delay y reverb, sin la mezcla seca", false);
                 }
                 t = Sub(Top(tc, "Sistema"), "Sistema");
                 p = SubP(t, "Opciones de inicio y actualización");

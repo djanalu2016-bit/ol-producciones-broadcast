@@ -21,6 +21,8 @@ namespace OLProducciones.Broadcast
         public int Index = -1;
         public bool Auto = true, Repeat = true;
         public static int Curve; public static Func<string, double[]> Regla; public static float SilThr = -1f;
+        /// <summary>Con verdadero, al detener la musica baja el volumen en vez de cortar de golpe.</summary>
+        public static bool FadeStop;
         float effIn = -1, effOut = -1, effOv = -1, nEffIn = -1, nEffOut = -1, nEffOv = -1; string nPath = "";
         float InEff { get { return effIn >= 0 ? effIn : FadeIn; } } float OutEff { get { return effOut >= 0 ? effOut : FadeOut; } } float OvEff { get { return effOv >= 0 ? effOv : Overlap; } }
         void Regl(string path, out float i, out float o, out float v) { i = -1; o = -1; v = -1; try { var r = Regla == null ? null : Regla(path); if (r != null) { i = (float)r[0]; o = (float)r[1]; v = (float)r[2]; } } catch { } }
@@ -78,7 +80,18 @@ namespace OLProducciones.Broadcast
         public bool SeekTo(double sec) { lock (lk) { if (reader == null || !playing) return false; sec = Math.Max(0, Math.Min(sec, Math.Max(0, total / 44100.0 - 1))); try { reader.CurrentTime = TimeSpan.FromSeconds(sec); frames = (long)(sec * 44100); return true; } catch { return false; } } }
         public bool Seek(double delta) { return SeekTo(Position + delta); }
         public void Pause() { lock (lk) { if (playing) paused = true; } }
-        public void Stop() { lock (lk) { CloseCur(); playing = false; paused = false; pending.Clear(); Current = ""; } Notify(""); }
+        float stopGain = 1f; bool parando; bool avisarFin; DateTime stopInicio = DateTime.MinValue;
+        public void Stop()
+        {
+            bool avisar = false;
+            lock (lk)
+            {
+                // Con el fundido de salida activado, primero baja el volumen y despues se detiene.
+                if (FadeStop && playing && !paused && cur != null && !parando) { parando = true; stopGain = 1f; stopInicio = DateTime.Now; }
+                else { CloseCur(); playing = false; paused = false; parando = false; pending.Clear(); Current = ""; avisar = true; }
+            }
+            if (avisar) Notify("");
+        }
         public void Next() { lock (lk) { AdvanceLocked(true); } }
         /// <summary>Pone un archivo suelto: suena de inmediato si no hay nada, o al terminar lo actual.</summary>
         public void Enqueue(string path)
@@ -234,6 +247,7 @@ namespace OLProducciones.Broadcast
                                 g *= (cross || Curve == 1) ? (float)Math.Sin(t * Math.PI / 2) : (Curve == 2 ? t * t : t);
                             }
                         }
+                        if (parando) g *= stopGain;
                         b[o + got + i] *= g; b[o + got + i + 1] *= g;
                         if (mixb != null && i + 1 < n2)
                         {
@@ -245,8 +259,15 @@ namespace OLProducciones.Broadcast
                     if (mixb != null) nFrames += n2 / 2;
                     frames += n / 2;
                     got += n;
+                    if (parando)
+                    {
+                        if ((DateTime.Now - stopInicio).TotalSeconds > 1.5) stopGain = 0f;
+                        stopGain -= n / (0.4f * 44100f);
+                        if (stopGain <= 0f) { stopGain = 0f; CloseCur(); playing = false; paused = false; parando = false; pending.Clear(); Current = ""; avisarFin = true; }
+                    }
                 }
             }
+            if (avisarFin) { avisarFin = false; Notify(""); }
             for (int k = got; k < c; k++) b[o + k] = 0f;
             return c;
         }
@@ -512,7 +533,7 @@ namespace OLProducciones.Broadcast
     class OutDev
     {
         public int Idx;
-        public WaveOutEvent Out; public BufferedWaveProvider Buf; public float Volume = 1f; public bool MuteOnMic;
+        public WaveOutEvent Out; public BufferedWaveProvider Buf; public float Volume = 1f; public bool MuteOnMic; public bool EffectOnly;
     }
 
     class Cap : ISampleProvider
@@ -527,6 +548,33 @@ namespace OLProducciones.Broadcast
             return k;
         }
     }
+    /// <summary>Filtro de segundo orden, para el pesaje K del medidor de sonoridad.</summary>
+    internal sealed class Biquad
+    {
+        public float B0, B1, B2, A1, A2; float x1, x2, y1, y2;
+        public float Procesar(float x)
+        {
+            float y = B0 * x + B1 * x1 + B2 * x2 - A1 * y1 - A2 * y2;
+            x2 = x1; x1 = x; y2 = y1; y1 = y; return y;
+        }
+        public void Limpiar() { x1 = x2 = y1 = y2 = 0; }
+        // Etapa 1 del pesaje K (estante) según la norma ITU-R BS.1770, calculada para la frecuencia de muestreo que se use.
+        public static Biquad Estante(double fs)
+        {
+            double f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
+            double K = Math.Tan(Math.PI * f0 / fs), Vh = Math.Pow(10, G / 20.0), Vb = Math.Pow(Vh, 0.4996667741545416);
+            double a0 = 1 + K / Q + K * K;
+            return new Biquad { B0 = (float)((Vh + Vb * K / Q + K * K) / a0), B1 = (float)(2 * (K * K - Vh) / a0), B2 = (float)((Vh - Vb * K / Q + K * K) / a0), A1 = (float)(2 * (K * K - 1) / a0), A2 = (float)((1 - K / Q + K * K) / a0) };
+        }
+        // Etapa 2 del pesaje K (paso alto).
+        public static Biquad PasoAlto(double fs)
+        {
+            double f0 = 38.13547087602444, Q = 0.5003270373238773;
+            double K = Math.Tan(Math.PI * f0 / fs), d = 1 + K / Q + K * K;
+            return new Biquad { B0 = 1f, B1 = -2f, B2 = 1f, A1 = (float)(2 * (K * K - 1) / d), A2 = (float)((1 - K / Q + K * K) / d) };
+        }
+    }
+
     internal class Enc { public EncoderCfg C; public AsyncSink Sink; public Streamer S; public ServidorIntegrado V; public bool Running { get { return Sink != null && Sink.Running; } } public volatile float Pk, PkMax; public volatile int Sat; }
     public class TapDtmf : NAudio.Wave.ISampleProvider
     {
@@ -569,6 +617,53 @@ namespace OLProducciones.Broadcast
         public bool SilenceOn = true; public float SilenceDb = -55f; public float SilenceSecs = 15f;
         public string EmergencyFile = "";
         public volatile float PeakL, PeakR, RmsDb = -90f; public volatile float PkIn, PkOut, PkMax; public volatile int Saturados; public volatile bool Limitar; public volatile bool RecSinProc, EmiSinProc; public volatile float LimTh = 0.8913f; float limG = 1f;
+        // Cadena de sonoridad: -14 LUFS de promedio y pico real bajo -1,5 dBTP, un solo limitador, sin AGC.
+        public volatile bool Sonoridad; public volatile float SonoridadLufs = -14f, SonoridadTp = -1.5f;
+        public volatile float LufsAhora = -90f, TpAhora = -90f;
+        float sonG = 1f, tpG = 1f, prevL, prevL2, prevR, prevR2;
+        readonly Biquad k1L = Biquad.Estante(44100), k2L = Biquad.PasoAlto(44100), k1R = Biquad.Estante(44100), k2R = Biquad.PasoAlto(44100);
+        readonly float[] bloques = new float[600]; int nBloques, posBloque; double sumaBloque; int muestrasBloque;
+        public void ReiniciarSonoridad() { k1L.Limpiar(); k2L.Limpiar(); k1R.Limpiar(); k2R.Limpiar(); Array.Clear(bloques, 0, bloques.Length); nBloques = 0; posBloque = 0; sumaBloque = 0; muestrasBloque = 0; sonG = 1f; tpG = 1f; LufsAhora = -90f; TpAhora = -90f; }
+        // Cierra un bloque de 100 ms: calcula la sonoridad del momento y corrige despacio la ganancia hacia el objetivo.
+        void CerrarBloqueSonoridad()
+        {
+            if (muestrasBloque == 0) return;
+            // La norma suma las medias cuadraticas de los dos canales; no se promedian.
+            float ms = (float)(sumaBloque / muestrasBloque);
+            float lufs = ms <= 1e-10f ? -90f : (float)(-0.691 + 10 * Math.Log10(ms));
+            bloques[posBloque] = lufs; posBloque = (posBloque + 1) % bloques.Length; if (nBloques < bloques.Length) nBloques++;
+            sumaBloque = 0; muestrasBloque = 0;
+            // Promedio de los últimos 60 segundos, descartando lo que está por debajo de -70 LUFS y lo que está 10 dB por debajo del promedio.
+            double acum = 0; int cuantos = 0;
+            for (int i = 0; i < nBloques; i++) if (bloques[i] > -70f) { acum += Math.Pow(10, bloques[i] / 10.0); cuantos++; }
+            if (cuantos == 0) { LufsAhora = -90f; return; }
+            double media = acum / cuantos;
+            double corte = media / 10.0; acum = 0; cuantos = 0;
+            for (int i = 0; i < nBloques; i++) { double e = Math.Pow(10, bloques[i] / 10.0); if (bloques[i] > -70f && e >= corte) { acum += e; cuantos++; } }
+            if (cuantos == 0) { LufsAhora = -90f; return; }
+            LufsAhora = (float)(10 * Math.Log10(acum / cuantos));
+            if (!Sonoridad) { sonG = 1f; return; }
+            float error = SonoridadLufs - LufsAhora;
+            if (Math.Abs(error) > 0.5f)
+            {
+                float paso = Math.Max(-0.4f, Math.Min(0.4f, error * 0.2f));
+                sonG *= (float)Math.Pow(10, paso / 20.0);
+                float tope = (float)Math.Pow(10, 12 / 20.0);
+                if (sonG > tope) sonG = tope; else if (sonG < 1f / tope) sonG = 1f / tope;
+            }
+        }
+        // Pico entre muestras, por interpolación cuadrática de tres puntos (aproxima el pico real de la señal).
+        static float EntreMuestras(float a, float b, float c)
+        {
+            float p = 0;
+            for (int k = 1; k <= 4; k++)
+            {
+                float t = k / 5f;
+                float v = 0.5f * (2 * b + (-a + c) * t + (a - 2 * b + c) * t * t);
+                float av = Math.Abs(v); if (av > p) p = av;
+            }
+            return p;
+        }
         public void ResetPicos() { PkMax = 0; Saturados = 0; }
         public event Action<string> Alert;
         readonly MixingSampleProvider mixer; float segG = 1f;
@@ -606,6 +701,7 @@ namespace OLProducciones.Broadcast
         }
         readonly Cap[] capMic = new Cap[4]; public readonly RetornoFx RetDel = new RetornoFx(), RetRev = new RetornoFx(); Cap capDel, capRev; float[] raw = new float[0];
         public readonly bool[,] Ruta = new bool[4, 10]; public readonly bool[] EncExcl = new bool[10]; // true = no entra
+        public readonly bool[] SoloFx = new bool[4]; // salida que lleva solo delay y reverb
         bool AnyEx(Func<int, bool> ex) { for (int k = 0; k < 10; k++) if (ex(k)) return true; return false; }
         float[] Lin(int k) { return k < 4 ? capMic[k].Last : k < 8 ? Sources.Linea[k - 4] : k == 8 ? capDel.Last : capRev.Last; }
         float[] Restar(Func<int, bool> ex)
@@ -642,7 +738,7 @@ namespace OLProducciones.Broadcast
                         var buf = new BufferedWaveProvider(Fmt.F) { DiscardOnBufferOverflow = true, BufferDuration = TimeSpan.FromMilliseconds(1500) };
                         var wo = new WaveOutEvent { DeviceNumber = t.Item1, DesiredLatency = BufferMs };
                         wo.Init(buf); wo.Play();
-                        outs.Add(new OutDev { Idx = ix, Out = wo, Buf = buf, Volume = t.Item2, MuteOnMic = t.Item3 });
+                        outs.Add(new OutDev { Idx = ix, Out = wo, Buf = buf, Volume = t.Item2, MuteOnMic = t.Item3, EffectOnly = ix >= 0 && ix < 4 && SoloFx[ix] });
                     }
                     catch (Exception ex) { var h = Alert; if (h != null) h("No se pudo abrir una salida de audio: " + ex.Message); }
                 }
@@ -689,8 +785,33 @@ namespace OLProducciones.Broadcast
                         float v = f[i] * MasterVolume * limG, w = f[i + 1] * MasterVolume * limG;
                         // Limitador de seguridad (siempre activo): evita el recorte duro cuando dos canciones suman mas de 0 dBFS en un fundido.
                         { float pk = Math.Max(Math.Abs(v), Math.Abs(w)); float tg = pk > 0.989f ? 0.989f / pk : 1f; if (tg < segG) segG = tg; else segG += (1f - segG) * 0.000227f; v *= segG; w *= segG; }
+                        // Cadena de sonoridad: ganancia de normalización, un solo limitador de pico real y medición del pesaje K.
+                        if (Sonoridad)
+                        {
+                            v *= sonG; w *= sonG;
+                            float tpl = Math.Max(Math.Abs(v), EntreMuestras(prevL2, prevL, v));
+                            float tpr = Math.Max(Math.Abs(w), EntreMuestras(prevR2, prevR, w));
+                            float tp = tpl > tpr ? tpl : tpr;
+                            // Un décimo de dB de margen: la medición va una muestra atrasada y así el pico real queda siempre por debajo del tope.
+                            float tope = (float)Math.Pow(10, (SonoridadTp - 0.1f) / 20.0);
+                            float tg2 = tp > tope ? tope / tp : 1f;
+                            if (tg2 < tpG) tpG = tg2; else tpG += (1f - tpG) * 0.000113f;
+                            v *= tpG; w *= tpG;
+                            float tpd = tp <= 1e-7f ? -90f : (float)(20 * Math.Log10(tp));
+                            if (tpd > TpAhora) TpAhora = tpd;
+                            prevL2 = prevL; prevL = v; prevR2 = prevR; prevR = w;
+                        }
+                        else { prevL2 = prevL; prevL = v; prevR2 = prevR; prevR = w; }
                         if (v > 1f) v = 1f; else if (v < -1f) v = -1f;
                         if (w > 1f) w = 1f; else if (w < -1f) w = -1f;
+                        // Medición: pesaje K de la señal final y cierre de bloque cada 100 ms.
+                        if (Sonoridad)
+                        {
+                            float kl = k2L.Procesar(k1L.Procesar(v)), kr = k2R.Procesar(k1R.Procesar(w));
+                            sumaBloque += (double)kl * kl + (double)kr * kr;
+                            muestrasBloque++;
+                            if (muestrasBloque >= 4410) CerrarBloqueSonoridad();
+                        }
                         f[i] = v; f[i + 1] = w;
                         float av = Math.Abs(v), aw = Math.Abs(w);
                         if (av > pl) pl = av; if (aw > pr) pr = aw;
@@ -707,6 +828,17 @@ namespace OLProducciones.Broadcast
                         {
                             if (d.MuteOnMic && MicAnyOpen) { d.Buf.AddSamples(new byte[bytes.Length], 0, bytes.Length); continue; }
                             float[] sf = f; byte[] bb = bytes; int di = d.Idx;
+                            if (d.EffectOnly)
+                            {
+                                // Solo efectos: esta salida lleva unicamente los retornos de delay y reverb, sin nada seco.
+                                var e = new float[raw.Length];
+                                for (int k = 8; k <= 9; k++) { var l = Lin(k); if (l != null) for (int i2 = 0; i2 < e.Length && i2 < l.Length; i2++) e[i2] += l[i2]; }
+                                for (int i2 = 0; i2 < e.Length; i2++) { float v2 = e[i2] * MasterVolume * limG * segG; e[i2] = v2 > 1f ? 1f : (v2 < -1f ? -1f : v2); }
+                                sf = e; bb = new byte[bytes.Length]; Buffer.BlockCopy(sf, 0, bb, 0, bb.Length);
+                                if (d.Volume >= 0.999f) d.Buf.AddSamples(bb, 0, bb.Length);
+                                else { var tmp2 = new float[sf.Length]; for (int i2 = 0; i2 < sf.Length; i2++) tmp2[i2] = sf[i2] * d.Volume; var tb2 = new byte[bb.Length]; Buffer.BlockCopy(tmp2, 0, tb2, 0, tb2.Length); d.Buf.AddSamples(tb2, 0, tb2.Length); }
+                                continue;
+                            }
                             if (di >= 0 && di < 4 && AnyEx(k => Ruta[di, k])) { sf = Restar(k => Ruta[di, k]); bb = new byte[bytes.Length]; Buffer.BlockCopy(sf, 0, bb, 0, bb.Length); }
                             if (d.Volume >= 0.999f) d.Buf.AddSamples(bb, 0, bb.Length);
                             else

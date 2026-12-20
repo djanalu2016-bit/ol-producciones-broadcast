@@ -72,7 +72,7 @@ namespace OLProducciones.Broadcast
             updTimer = new System.Windows.Forms.Timer { Interval = 20000 };
             bool primera = true; updTimer.Tick += (o, e) => { SetUpdInterval(); if (primera || cfg.UpdMin > 0 || updPend != null) CheckUpdate(); primera = false; };
             updTimer.Start();
-            Shown += (o, e) => { IniciarOpc(); var tm = new System.Windows.Forms.Timer { Interval = 2000 }; tm.Tick += (o2, e2) => { listo = true; tm.Stop(); if (!cfg.SinVoz && !IsDisposed) { verDicha = DateTime.Now; Anunciar("Iniciando Ol Producciones Broadcaster, versión " + Actualizador.Texto() + ", listo."); } }; tm.Start(); Aviso("Ol Producciones Broadcaster " + Actualizador.Texto() + " listo.", false); };
+            Shown += (o, e) => { IniciarOpc(); AvisoErrorAnterior(); var tm = new System.Windows.Forms.Timer { Interval = 2000 }; tm.Tick += (o2, e2) => { listo = true; tm.Stop(); if (!cfg.SinVoz && !IsDisposed) { verDicha = DateTime.Now; Anunciar("Iniciando Ol Producciones Broadcaster, versión " + Actualizador.Texto() + ", listo."); } }; tm.Start(); Aviso("Ol Producciones Broadcaster " + Actualizador.Texto() + " listo.", false); };
             FormClosing += (o, e) => { if (!salir && e.CloseReason == CloseReason.UserClosing && G("cierre", "Cerrar el programa").StartsWith("Minimizar")) { e.Cancel = true; ABandeja(); return; } if (!cfgBloqueada) { ApplyAll(); cfg.Guardar(); } eng.Shutdown(); };
         }
 
@@ -91,12 +91,34 @@ namespace OLProducciones.Broadcast
         TabPage Page(string name) { var p = new TabPage(name) { AutoScroll = true, AccessibleName = name, Padding = new Padding(8) }; return p; }
         FlowLayoutPanel Col(TabPage p) { var f = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true }; p.Controls.Add(f); return f; }
 
+        // Familia de un aviso, para el registro por categorias de la configuracion.
+        static string FamiliaDe(string s)
+        {
+            if (s.StartsWith("Evento") || s.StartsWith("Planificador") || s.StartsWith("Próximo") || s.StartsWith("Pauta")) return "eventos";
+            if (s.StartsWith("Encoder") || s.StartsWith("Transmit") || s.StartsWith("Conect") || s.StartsWith("Se perd")) return "encoders";
+            if (s.StartsWith("Fuente") || s.StartsWith("Remot") || s.StartsWith("Entrada remota") || s.StartsWith("Retransmisión")) return "remoto";
+            if (s.StartsWith("VST") || s.StartsWith("Plugin")) return "vst";
+            if (s.StartsWith("Suena") || s.StartsWith("Pista") || s.StartsWith("Lista") || s.StartsWith("Canción") || s.StartsWith("Reproduc") || s.StartsWith("Perfil")) return "reproductores";
+            return "audio";
+        }
+        // Las casillas de la pestana Registros ya existian; esto es lo que faltaba: respetarlas al anotar.
+        bool Anotar(string familia)
+        {
+            string k = familia == "eventos" ? "regEventos y planificador"
+                     : familia == "encoders" ? "regEncoders y emisión"
+                     : familia == "remoto" ? "regRemoto"
+                     : familia == "vst" ? "regPlugins VST"
+                     : familia == "reproductores" ? "regReproductores y listas"
+                     : "regAudio y motor";
+            return G(k, "1") != "0";
+        }
+
         void Aviso(string s, bool voz)
         {
             if (IsDisposed) return;
             Action a = () =>
             {
-                log.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + s + "\r\n");
+                if (Anotar(FamiliaDe(s))) log.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + s + "\r\n");
                 if (log.TextLength > 20000) log.Text = log.Text.Substring(log.TextLength - 12000);
                 if ((voz || s.StartsWith("Micrófono") || s.StartsWith("Transmitiendo") || s.StartsWith("Se perdió") || s.StartsWith("Grabando") || s.StartsWith("Grabación") || s.StartsWith("Fuente") || s.StartsWith("Evento agregado")) && !cfg.SinVoz) Anunciar(s);
                 if (stState != null && s.StartsWith("Conect") || s.StartsWith("Transmit") || s.StartsWith("Se perd") || s.StartsWith("Transmisi")) { if (stState != null) stState.Text = s; }
@@ -126,7 +148,11 @@ namespace OLProducciones.Broadcast
         {
             var p = Page(title); var f = Col(p);
             var list = new ListBox { Width = 700, Height = 200, AccessibleName = "Lista de " + title + ". Control A selecciona todo. Control Suprimir vacía la lista", IntegralHeight = false, SelectionMode = SelectionMode.MultiExtended };
-            lb = list; foreach (var s in saved) { d.Items.Add(s); list.Items.Add(Path.GetFileName(s)); }
+            lb = list;
+            // Con la casilla "cargar la lista principal al abrir" apagada, la lista guardada queda en los
+            // ajustes pero no se carga: el programa abre con el reproductor principal vacio.
+            bool cargarLista = !(title == "Principal" && G("autoLista", "1") == "0");
+            if (cargarLista) foreach (var s in saved) { d.Items.Add(s); list.Items.Add(Path.GetFileName(s)); }
             f.Controls.Add(L("Lista de reproducción de " + title)); f.Controls.Add(list);
             Action reload = () => { int i = list.SelectedIndex; list.Items.Clear(); foreach (var s in d.Items) list.Items.Add(Path.GetFileName(s)); if (i >= 0 && i < list.Items.Count) list.SelectedIndex = i; };
 Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.SelectedIndices) idx.Add(q); if (idx.Count == 0) return; idx.Sort(); int first = idx[0]; for (int q = idx.Count - 1; q >= 0; q--) d.Items.RemoveAt(idx[q]); reload(); if (list.Items.Count > 0) list.SelectedIndex = Math.Min(first, list.Items.Count - 1); SaveLists(); Aviso(idx.Count == 1 ? "Pista quitada." : idx.Count + " pistas quitadas.", true); };
@@ -271,8 +297,10 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 var op = C(nm + " al &aire (Control, Mayúsculas y " + (q + 1) + ")", false, (o, e) => { eng.Mics[k].Open = micOpens[k].Checked; if (!loading) VozTrasCambio(micOpens[k].Checked); Aviso(nm + (micOpens[k].Checked ? " al aire." : " cerrado."), false); });
                 op.AccessibleName = nm + " al aire"; micOpens[q] = op; r.Controls.Add(op);
                 r.Controls.Add(L("Ganancia, en porcentaje (0 a 150, flechas)")); micGains[q] = D("Ganancia del " + nm.ToLower() + " en porcentaje", 0, 150, 100); r.Controls.Add(micGains[q]);
+                r.Controls.Add(B("Medir el &nivel", (o, e) => MedirNivelMicrofono(k)));
                 f.Controls.Add(r);
             }
+            f.Controls.Add(B("&Actualizar la lista de micrófonos", (o, e) => ActualizarListaMicrofonos()));
             voiceChk = C("Atenuador por &voz (tecla M): baja la música cuando alguien habla en un micrófono o una línea abiertos", false, (o, e) => { ApplyAll(); Aviso(voiceChk.Checked ? "Atenuador activado." : "Atenuador desactivado.", true); });
             f.Controls.Add(voiceChk);
             f.Controls.Add(L("Umbral de voz en decibeles, de -70 (muy sensible) a -10 (solo voz fuerte)")); voiceDb = N("Umbral del atenuador por voz en decibeles", -70, -10, -35); f.Controls.Add(voiceDb);
@@ -970,7 +998,12 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         }
 
         // ---------- ajustes ----------
-        void SaveLists() { cfg.MainList = new List<string>(eng.Main.Items); cfg.AuxList = new List<string>(eng.Aux.Items); cfg.Guardar(); }
+        void SaveLists()
+        {
+            // Si la lista principal no se cargo al abrir, no se pisa la guardada con la vacia.
+            if (G("autoLista", "1") != "0" || eng.Main.Items.Count > 0) cfg.MainList = new List<string>(eng.Main.Items);
+            cfg.AuxList = new List<string>(eng.Aux.Items); cfg.Guardar();
+        }
 
         void LoadIntoControls()
         {
@@ -1007,10 +1040,70 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
             eng.Main.Volume = cfg.MainVol / 100f; eng.Aux.Volume = cfg.AuxVol / 100f;
             eng.Main.FadeIn = (float)cfg.MainFi; eng.Main.FadeOut = (float)cfg.MainFo; eng.Aux.FadeIn = (float)cfg.AuxFi; eng.Aux.FadeOut = (float)cfg.AuxFo; eng.Main.Overlap = (float)cfg.MainOv; eng.Aux.Overlap = (float)cfg.AuxOv;
             eng.Main.Repeat = cfg.MainRepeat; eng.Aux.Repeat = cfg.AuxRepeat;
+            Deck.FadeStop = G("fadeStop", "0") == "1";
+            { bool antes = eng.Sonoridad; eng.Sonoridad = G("sonor", "1") == "1";
+              eng.SonoridadLufs = Num("sonorLufs", "-14 LUFS", -14f); eng.SonoridadTp = Num("sonorTp", "-1,5 dBTP", -1.5f);
+              if (antes != eng.Sonoridad) eng.ReiniciarSonoridad(); }
+            for (int q = 0; q < 4; q++) eng.SoloFx[q] = G("soloFx" + q, "0") == "1";
             eng.DuckOnJingle = cfg.DuckJingle; eng.DuckOnMic = cfg.DuckMic; eng.DuckLevel = cfg.DuckPct / 100f; eng.BufferMs = BufMs(); eng.VoiceDuck = cfg.VoiceDuck; eng.VoiceDb = cfg.VoiceDb; for (int q = 0; q < 4; q++) eng.Mics[q].Gain = cfg.MicGains[q] / 100f; eng.MasterVolume = cfg.MasterVol / 100f;
             eng.Rec.Folder = cfg.RecFolder; eng.Rec.Formato = cfg.RecFmt; eng.Rec.Kbps = cfg.RecKbps; eng.Rec.SplitMin = cfg.RecSplit; eng.RecSinProc = cfg.RecSinProc; eng.EmiSinProc = cfg.EmiSinProc;
             var s = eng.Strm; if (!s.Running) { s.Kind = cfg.StKind; s.Host = cfg.StHost; s.Port = cfg.StPort; s.Mount = cfg.StMount; s.User = cfg.StUser; s.Pass = stPass.Text; s.Ssl = cfg.StSsl; s.Name = cfg.StName; s.Genre = cfg.StGenre; s.Url = cfg.StUrl; s.Kbps = cfg.StKbps; }
             eng.SilenceOn = cfg.SilOn; eng.SilenceDb = cfg.SilDb; eng.SilenceSecs = cfg.SilSecs; eng.EmergencyFile = cfg.SilFile;
+        }
+
+        // Si la vez anterior quedó un error anotado, se dice al abrir.
+        void AvisoErrorAnterior()
+        {
+            try
+            {
+                string ruta = Path.Combine(Ajustes.Dir, "errores.log");
+                if (!File.Exists(ruta)) return;
+                if ((DateTime.Now - File.GetLastWriteTime(ruta)).TotalHours > 24) return;
+                Aviso("La vez anterior el programa anotó un error en el archivo errores.log, en la carpeta de configuración.", true);
+            }
+            catch { }
+        }
+
+        // Actualiza la lista de micrófonos de los cuatro canales, conservando lo elegido.
+        void ActualizarListaMicrofonos()
+        {
+            for (int q = 0; q < 4; q++)
+            {
+                var cb = micDevs[q]; if (cb == null) continue;
+                string elegido = Convert.ToString(cb.SelectedItem);
+                cb.Items.Clear(); cb.Items.Add("(Ninguno)"); cb.Items.Add("(Predeterminado de Windows)");
+                for (int i = 0; i < WaveInEvent.DeviceCount; i++) cb.Items.Add(WaveInEvent.GetCapabilities(i).ProductName);
+                int idx = cb.Items.IndexOf(elegido); cb.SelectedIndex = idx >= 0 ? idx : 0;
+            }
+            Aviso("Lista de micrófonos actualizada. Hay " + WaveInEvent.DeviceCount + " dispositivos de entrada.", true);
+        }
+
+        // Mide dos segundos el nivel del micrófono y lo dice por el lector de pantalla.
+        void MedirNivelMicrofono(int q)
+        {
+            var mi = eng.Mics[q];
+            if (!mi.Running) { Aviso("El micrófono " + (q + 1) + " no está abierto; abrílo antes de medir.", true); return; }
+            Aviso("Midiendo el nivel del micrófono " + (q + 1) + " durante dos segundos.", true);
+            float maximo = 0f;
+            var t = new System.Windows.Forms.Timer { Interval = 50 };
+            var reloj = System.Diagnostics.Stopwatch.StartNew();
+            t.Tick += (o, e) =>
+            {
+                float p = mi.Peak; if (p > maximo) maximo = p;
+                if (reloj.ElapsedMilliseconds < 2000) return;
+                t.Stop(); t.Dispose();
+                float db = maximo <= 0.0000001f ? -90f : (float)(20 * Math.Log10(maximo));
+                Aviso("Nivel del micrófono " + (q + 1) + ": " + Db(db) + ".", true);
+            };
+            t.Start();
+        }
+
+        // Toma el número del principio de un texto de opción, como "-14 LUFS" o "-1,5 dBTP".
+        float Num(string k, string d, float porDefecto)
+        {
+            string v = G(k, d); int i = 0; var sb = new StringBuilder();
+            while (i < v.Length && (char.IsDigit(v[i]) || v[i] == '-' || v[i] == ',' || v[i] == '.')) { sb.Append(v[i] == ',' ? '.' : v[i]); i++; }
+            float r; return float.TryParse(sb.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out r) ? r : porDefecto;
         }
 
         void ApplyOutputs()
@@ -1026,7 +1119,15 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
                 string n = cfg.MicDevs[q]; var mi = eng.Mics[q];
                 if (n == "(Ninguno)" || string.IsNullOrEmpty(n)) { mi.Stop(); continue; }
                 int dev = -1;
-                if (!n.StartsWith("(Predeterminado")) for (int i = 0; i < WaveInEvent.DeviceCount; i++) if (WaveInEvent.GetCapabilities(i).ProductName == n) { dev = i; break; }
+                bool encontrado = n.StartsWith("(Predeterminado");
+                if (!encontrado) for (int i = 0; i < WaveInEvent.DeviceCount; i++) if (WaveInEvent.GetCapabilities(i).ProductName == n) { dev = i; encontrado = true; break; }
+                if (!encontrado)
+                {
+                    // Igual que la 1.0.55: si el micrófono guardado no está conectado se avisa y no se abre otro en su lugar.
+                    mi.Stop();
+                    Aviso("El micrófono guardado del canal " + (q + 1) + ", " + n + ", no está conectado. No se abre ningún micrófono en su lugar; revisá la lista de dispositivos.", true);
+                    continue;
+                }
                 mi.Start(dev);
                 if (mi.Error.Length > 0) Aviso("No se pudo abrir el micrófono " + (q + 1) + ": " + mi.Error, false);
             }
@@ -1038,6 +1139,7 @@ Action removeSel = () => { var idx = new List<int>(); foreach (int q in list.Sel
         {
             var sb = new StringBuilder();
             for (int q = 0; q < 4; q++) { var x = eng.Mics[q]; sb.Append("\r\nMicrófono " + (q + 1) + ": " + (x.Running ? (x.Open ? "al aire, " : "cerrado, ") + (x.Peak < 0.0001f ? "silencio" : (20 * Math.Log10(x.Peak)).ToString("0") + " dB") : "sin dispositivo")); }
+            if (eng.Sonoridad) sb.Append("\r\nSonoridad del aire: " + (eng.LufsAhora < -89f ? "midiendo" : eng.LufsAhora.ToString("0.0") + " LUFS") + ", objetivo " + eng.SonoridadLufs.ToString("0.0") + " LUFS; pico real máximo " + (eng.TpAhora < -89f ? "sin medir" : eng.TpAhora.ToString("0.0") + " dBTP") + ", tope " + eng.SonoridadTp.ToString("0.0") + " dBTP.");
             return sb.ToString();
         }
         void Meters()
