@@ -506,7 +506,7 @@ namespace OLProducciones.Broadcast
                 OChk(p, "minBandeja", "Minimizar a la bandeja del sistema", false); OCmb(p, "cierre", "Al cerrar la ventana o pulsar Alt más F4", new[] { "Cerrar el programa", "Minimizar a la bandeja del sistema" }, "Cerrar el programa");
                 var wc = new CheckBox { Text = "Iniciar automáticamente con Windows", AutoSize = true, Checked = GB("conWindows", false), AccessibleName = "Iniciar automáticamente con Windows" };
                 wc.CheckedChanged += (o, e) => { S("conWindows", wc.Checked ? "1" : "0"); try { using (var rk = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) { if (wc.Checked) rk.SetValue("OlProduccionesBroadcast", "\"" + Application.ExecutablePath + "\""); else rk.DeleteValue("OlProduccionesBroadcast", false); } } catch { Aviso("No se pudo cambiar el inicio con Windows.", true); } }; p.Controls.Add(wc);
-                OChk(p, "iniciarMin", "Iniciar el programa minimizado en la bandeja", false); OChk(p, "iniciarLista", "Iniciar automáticamente la lista principal al abrir el programa", false);
+                OChk(p, "iniciarMin", "Iniciar el programa minimizado en la bandeja", false);
                 p.Controls.Add(new Label { Text = "Cada cuánto buscar actualizaciones", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
                 var iv = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360, AccessibleName = "Cada cuánto buscar actualizaciones" };
                 int[] mins = { 5, 15, 30, 60, 120, 360, 720, 1440, 0 }; string[] nom = { "Cada 5 minutos", "Cada 15 minutos", "Cada 30 minutos", "Cada hora", "Cada 2 horas", "Cada 6 horas", "Cada 12 horas", "Cada día", "Solo a mano" };
@@ -519,6 +519,7 @@ namespace OLProducciones.Broadcast
                 p.Controls.Add(B("Crear copia de &seguridad", (o, e) => CopiaSeg(dlg, true))); p.Controls.Add(B("&Restaurar copia de seguridad", (o, e) => CopiaSeg(dlg, false)));
                 p.Controls.Add(B("Abrir la carpeta de &configuración", (o, e) => { try { Directory.CreateDirectory(Ajustes.Dir); System.Diagnostics.Process.Start(Ajustes.Dir); } catch { } }));
                 p = SubP(t, "Reproductores");
+                OChk(p, "iniciarLista", "Iniciar automáticamente la lista principal al abrir el programa", false);
                 OCmb(p, "saltoSegTxt", "Salto de adelantar y retroceder (Control más Av Pág o Re Pág)", new[] { "1 segundo", "2 segundos", "5 segundos", "10 segundos", "15 segundos", "30 segundos", "1 minuto" }, "5 segundos");
                 p = SubP(t, "Rendimiento y estabilidad");
                 OCmb(p, "perfilRend", "Perfil de rendimiento", new[] { "Ahorro de energía", "Equilibrado", "Máximo rendimiento" }, "Equilibrado");
@@ -547,8 +548,42 @@ namespace OLProducciones.Broadcast
                   OChk(pMon, "pkAv", "Avisar de picos con el lector de pantalla", false);
                   OCmb(pMon, "pkUmb", "Umbral de aviso de picos", new[] { "-6 dBFS", "-3 dBFS", "-2 dBFS", "-1 dBFS", "-0,5 dBFS" }, "-1 dBFS");
                   OChk(pMon, "pkLim", "Protección automática: limitar la salida al umbral de picos", false); }
-                { var pPkE = SubP(tVst, "Picos de encoders"); ONota(pPkE, "Sin medidores: solo avisos hablados. La señal que va a los encoders es la misma mezcla de salida, así que estos avisos usan el mismo umbral configurado en Monitor de picos.");
-                  OChk(pPkE, "pkEncAv", "Avisar de picos en la señal de los encoders con el lector de pantalla", false); }
+                { var pPkE = SubP(tVst, "Picos de encoders");
+                  ONota(pPkE, "Estas son las medidas reales de la salida que va a los encoders. Se actualizan solas cada medio segundo mientras esta ventana está abierta.");
+                  pPkE.Controls.Add(new Label { Text = "Encoder", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                  var cmbPkE = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 420, AccessibleName = "Encoder" };
+                  cmbPkE.Items.Add("Salida general"); foreach (var ce in cfg.Encoders) cmbPkE.Items.Add(ce.Nombre); cmbPkE.SelectedIndex = 0;
+                  pPkE.Controls.Add(cmbPkE);
+                  Func<string, Label> lect = nom => { pPkE.Controls.Add(new Label { Text = nom, AutoSize = true, Margin = new Padding(3, 10, 3, 2) }); var v = new Label { Text = "Sin dato", AutoSize = true, AccessibleName = nom, MinimumSize = new Size(220, 20) }; pPkE.Controls.Add(v); return v; };
+                  var lEst = lect("Estado del encoder:");
+                  var lPkIn = lect("Pico PCM antes de codificar:");
+                  var lPkOut = lect("Pico del audio transmitido decodificado:");
+                  var lPkMax = lect("Pico máximo transmitido:");
+                  var lSat = lect("Bloques saturados en la salida:");
+                  Func<float, string> dbTxt = v => v <= 0.00001f ? "Silencio" : (20.0 * Math.Log10(v)).ToString("0.0") + " dBFS";
+                  Action leerPk = () =>
+                  {
+                      try
+                      {
+                          int iE = cmbPkE.SelectedIndex - 1;
+                          if (iE >= 0 && iE < cfg.Encoders.Count) { var cE = cfg.Encoders[iE]; lEst.Text = (EncOnline(cE) ? "En línea" : "Desconectado") + ", " + cE.Tipo; }
+                          else lEst.Text = "Salida general de la emisión";
+                          lPkIn.Text = dbTxt(eng.PkIn);
+                          lPkOut.Text = "No se puede medir desde el programa";
+                          lPkMax.Text = dbTxt(eng.PkMax);
+                          lSat.Text = eng.Saturados.ToString();
+                      }
+                      catch { }
+                  };
+                  var rbPk = Row();
+                  rbPk.Controls.Add(B("&Restablecer picos del encoder", (o, e) => { eng.ResetPicos(); leerPk(); Aviso("Picos del encoder restablecidos.", true); }));
+                  rbPk.Controls.Add(B("Consultar &niveles con el lector de pantalla", (o, e) => { leerPk(); Aviso("Encoder: " + lEst.Text + ". Pico PCM antes de codificar: " + lPkIn.Text + ". Pico máximo transmitido: " + lPkMax.Text + ". Bloques saturados: " + lSat.Text + ".", true); }));
+                  pPkE.Controls.Add(rbPk);
+                  OChk(pPkE, "pkEncAv", "Avisar de picos en la señal de los encoders con el lector de pantalla", false);
+                  ONota(pPkE, "El pico del audio transmitido decodificado no se puede medir desde acá, porque habría que decodificar la señal que ya salió. Las otras tres son medidas reales de la salida. Los avisos hablados usan el mismo umbral que Monitor de picos.");
+                  leerPk();
+                  var tmrPk = new Timer { Interval = 500 }; tmrPk.Tick += (o, e) => leerPk();
+                  dlg.Shown += (o, e) => tmrPk.Start(); dlg.FormClosed += (o, e) => { try { tmrPk.Stop(); tmrPk.Dispose(); } catch { } }; }
                 
                 } catch (Exception exMapa) { AnotarAjustes("Mapa de secciones", exMapa); }
                 try {
