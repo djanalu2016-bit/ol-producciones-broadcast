@@ -11,7 +11,7 @@ static class Instalador
 {
     const string Nombre = "Ol Producciones Broadcast"; // carpetas y accesos directos: no cambiar, rompe la cadena de actualización
     const string Visible = "Ol Producciones Broadcaster"; // nombre que se ve y se oye
-    const string Version = "1.0.61";
+    const string Version = "1.0.62";
     const string Clave = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\OLProduccionesBroadcast";
     const string Exe = "OlProduccionesBroadcast.exe";
     static bool silencio;
