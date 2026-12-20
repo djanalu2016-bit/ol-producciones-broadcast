@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
@@ -50,7 +50,32 @@ namespace OLProducciones.Broadcast
                 var rb = Row();
                 rb.Controls.Add(B("&Añadir archivo", (o, e) => { using (var d = new OpenFileDialog { Multiselect = true, Filter = Filtro }) if (d.ShowDialog(f) == DialogResult.OK) foreach (var x in d.FileNames) lb.Items.Add(x); Aviso(lb.Items.Count + " archivos en el evento.", true); }));
                 rb.Controls.Add(B("Añadir &carpeta", (o, e) => { using (var d = new FolderBrowserDialog()) if (d.ShowDialog(f) == DialogResult.OK) { int n = 0; var ext = new[] { ".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".wma" }; var fs = Directory.GetFiles(d.SelectedPath).Where(x => ext.Contains(Path.GetExtension(x).ToLowerInvariant())).OrderBy(x => x, StringComparer.OrdinalIgnoreCase); foreach (var x in fs) { lb.Items.Add(x); n++; } Aviso(n + " archivos añadidos de la carpeta.", true); } }));
-                rb.Controls.Add(B("&Quitar archivo", (o, e) => { if (lb.SelectedIndex >= 0) { int i = lb.SelectedIndex; lb.Items.RemoveAt(i); if (lb.Items.Count > 0) lb.SelectedIndex = Math.Min(i, lb.Items.Count - 1); } })); p.Controls.Add(rb);
+                rb.Controls.Add(B("&Quitar archivo", (o, e) => { if (lb.SelectedIndex >= 0) { int i = lb.SelectedIndex; lb.Items.RemoveAt(i); if (lb.Items.Count > 0) lb.SelectedIndex = Math.Max(0, i - 1); } }));
+                rb.Controls.Add(B("Elegir de las &listas", (o, e) =>
+                {
+                    var opciones = new List<string>(); var rutas = new List<string>();
+                    for (int k = 0; k < 2; k++)
+                    {
+                        string clave = k == 0 ? "enl" : "promo"; int n = GI(clave + "Cant", 0);
+                        for (int i2 = 0; i2 < n; i2++)
+                        {
+                            var v = G(clave + i2, "").Split('|'); if (v.Length < 2 || v[1].Length == 0) continue;
+                            rutas.Add(v[1]); opciones.Add((k == 0 ? "Enlatado: " : "Promo: ") + (v[0].Length > 0 ? v[0] : Path.GetFileName(v[1])));
+                        }
+                    }
+                    if (opciones.Count == 0) { Aviso("No hay programas enlatados ni promos guardados. Se agregan en Configuración, Locuciones.", true); return; }
+                    using (var d2 = new Form { Text = "Elegir de las listas", Width = 720, Height = 440, StartPosition = FormStartPosition.CenterParent, AccessibleName = "Elegir de las listas", Font = Font })
+                    {
+                        var fl2 = Pan(d2);
+                        var lb2 = new ListBox { Width = 660, Height = 280, IntegralHeight = false, AccessibleName = "Programas enlatados y promos" }; fl2.Controls.Add(lb2);
+                        foreach (var o1 in opciones) lb2.Items.Add(o1);
+                        var rb2 = Row();
+                        rb2.Controls.Add(B("&Agregar el elegido", (o2, e2) => { if (lb2.SelectedIndex >= 0) { lb.Items.Add(rutas[lb2.SelectedIndex]); d2.DialogResult = DialogResult.OK; d2.Close(); } }));
+                        rb2.Controls.Add(B("&Cerrar", (o2, e2) => { d2.DialogResult = DialogResult.Cancel; d2.Close(); }));
+                        fl2.Controls.Add(rb2);
+                        d2.ShowDialog(f);
+                    }
+                }));
                 mk("arch"); lab("&Dirección de la retransmisión, http o https"); var url = new TextBox { Width = 600, Text = Planificador.NormalizarTipo(r.Tipo ?? "") == "Retransmision" ? (r.Archivo ?? "") : "", AccessibleName = "Dirección de la retransmisión" }; p.Controls.Add(url);
                 mk("url"); lab("Du&ración de la retransmisión, en minutos, de 1 a 720"); var dur = new NumericUpDown { Minimum = 1, Maximum = 720, Value = Math.Max(1, Math.Min(720, r.DuracionMin <= 0 ? 60 : r.DuracionMin)), Width = 100, AccessibleName = "Duración de la retransmisión en minutos" }; p.Controls.Add(dur);
                 mk("dur");

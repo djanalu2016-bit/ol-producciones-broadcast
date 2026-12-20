@@ -271,6 +271,33 @@ namespace OLProducciones.Broadcast
         string[] Dispositivos(bool entrada) { var l = new List<string> { "Sin dispositivo" }; int n = entrada ? WaveIn.DeviceCount : WaveOut.DeviceCount; for (int i = 0; i < n; i++) l.Add(entrada ? WaveIn.GetCapabilities(i).ProductName : WaveOut.GetCapabilities(i).ProductName); return l.ToArray(); }
 
         // ---------- ventana de ajustes: pestañas por orden alfabético ----------
+        static string DuracionTexto(string ruta)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(ruta) || !File.Exists(ruta)) return "";
+                using (var r = new NAudio.Wave.AudioFileReader(ruta)) { var t = r.TotalTime; return t.TotalMinutes >= 1 ? ((int)t.TotalMinutes) + " min " + t.Seconds + " s" : t.Seconds + " s"; }
+            }
+            catch { return ""; }
+        }
+        string[] PedirMedia(Form duenio, string titulo, string nombre, string ruta)
+        {
+            using (var d = new Form { Text = titulo, Width = 760, Height = 260, StartPosition = FormStartPosition.CenterParent, AccessibleName = titulo, Font = Font })
+            {
+                var fl = Pan(d);
+                fl.Controls.Add(new Label { Text = "Nombre", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                var tn = new TextBox { Width = 620, Text = nombre, AccessibleName = "Nombre" }; fl.Controls.Add(tn);
+                fl.Controls.Add(new Label { Text = "Archivo", AutoSize = true, Margin = new Padding(3, 10, 3, 2) });
+                var rf = Row(); var ta = new TextBox { Width = 520, Text = ruta, AccessibleName = "Archivo" }; rf.Controls.Add(ta);
+                rf.Controls.Add(B("E&xaminar", (o, e) => { using (var od = new OpenFileDialog { Filter = Filtro }) if (od.ShowDialog(d) == DialogResult.OK) { ta.Text = od.FileName; if (tn.Text.Trim().Length == 0) tn.Text = Path.GetFileNameWithoutExtension(od.FileName); } }));
+                fl.Controls.Add(rf);
+                var rb = Row(); rb.Controls.Add(B("&Aceptar", (o, e) => { d.DialogResult = DialogResult.OK; d.Close(); })); rb.Controls.Add(B("&Cancelar", (o, e) => { d.DialogResult = DialogResult.Cancel; d.Close(); })); fl.Controls.Add(rb);
+                if (d.ShowDialog(duenio) != DialogResult.OK) return null;
+                string r0 = ta.Text.Trim(); if (r0.Length == 0) return null;
+                string n0 = tn.Text.Trim(); if (n0.Length == 0) n0 = Path.GetFileNameWithoutExtension(r0);
+                return new string[] { n0, r0 };
+            }
+        }
         static string DirRss { get { return Path.Combine(Ajustes.Dir, "episodios"); } }
         static List<string[]> LeerFeed(string url)
         {
@@ -897,8 +924,64 @@ namespace OLProducciones.Broadcast
                       };
                       ConPlanificador("Publicidad", "las pautas publicitarias y sus horarios");
                       ConPlanificador("Informativo", "los informativos y sus horarios");
-                      ConPlanificador("Promos", "las promociones y sus horarios");
-                      ConPlanificador("Programas enlatados", "los programas grabados y sus horarios");
+                      // Promos y Programas enlatados son listas de verdad: nombre, archivo y duración.
+                      Action<string, string, string> ListaMedia = (nom, clave, ayuda) =>
+                      {
+                          if (PL(nom) != null) return;
+                          var tp = new TabPage(nom) { AccessibleName = nom }; tL.TabPages.Add(tp); var fl = Pan(tp);
+                          ONota(fl, ayuda);
+                          var lb = new ListBox { Width = 740, Height = 220, IntegralHeight = false, AccessibleName = "Lista de " + nom }; fl.Controls.Add(lb);
+                          Action ver = () =>
+                          {
+                              lb.Items.Clear();
+                              int n = GI(clave + "Cant", 0);
+                              for (int i = 0; i < n; i++)
+                              {
+                                  string v = G(clave + i, ""); if (v.Length == 0) continue;
+                                  var pp = v.Split('|'); string ruta = pp.Length > 1 ? pp[1] : "";
+                                  string dur = DuracionTexto(ruta);
+                                  lb.Items.Add((pp.Length > 0 && pp[0].Length > 0 ? pp[0] : System.IO.Path.GetFileName(ruta)) + (dur.Length > 0 ? "  (" + dur + ")" : "") + (System.IO.File.Exists(ruta) ? "" : "  [archivo no encontrado]"));
+                              }
+                          };
+                          Action<string, string, int> guardar = (nombre, ruta, i) =>
+                          {
+                              if (i < 0) { int n = GI(clave + "Cant", 0); S(clave + n, nombre + "|" + ruta); S(clave + "Cant", (n + 1).ToString()); }
+                              else S(clave + i, nombre + "|" + ruta);
+                              ver();
+                          };
+                          var r1 = Row();
+                          r1.Controls.Add(B("&Añadir", (o, e) =>
+                          {
+                              var datos = PedirMedia(dlg, nom, "", "");
+                              if (datos == null) return;
+                              guardar(datos[0], datos[1], -1);
+                              Aviso("Agregado a " + nom + ".", true);
+                          }));
+                          r1.Controls.Add(B("&Editar", (o, e) =>
+                          {
+                              int i = lb.SelectedIndex; if (i < 0) { Aviso("Elige primero uno de la lista.", false); return; }
+                              var v = G(clave + i, "").Split('|');
+                              var datos = PedirMedia(dlg, nom, v.Length > 0 ? v[0] : "", v.Length > 1 ? v[1] : "");
+                              if (datos == null) return;
+                              guardar(datos[0], datos[1], i);
+                              Aviso("Modificado.", true);
+                          }));
+                          r1.Controls.Add(B("&Quitar", (o, e) =>
+                          {
+                              int i = lb.SelectedIndex; if (i < 0) { Aviso("Elige primero uno de la lista.", false); return; }
+                              int n = GI(clave + "Cant", 0); var lista = new List<string>();
+                              for (int k = 0; k < n; k++) { string v = G(clave + k, ""); if (v.Length > 0) lista.Add(v); }
+                              if (i < lista.Count) lista.RemoveAt(i);
+                              S(clave + "Cant", lista.Count.ToString()); for (int k = 0; k < lista.Count; k++) S(clave + k, lista[k]);
+                              ver(); Aviso("Quitado de la lista.", true);
+                          }));
+                          r1.Controls.Add(B("&Abrir el Planificador", (o, e) => PlanificadorDlg()));
+                          fl.Controls.Add(r1);
+                          ONota(fl, "Para programarlos, abrí el Planificador y usá el botón Elegir de las listas: ahí aparecen estos nombres con su archivo.");
+                          ver();
+                      };
+                      ListaMedia("Promos", "promo", "Promociones grabadas, listas para programar. Cada una guarda un nombre y su archivo.");
+                      ListaMedia("Programas enlatados", "enl", "Programas grabados completos, como Rokoleando o Osvaldo Show. Cada uno guarda un nombre y su archivo.");
                       for (int i = 0; i < ordenL.Length; i++) { var x = PL(ordenL[i]); if (x != null) { tL.TabPages.Remove(x); tL.TabPages.Insert(Math.Min(i, tL.TabPages.Count), x); } }
                   } }
                 // Orden final de las trece.
