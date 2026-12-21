@@ -9,4 +9,9 @@ namespace olp {
 // Anuncia un texto. ventana sirve de ancla para la notificación UIA (puede ser la ventana principal).
 void hablar(HWND ventana, const std::wstring& texto);
 }
+#else
+namespace olp {
+// En Linux el aviso sale por speech-dispatcher (el canal de Orca). Sin lector, no dice nada.
+void hablar(const std::wstring& texto);
+}
 #endif
