@@ -87,15 +87,43 @@ std::vector<Regla> leerParrilla(const std::string& ruta, std::string& aviso) {
 }
 
 std::string dos(int n) { char b[8]; std::snprintf(b, sizeof b, "%02d", n); return b; }
-std::string ahoraHoraMinuto() { std::time_t t = std::time(nullptr); std::tm m; localtime_r(&t, &m); return dos(m.tm_hour) + ":" + dos(m.tm_min); }
-std::string ahoraTexto() { std::time_t t = std::time(nullptr); std::tm m; localtime_r(&t, &m); return dos(m.tm_hour) + ":" + dos(m.tm_min) + ":" + dos(m.tm_sec); }
-int diaDeHoy() { std::time_t t = std::time(nullptr); std::tm m; localtime_r(&t, &m); return ((m.tm_wday + 6) % 7); }  // 0 = lunes
+void horaLocal(std::tm& m) {
+  std::time_t t = std::time(nullptr);
+#ifdef _WIN32
+  localtime_s(&m, &t);
+#else
+  localtime_r(&t, &m);
+#endif
+}
+std::string ahoraHoraMinuto() { std::tm m; horaLocal(m); return dos(m.tm_hour) + ":" + dos(m.tm_min); }
+std::string ahoraTexto() { std::tm m; horaLocal(m); return dos(m.tm_hour) + ":" + dos(m.tm_min) + ":" + dos(m.tm_sec); }
+int diaDeHoy() { std::tm m; horaLocal(m); return ((m.tm_wday + 6) % 7); }  // 0 = lunes
+
+// Estado en un archivo JSON, para poder operar el aire por código desde afuera.
+void escribirEstado(const std::string& ruta, const std::string& pista, double pos, double dur,
+                    float pico, size_t eventos, const std::string& proximo, long bloques, double aire) {
+  olp::Json j; j.type = olp::Json::Object;
+  auto str = [](const std::string& v) { olp::Json x; x.type = olp::Json::String; x.s = v; return x; };
+  auto num = [](double v) { olp::Json x; x.type = olp::Json::Number; x.n = v; return x; };
+  j.o["hora"] = str(ahoraTexto());
+  j.o["pista"] = str(pista);
+  j.o["posicion_seg"] = num(pos);
+  j.o["duracion_seg"] = num(dur);
+  j.o["pico_dbfs"] = num(pico);
+  j.o["eventos"] = num((double)eventos);
+  j.o["proximo_evento"] = str(proximo);
+  j.o["bloques"] = num((double)bloques);
+  j.o["aire_seg"] = num(aire);
+  std::string tmp = ruta + ".nuevo";
+  { std::ofstream f(tmp, std::ios::binary); if (!f) return; f << j.dump(); }
+  std::rename(tmp.c_str(), ruta.c_str());
+}
 
 }  // namespace
 
 int main(int argc, char** argv) {
   std::string rutaAjustes, rutaParrilla;
-  double velocidad = 1.0; int segundos = 0; bool hablarAvisos = true;
+  double velocidad = 1.0; int segundos = 0; bool hablarAvisos = true; std::string rutaEstado;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     if (a == "--ajustes" && i + 1 < argc) rutaAjustes = argv[++i];
@@ -103,8 +131,9 @@ int main(int argc, char** argv) {
     else if (a == "--velocidad" && i + 1 < argc) velocidad = std::atof(argv[++i]);
     else if (a == "--segundos" && i + 1 < argc) segundos = std::atoi(argv[++i]);
     else if (a == "--sin-avisos") hablarAvisos = false;
+    else if (a == "--estado" && i + 1 < argc) rutaEstado = argv[++i];
     else if (a == "--ayuda") {
-      std::printf("olp_nucleo [--ajustes ruta] [--parrilla ruta] [--velocidad N] [--segundos N] [--sin-avisos]\n");
+      std::printf("olp_nucleo [--ajustes ruta] [--parrilla ruta] [--estado ruta] [--velocidad N] [--segundos N] [--sin-avisos]\n");
       return 0;
     }
   }
@@ -122,6 +151,7 @@ int main(int argc, char** argv) {
   if (hablarAvisos) { }
 
   Pista principal, evento;
+  std::string pistaActual;
   size_t indiceLista = 0;
   float volumen = cfg.masterVol / 100.0f;
   std::vector<float> mezcla((size_t)kBloque * 2);
@@ -141,7 +171,7 @@ int main(int argc, char** argv) {
           std::string ruta = cfg.mainList[indiceLista % cfg.mainList.size()];
           indiceLista++;
           std::string err;
-          if (leerWav(ruta, principal, err)) { std::printf("%s  sonando: %s\n", ahoraTexto().c_str(), ruta.c_str()); break; }
+          if (leerWav(ruta, principal, err)) { pistaActual = ruta; std::printf("%s  sonando: %s\n", ahoraTexto().c_str(), ruta.c_str()); break; }
           std::printf("%s  no se pudo usar %s (%s)\n", ahoraTexto().c_str(), ruta.c_str(), err.c_str());
         }
       }
@@ -180,6 +210,15 @@ int main(int argc, char** argv) {
       }
     }
 
+    // Estado en archivo cada segundo, para operar por código.
+    if (!rutaEstado.empty() && bloques % 50 == 0) {
+      std::string pista = pistaActual;
+      double pos = principal.datos.empty() ? 0 : (double)principal.pos / 2.0 / kFrecuencia;
+      double dur = principal.datos.empty() ? 0 : (double)principal.datos.size() / 2.0 / kFrecuencia;
+      std::string prox;
+      for (const auto& r : reglas) if (r.hora >= ahoraHoraMinuto() && (prox.empty() || r.hora < prox)) prox = r.hora;
+      escribirEstado(rutaEstado, pista, pos, dur, pico, reglas.size(), prox, bloques, acumulado);
+    }
     // Estado cada 10 segundos.
     auto ahora = std::chrono::steady_clock::now();
     if (std::chrono::duration_cast<std::chrono::seconds>(ahora - ultimoEstado).count() >= 10) {
