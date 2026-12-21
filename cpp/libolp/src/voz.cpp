@@ -15,4 +15,27 @@ void hablar(HWND, const std::wstring& texto) {
   FreeLibrary(m);
 }
 }
+
+
+#else
+// Linux: el aviso sale por speech-dispatcher, que es el canal que usa Orca (el lector de Linux).
+// Sin lector configurado no se dice nada, igual que en Windows sin NVDA.
+#include <olp/voz.h>
+#include <cstdio>
+#include <cstdlib>
+#include <sys/wait.h>
+#include <unistd.h>
+namespace olp {
+static bool hayLector() {
+  // Orca corriendo, o speech-dispatcher disponible: es el equivalente de "NVDA está abierto".
+  if (system("pgrep -x orca >/dev/null 2>&1") == 0) return true;
+  return system("command -v spd-say >/dev/null 2>&1") == 0;
+}
+void hablar(const std::wstring& texto) {
+  if (texto.empty() || !hayLector()) return;
+  std::string t; for (wchar_t c : texto) t += (char)(c < 128 ? c : '?');
+  if (fork() == 0) { execlp("spd-say", "spd-say", "-w", "-m", "all", t.c_str(), (char*)nullptr); _exit(127); }
+  else waitpid(-1, nullptr, WNOHANG);
+}
+}
 #endif

@@ -10,4 +10,13 @@ bool setAccessibleName(HWND c, const wchar_t* nombre) {
   return SUCCEEDED(hr);
 }
 }
+
+
+#else
+// Linux: los nombres accesibles se exponen por AT-SPI, que todavía no está integrado.
+// Se devuelve false para que quien llame sepa que el nombre no quedó puesto.
+#include <olp/a11y.h>
+namespace olp {
+bool setAccessibleName(void* control, const char* nombre) { (void)control; (void)nombre; return false; }
+}
 #endif

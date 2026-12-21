@@ -1,13 +1,32 @@
 #include <olp/config.h>
-#include <windows.h>
-#include <shlobj.h>
 #include <fstream>
 #include <sstream>
+#include <cstdlib>
+#ifdef _WIN32
+#include <windows.h>
+#include <shlobj.h>
+#else
+#include <unistd.h>
+#include <sys/stat.h>
+#endif
 namespace olp {
+#ifdef _WIN32
 static std::string toUtf8(const std::wstring& w) { if (w.empty()) return ""; int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr, 0, nullptr, nullptr); std::string s(n, 0); WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), &s[0], n, nullptr, nullptr); return s; }
 std::wstring widen(const std::string& s) { if (s.empty()) return L""; int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0); std::wstring w(n, 0); MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), &w[0], n); return w; }
 std::string Config::dir() { wchar_t b[MAX_PATH]; if (SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, 0, b) != S_OK) return "."; return toUtf8(b) + "\\Ol Producciones Broadcast"; }
 std::string Config::path() { return dir() + "\\ajustes.json"; }
+#else
+std::wstring widen(const std::string& s) { std::wstring w; for (unsigned char c : s) w += (wchar_t)c; return w; }
+// Linux: la misma carpeta, en el sitio que corresponde ($XDG_CONFIG_HOME u home/.config).
+std::string Config::dir() {
+  const char* x = getenv("XDG_CONFIG_HOME");
+  std::string base = (x && *x) ? std::string(x) : (std::string(getenv("HOME") ? getenv("HOME") : ".") + "/.config");
+  std::string d = base + "/Ol Producciones Broadcast";
+  mkdir(d.c_str(), 0755);
+  return d;
+}
+std::string Config::path() { return dir() + "/ajustes.json"; }
+#endif
 static std::vector<std::string> strs(const Json& j) { std::vector<std::string> r; for (auto& x : j.a) r.push_back(x.str()); return r; }
 static Json jstrs(const std::vector<std::string>& v) { Json j; j.type = Json::Array; for (auto& s : v) { Json x; x.type = Json::String; x.s = s; j.a.push_back(x); } return j; }
 static Json jstr(const std::string& s) { Json x; x.type = Json::String; x.s = s; return x; }
@@ -48,5 +67,14 @@ Json Config::toJson() const {
   return j;
 }
 Config Config::load() { std::ifstream f(path(), std::ios::binary); if (!f) return Config(); std::stringstream ss; ss << f.rdbuf(); bool ok; Json j = Json::parse(ss.str(), &ok); if (!ok || j.type != Json::Object) return Config(); return fromJson(j); }
-bool Config::save() const { CreateDirectoryA(dir().c_str(), nullptr); std::string tmp = path() + ".nuevo"; { std::ofstream f(tmp, std::ios::binary); if (!f) return false; f << toJson().dump(); } return MoveFileExA(tmp.c_str(), path().c_str(), MOVEFILE_REPLACE_EXISTING) != 0; }
+bool Config::save() const {
+  dir();  // crea la carpeta si falta
+  std::string tmp = path() + ".nuevo";
+  { std::ofstream f(tmp, std::ios::binary); if (!f) return false; f << toJson().dump(); }
+#ifdef _WIN32
+  return MoveFileExA(tmp.c_str(), path().c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+#else
+  return std::rename(tmp.c_str(), path().c_str()) == 0;
+#endif
+}
 }
