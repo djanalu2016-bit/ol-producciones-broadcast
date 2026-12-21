@@ -48,3 +48,16 @@ Cómo se comprueba: provocar un error a propósito en el llenado de una sección
 Qué pasó: se agregó corrección de hora por NTP sin tocar el reloj de Windows. En C# el Planificador ya tenía una fuente de hora intercambiable, y los avisos horarios y las franjas de grabación usan la misma hora corregida.
 Qué hacer en el port: cualquier lugar que lea la hora del sistema para disparar un evento, un aviso o una franja de grabación tiene que leer la hora corregida. Un DateTime.Now nuevo en la lógica de programación es un defecto, no un detalle.
 Cómo se comprueba: poner una corrección grande a propósito y verificar que los eventos se disparan con la hora corregida y que el reloj de Windows no cambió.
+
+## 12. La salida de sonido no puede hacer caer el aire
+Qué pasó: el núcleo mezclaba pero no entregaba el audio a nadie. Al agregar la salida por ALSA (libasound cargada con dlopen, sin exigir encabezados al compilar), se decidió que si no hay placa, la placa está ocupada o la biblioteca no está instalada, el aire tiene que seguir corriendo y dejarlo anotado, nunca cortarse.
+Qué hacer en el port: la salida se abre una vez, se escribe bloque por bloque, y ante un error se reintenta dos veces; si igual falla, el aire sigue sin salida. El archivo de estado dice si hay salida y cuántos cuadros se entregaron.
+Cómo se comprueba: `--salida null` (dispositivo virtual de ALSA) tiene que entregar 44100 cuadros por segundo de aire; `--salida` con un nombre inventado tiene que avisar y seguir; con el plugin `file` de ALSA se comprueba que el PCM crudo que sale es exactamente la mezcla, con el pico que informa el estado.
+
+## 13. Formatos de audio: la duración tiene que dar igual que el original
+Qué pasó: se agregó lectura de WAV (16, 24 y 32 bits, entero y float), MP3 (minimp3) y OGG Vorbis (stb_vorbis), los dos decodificadores de dominio público incluidos en `third_party` para no depender de nada instalado.
+Qué aprender:
+- Los WAV de 24 bits suelen venir con formato extensible (0xFFFE) y el formato real está en los primeros bytes del GUID; sin eso se rechazan por error.
+- El MP3 trae un silencio del codificador al principio y otro al final. Hay que saltear el primer marco si es solo la etiqueta (Xing/Info) y recortar retardo y relleno de la etiqueta de LAME/Lavc; sin eso cada tema arranca con unos 100 ms de silencio y queda un hueco entre temas.
+- Queda una diferencia de unos 24 ms de corrimiento con respecto a ffmpeg en el MP3: la duración final da exacta, el contenido está completo, y no se nota al aire. Anotado, no resuelto.
+Cómo se comprueba: `--probar-archivo <ruta>` informa formato, frecuencia y canales originales, duración y pico; `--volcar <ruta.raw>` deja el PCM decodificado para comparar contra el original. Los archivos a 44100 tienen que dar correlación 1.0 sin corrimiento; los de 48000 pasan por el remuestreo cúbico y también dan 1.0; el OGG da 0.999994.
