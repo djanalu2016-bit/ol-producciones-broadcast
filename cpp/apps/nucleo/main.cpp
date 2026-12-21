@@ -6,6 +6,7 @@
 #include <olp/config.h>
 #include <olp/json.h>
 #include <olp/audio_engine.h>
+#include <olp/salida.h>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -101,7 +102,8 @@ int diaDeHoy() { std::tm m; horaLocal(m); return ((m.tm_wday + 6) % 7); }  // 0 
 
 // Estado en un archivo JSON, para poder operar el aire por código desde afuera.
 void escribirEstado(const std::string& ruta, const std::string& pista, double pos, double dur,
-                    float pico, size_t eventos, const std::string& proximo, long bloques, double aire) {
+                    float pico, size_t eventos, const std::string& proximo, long bloques, double aire,
+                    const std::string& salida, long cuadrosSalida) {
   olp::Json j; j.type = olp::Json::Object;
   auto str = [](const std::string& v) { olp::Json x; x.type = olp::Json::String; x.s = v; return x; };
   auto num = [](double v) { olp::Json x; x.type = olp::Json::Number; x.n = v; return x; };
@@ -114,6 +116,8 @@ void escribirEstado(const std::string& ruta, const std::string& pista, double po
   j.o["proximo_evento"] = str(proximo);
   j.o["bloques"] = num((double)bloques);
   j.o["aire_seg"] = num(aire);
+  j.o["salida"] = str(salida);
+  j.o["salida_cuadros"] = num((double)cuadrosSalida);
   std::string tmp = ruta + ".nuevo";
   { std::ofstream f(tmp, std::ios::binary); if (!f) return; f << j.dump(); }
   std::rename(tmp.c_str(), ruta.c_str());
@@ -124,6 +128,8 @@ void escribirEstado(const std::string& ruta, const std::string& pista, double po
 int main(int argc, char** argv) {
   std::string rutaAjustes, rutaParrilla;
   double velocidad = 1.0; int segundos = 0; bool hablarAvisos = true; std::string rutaEstado;
+  std::string dispositivoSalida = "default";
+  bool sinSalida = false;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     if (a == "--ajustes" && i + 1 < argc) rutaAjustes = argv[++i];
@@ -132,8 +138,10 @@ int main(int argc, char** argv) {
     else if (a == "--segundos" && i + 1 < argc) segundos = std::atoi(argv[++i]);
     else if (a == "--sin-avisos") hablarAvisos = false;
     else if (a == "--estado" && i + 1 < argc) rutaEstado = argv[++i];
+    else if (a == "--salida" && i + 1 < argc) dispositivoSalida = argv[++i];
+    else if (a == "--sin-salida") sinSalida = true;
     else if (a == "--ayuda") {
-      std::printf("olp_nucleo [--ajustes ruta] [--parrilla ruta] [--estado ruta] [--velocidad N] [--segundos N] [--sin-avisos]\n");
+      std::printf("olp_nucleo [--ajustes ruta] [--parrilla ruta] [--estado ruta] [--salida dispositivo] [--sin-salida] [--velocidad N] [--segundos N] [--sin-avisos]\n");
       return 0;
     }
   }
@@ -149,6 +157,16 @@ int main(int argc, char** argv) {
   std::printf("%s núcleo de aire iniciado. Lista principal: %d pistas. Planificador: %d eventos. %s\n",
               ahoraTexto().c_str(), (int)cfg.mainList.size(), (int)reglas.size(), aviso.c_str());
   if (hablarAvisos) { }
+
+  olp::Salida salida;
+  if (!sinSalida) {
+    std::string errSalida;
+    if (salida.abrir(dispositivoSalida, 2, kFrecuencia, errSalida)) {
+      std::printf("%s  salida de sonido: %s\n", ahoraTexto().c_str(), salida.dispositivo().c_str());
+    } else {
+      std::printf("%s  sin salida de sonido (%s). El aire sigue corriendo igual.\n", ahoraTexto().c_str(), errSalida.c_str());
+    }
+  }
 
   Pista principal, evento;
   std::string pistaActual;
@@ -193,6 +211,7 @@ int main(int argc, char** argv) {
     for (auto& v : mezcla) { v *= volumen; if (v > 1.0f) v = 1.0f; else if (v < -1.0f) v = -1.0f; }
     bloques++;
     float pico = olp::picoDbfs(mezcla.data(), (int)mezcla.size());
+    if (salida.activa()) salida.escribir(mezcla.data(), kBloque);
 
     // Planificador: una revisión por minuto, con los días de la semana.
     std::string minuto = ahoraHoraMinuto();
@@ -217,7 +236,8 @@ int main(int argc, char** argv) {
       double dur = principal.datos.empty() ? 0 : (double)principal.datos.size() / 2.0 / kFrecuencia;
       std::string prox;
       for (const auto& r : reglas) if (r.hora >= ahoraHoraMinuto() && (prox.empty() || r.hora < prox)) prox = r.hora;
-      escribirEstado(rutaEstado, pista, pos, dur, pico, reglas.size(), prox, bloques, acumulado);
+      escribirEstado(rutaEstado, pista, pos, dur, pico, reglas.size(), prox, bloques, acumulado,
+                     salida.activa() ? salida.dispositivo() : std::string(), salida.cuadrosEscritos());
     }
     // Estado cada 10 segundos.
     auto ahora = std::chrono::steady_clock::now();
