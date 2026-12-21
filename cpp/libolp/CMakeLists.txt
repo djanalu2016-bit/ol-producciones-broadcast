@@ -1,4 +1,4 @@
-set(OLP_FUENTES src/json.cpp src/config.cpp src/audio_engine.cpp src/updater.cpp src/a11y.cpp src/http.cpp src/voz.cpp)
+set(OLP_FUENTES src/json.cpp src/config.cpp src/audio_engine.cpp src/updater.cpp src/a11y.cpp src/http.cpp src/voz.cpp src/salida.cpp)
 add_library(olp STATIC ${OLP_FUENTES})
 target_include_directories(olp PUBLIC include)
 if(WIN32)
@@ -7,5 +7,5 @@ if(WIN32)
 else()
   # Linux: sin bibliotecas externas. El sonido y la accesibilidad se agregan en la capa de plataforma.
   find_package(Threads REQUIRED)
-  target_link_libraries(olp PUBLIC Threads::Threads)
+  target_link_libraries(olp PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 endif()
