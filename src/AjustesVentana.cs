@@ -1150,7 +1150,7 @@ namespace OLProducciones.Broadcast
                 Action fill = () => { int s = lb.SelectedIndex; lb.Items.Clear(); foreach (var r in rules) { var x = r.Split('|'); lb.Items.Add("Carpeta " + x[0] + ": entrada " + x[1] + " s, salida " + x[2] + " s, solapamiento " + x[3] + " s"); } if (lb.Items.Count > 0) lb.SelectedIndex = Math.Max(0, Math.Min(s, lb.Items.Count - 1)); };
                 Action save = () => S("fundCarp", string.Join("\n", rules));
                 var nombre = new TextBox { Left = 12, Top = 300, Width = 300, AccessibleName = "Nombre de la carpeta" };
-                var nf = new NumericUpDown { Left = 330, Top = 300, Width = 80, Maximum = 20, DecimalPlaces = 1, Increment = 0.5m, AccessibleName = "Fundido de entrada, segundos" };
+                var nf = new NumericUpDown { Left = 330, Top = 300, Width = 80, Maximum = 20, DecimalPlaces = 1, Increment = 0.5m, Value = 1.5m, AccessibleName = "Fundido de entrada, segundos" };
                 var no = new NumericUpDown { Left = 420, Top = 300, Width = 80, Maximum = 20, DecimalPlaces = 1, Increment = 0.5m, Value = 3, AccessibleName = "Fundido de salida, segundos" };
                 var so = new NumericUpDown { Left = 510, Top = 300, Width = 80, Maximum = 20, DecimalPlaces = 1, Increment = 0.5m, Value = 3, AccessibleName = "Solapamiento, segundos" };
                 var add = new Button { Text = "&Añadir carpeta", Left = 12, Top = 350, Width = 150, Height = 40, AccessibleName = "Añadir carpeta" };

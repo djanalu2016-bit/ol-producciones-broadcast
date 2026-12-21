@@ -25,7 +25,7 @@ namespace OLProducciones.Broadcast
     public class EncoderCfg
     {
         public string Id = Guid.NewGuid().ToString("N"), Nombre = "Nuevo Encoder", Tipo = "Servidor integrado", Estilo = "Icecast", Host = "", Monte = "/live", Usuario = "source", ClaveProt = "", Canales = "Estéreo", Genero = "Variado", Url = "https://olproducciones.com";
-        public string ShoutVer = "1"; public int Puerto = 8000, Kbps = 128, Max = 100; public bool Auto, Dsp = true, Meta = true, ExigirAuth, Publico = true, Ssl;
+        public string ShoutVer = "1"; public int Puerto = 8000, Kbps = 320, Max = 100; public bool Auto, Dsp = true, Meta = true, ExigirAuth, Publico = true, Ssl;
         public int Vol = 100; public bool Agc; // volumen y AGC propios de esta emisora; el AGC viene apagado
         public List<string> Usuarios = new List<string>(); public string CertRuta = "", CertClaveProt = "";
     }
@@ -39,11 +39,11 @@ namespace OLProducciones.Broadcast
         public bool[] OutOn; public bool[] OutMute = new bool[] { false, false, false, false };
         public int MasterVol = 100;
         public string MicDev = "(Ninguno)"; public int MicGain = 100; public bool DuckMic = true, DuckJingle = true; public int DuckPct = 25;
-        public int MainVol = 100, AuxVol = 100, JingleVol = 100; public double MainFi = 2, MainFo = 3, AuxFi = 1, AuxFo = 2;
+        public int MainVol = 100, AuxVol = 100, JingleVol = 100; public double MainFi = 1.5, MainFo = 3, AuxFi = 1, AuxFo = 2;
         public bool MainRepeat = true, AuxRepeat;
-        public string RecFolder = ""; public bool RecMp3 = true; public string RecFmt = ""; public int RecKbps = 128, RecSplit = 0; public bool RecSinProc = true, EmiSinProc = true;
+        public string RecFolder = ""; public bool RecMp3 = true; public string RecFmt = ""; public int RecKbps = 320, RecSplit = 0; public bool RecSinProc = true, EmiSinProc = true;
         public string StKind = "Icecast", StHost = "", StMount = "/stream", StUser = "source", StPassProt = "", StName = "Ol Producciones", StGenre = "Variado", StUrl = "https://olproducciones.com";
-        public int StPort = 8000, StKbps = 128; public bool StSsl, StAuto;
+        public int StPort = 8000, StKbps = 192; public bool StSsl, StAuto;
         public List<string> Fuentes = new List<string>(), Tonos = new List<string>();
         public bool VoiceDuck; public int VoiceDb = -35;
         public List<string> Pisadores = new List<string>();
