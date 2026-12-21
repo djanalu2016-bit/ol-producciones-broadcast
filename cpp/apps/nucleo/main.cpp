@@ -7,6 +7,7 @@
 #include <olp/json.h>
 #include <olp/audio_engine.h>
 #include <olp/salida.h>
+#include <olp/decodificador.h>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -31,31 +32,11 @@ struct Pista {
   bool fin() const { return pos >= datos.size(); }
 };
 
-// WAV PCM 16 bits. Acepta 44100 Hz estéreo o mono (el mono se duplica). Otra cosa se rechaza con motivo.
+// Carga cualquier formato que entienda el motor (WAV, MP3, OGG) ya convertido a estéreo 44100.
 bool leerWav(const std::string& ruta, Pista& p, std::string& error) {
-  std::ifstream f(ruta, std::ios::binary);
-  if (!f) { error = "no se pudo abrir"; return false; }
-  char cab[44]; f.read(cab, 44);
-  if (f.gcount() < 44 || std::memcmp(cab, "RIFF", 4) != 0 || std::memcmp(cab + 8, "WAVE", 4) != 0) { error = "no es WAV"; return false; }
-  auto u16 = [&](int o) { return (int)(unsigned char)cab[o] | ((int)(unsigned char)cab[o + 1] << 8); };
-  auto u32 = [&](int o) { return (unsigned)u16(o) | ((unsigned)u16(o + 2) << 16); };
-  int canales = u16(22), bits = u16(34);
-  unsigned hz = u32(24);
-  if (bits != 16) { error = "solo PCM de 16 bits"; return false; }
-  if ((int)hz != kFrecuencia) { error = "solo 44100 Hz"; return false; }
-  if (canales != 1 && canales != 2) { error = "solo mono o estéreo"; return false; }
-  unsigned datosBytes = u32(40);
-  std::vector<char> crudo(datosBytes);
-  f.read(crudo.data(), datosBytes);
-  size_t leidos = (size_t)f.gcount();
-  int marcos = (int)(leidos / (2 * canales));
-  p.datos.resize((size_t)marcos * 2);
-  const short* s = (const short*)crudo.data();
-  for (int i = 0; i < marcos; i++) {
-    float l = s[i * canales] / 32768.0f;
-    float r = canales == 2 ? s[i * canales + 1] / 32768.0f : l;
-    p.datos[i * 2] = l; p.datos[i * 2 + 1] = r;
-  }
+  std::vector<float> datos;
+  if (!olp::cargarAudio(ruta, datos, error)) return false;
+  p.datos = std::move(datos);
   p.pos = 0;
   return true;
 }
@@ -129,6 +110,8 @@ int main(int argc, char** argv) {
   std::string rutaAjustes, rutaParrilla;
   double velocidad = 1.0; int segundos = 0; bool hablarAvisos = true; std::string rutaEstado;
   std::string dispositivoSalida = "default";
+  std::string rutaProbar;
+  std::string rutaVolcar;
   bool sinSalida = false;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
@@ -140,10 +123,38 @@ int main(int argc, char** argv) {
     else if (a == "--estado" && i + 1 < argc) rutaEstado = argv[++i];
     else if (a == "--salida" && i + 1 < argc) dispositivoSalida = argv[++i];
     else if (a == "--sin-salida") sinSalida = true;
+    else if (a == "--probar-archivo" && i + 1 < argc) rutaProbar = argv[++i];
+    else if (a == "--volcar" && i + 1 < argc) rutaVolcar = argv[++i];
     else if (a == "--ayuda") {
       std::printf("olp_nucleo [--ajustes ruta] [--parrilla ruta] [--estado ruta] [--salida dispositivo] [--sin-salida] [--velocidad N] [--segundos N] [--sin-avisos]\n");
       return 0;
     }
+  }
+  if (!rutaProbar.empty()) {
+    // Prueba de lectura: informa qué se leyó de un archivo, sin abrir el aire.
+    std::vector<float> datos;
+    std::string error, clase;
+    int hz = 0, canales = 0;
+    if (!olp::cargarAudio(rutaProbar, datos, error, &clase, &hz, &canales)) {
+      std::printf("no se pudo leer %s: %s\n", rutaProbar.c_str(), error.c_str());
+      return 1;
+    }
+    double segundos = (double)(datos.size() / 2) / (double)olp::kFrecuenciaAire;
+    std::printf("archivo: %s\nformato: %s\noriginal: %d Hz, %d canales\nmuestras estéreo 44100: %zu (%.3f segundos)\npico: %.2f dBFS\n",
+                rutaProbar.c_str(), clase.c_str(), hz, canales, datos.size() / 2, segundos,
+                olp::picoDbfs(datos.data(), (int)datos.size()));
+    if (!rutaVolcar.empty()) {
+      // Copia cruda de lo decodificado, para comparar contra el original en las pruebas.
+      std::ofstream f(rutaVolcar, std::ios::binary);
+      if (!f) { std::printf("no se pudo escribir %s\n", rutaVolcar.c_str()); return 1; }
+      for (float v : datos) {
+        float x = v > 1.0f ? 1.0f : (v < -1.0f ? -1.0f : v);
+        short s16 = (short)(x >= 0 ? x * 32767.0f + 0.5f : x * 32767.0f - 0.5f);
+        f.write((const char*)&s16, 2);
+      }
+      std::printf("copia cruda: %s\n", rutaVolcar.c_str());
+    }
+    return 0;
   }
   olp::Config cfg = olp::Config::load();
   if (!rutaAjustes.empty()) {
