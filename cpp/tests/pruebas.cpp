@@ -3,10 +3,16 @@
 #include <olp/json.h>
 #include <olp/updater.h>
 #include <cmath>
+#ifdef _WIN32
 #include <windows.h>
+#endif
 static int fallos = 0;
 #define VERIF(c) do { if (!(c)) { fallos++; } } while (0)
+#ifdef _WIN32
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
+#else
+int main() {
+#endif
   VERIF(olp::compareVersions("1.0.10", "1.0.9") > 0);
   VERIF(olp::compareVersions("1.0.9", "1.0.9") == 0);
   VERIF(olp::compareVersions("1.0.8", "1.1.0") < 0);
