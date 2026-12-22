@@ -61,3 +61,11 @@ Qué aprender:
 - El MP3 trae un silencio del codificador al principio y otro al final. Hay que saltear el primer marco si es solo la etiqueta (Xing/Info) y recortar retardo y relleno de la etiqueta de LAME/Lavc; sin eso cada tema arranca con unos 100 ms de silencio y queda un hueco entre temas.
 - Queda una diferencia de unos 24 ms de corrimiento con respecto a ffmpeg en el MP3: la duración final da exacta, el contenido está completo, y no se nota al aire. Anotado, no resuelto.
 Cómo se comprueba: `--probar-archivo <ruta>` informa formato, frecuencia y canales originales, duración y pico; `--volcar <ruta.raw>` deja el PCM decodificado para comparar contra el original. Los archivos a 44100 tienen que dar correlación 1.0 sin corrimiento; los de 48000 pasan por el remuestreo cúbico y también dan 1.0; el OGG da 0.999994.
+
+## 14. Codificador MP3: cargado en tiempo de ejecución y sin etiquetas al aire
+Qué pasó: se agregó el codificador MP3 usando libmp3lame cargada con dlopen, igual que la salida de sonido: si la biblioteca no está, el aire sigue y lo avisa, no se cae. La versión de C# usa NAudio.Lame; el port no arrastra el paquete, usa la biblioteca del sistema si está.
+Qué aprender:
+- Al aire no van etiquetas ID3: se apaga la escritura automática. Las etiquetas quedan para los archivos de grabación, si algún día se piden.
+- Calidad 2 de LAME, joint stereo, que es el mismo criterio que la versión de C#.
+- La grabación en MP3 arranca con el retardo del codificador (unos 87 ms en 6 segundos), porque todavía no se escribe la etiqueta que le dice al reproductor cuánto recortar. La duración queda bien y no se nota, pero está anotado: si Ana graba y edita, conviene escribir esa etiqueta.
+Cómo se comprueba: `--grabar-mp3 archivo --kbps 320` graba el aire tal como sale; después se lee con `--probar-archivo` y la duración y el pico tienen que coincidir con lo que informó el estado del aire.
