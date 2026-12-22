@@ -8,6 +8,7 @@
 #include <olp/audio_engine.h>
 #include <olp/salida.h>
 #include <olp/decodificador.h>
+#include <olp/codificador.h>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -112,6 +113,8 @@ int main(int argc, char** argv) {
   std::string dispositivoSalida = "default";
   std::string rutaProbar;
   std::string rutaVolcar;
+  std::string rutaGrabacion;
+  int kbpsGrabacion = 320;
   bool sinSalida = false;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
@@ -125,8 +128,12 @@ int main(int argc, char** argv) {
     else if (a == "--sin-salida") sinSalida = true;
     else if (a == "--probar-archivo" && i + 1 < argc) rutaProbar = argv[++i];
     else if (a == "--volcar" && i + 1 < argc) rutaVolcar = argv[++i];
+    else if (a == "--grabar-mp3" && i + 1 < argc) rutaGrabacion = argv[++i];
+    else if (a == "--kbps" && i + 1 < argc) kbpsGrabacion = std::atoi(argv[++i]);
     else if (a == "--ayuda") {
-      std::printf("olp_nucleo [--ajustes ruta] [--parrilla ruta] [--estado ruta] [--salida dispositivo] [--sin-salida] [--velocidad N] [--segundos N] [--sin-avisos]\n");
+      std::printf("olp_nucleo [--ajustes ruta] [--parrilla ruta] [--estado ruta] [--salida dispositivo] [--sin-salida]\n"
+                  "           [--grabar-mp3 ruta] [--kbps N] [--velocidad N] [--segundos N] [--sin-avisos]\n"
+                  "           [--probar-archivo ruta] [--volcar ruta.raw]\n");
       return 0;
     }
   }
@@ -179,6 +186,21 @@ int main(int argc, char** argv) {
     }
   }
 
+  olp::CodificadorMp3 grabador;
+  std::ofstream archivoGrabacion;
+  if (!rutaGrabacion.empty()) {
+    archivoGrabacion.open(rutaGrabacion, std::ios::binary | std::ios::trunc);
+    std::string errGrab;
+    if (!archivoGrabacion) {
+      std::printf("%s  no se pudo crear el archivo de grabación %s\n", ahoraTexto().c_str(), rutaGrabacion.c_str());
+    } else if (!grabador.abrir(kFrecuencia, kbpsGrabacion, false, errGrab)) {
+      std::printf("%s  sin grabación (%s)\n", ahoraTexto().c_str(), errGrab.c_str());
+    } else {
+      grabador.alSalir([&archivoGrabacion](const unsigned char* d, int n) { archivoGrabacion.write((const char*)d, n); });
+      std::printf("%s  grabando en MP3: %s (%d kbps)\n", ahoraTexto().c_str(), rutaGrabacion.c_str(), kbpsGrabacion);
+    }
+  }
+
   Pista principal, evento;
   std::string pistaActual;
   size_t indiceLista = 0;
@@ -223,6 +245,7 @@ int main(int argc, char** argv) {
     bloques++;
     float pico = olp::picoDbfs(mezcla.data(), (int)mezcla.size());
     if (salida.activa()) salida.escribir(mezcla.data(), kBloque);
+    if (grabador.abierto()) grabador.escribir(mezcla.data(), kBloque);
 
     // Planificador: una revisión por minuto, con los días de la semana.
     std::string minuto = ahoraHoraMinuto();
@@ -261,6 +284,12 @@ int main(int argc, char** argv) {
     acumulado += 0.020;
     auto siguiente = arranque + std::chrono::microseconds((long long)(acumulado * 1e6 / (velocidad <= 0 ? 1.0 : velocidad)));
     std::this_thread::sleep_until(siguiente);
+  }
+  if (grabador.abierto()) {
+    grabador.terminar();
+    grabador.cerrar();
+    archivoGrabacion.close();
+    std::printf("%s  grabación terminada: %ld bytes\n", ahoraTexto().c_str(), grabador.bytesCodificados());
   }
   std::printf("%s  fin: %ld bloques procesados, %.1f segundos de aire\n", ahoraTexto().c_str(), bloques, acumulado);
   return 0;
