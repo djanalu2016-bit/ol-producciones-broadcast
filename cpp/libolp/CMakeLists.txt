@@ -1,4 +1,4 @@
-set(OLP_FUENTES src/json.cpp src/config.cpp src/audio_engine.cpp src/updater.cpp src/a11y.cpp src/http.cpp src/voz.cpp src/salida.cpp src/decodificador.cpp
+set(OLP_FUENTES src/json.cpp src/config.cpp src/audio_engine.cpp src/updater.cpp src/a11y.cpp src/http.cpp src/voz.cpp src/salida.cpp src/decodificador.cpp src/codificador.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/minimp3_wrapper.c
     ${CMAKE_CURRENT_SOURCE_DIR}/../third_party/stb_vorbis_wrapper.c)
 add_library(olp STATIC ${OLP_FUENTES})
