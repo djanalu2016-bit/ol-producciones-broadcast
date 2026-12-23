@@ -126,6 +126,7 @@ int main(int argc, char** argv) {
   std::string rutaVolcar;
   std::string rutaGrabacion;
   int kbpsGrabacion = 320;
+  int monitorPct = 100;  // volumen del monitor: lo que se escucha en el estudio, no lo que sale al aire
   std::string destinoEmision, claveEmision = "source", usuarioEmision = "source";
   std::string protocoloEmision = "icecast", montajeEmision = "/stream", nombreEmision;
   bool sinSalida = false;
@@ -149,9 +150,11 @@ int main(int argc, char** argv) {
     else if (a == "--protocolo" && i + 1 < argc) protocoloEmision = argv[++i];
     else if (a == "--montaje" && i + 1 < argc) montajeEmision = argv[++i];
     else if (a == "--nombre" && i + 1 < argc) nombreEmision = argv[++i];
+    else if (a == "--monitor" && i + 1 < argc) monitorPct = std::atoi(argv[++i]);
     else if (a == "--ayuda") {
       std::printf("olp_nucleo [--ajustes ruta] [--parrilla ruta] [--estado ruta] [--salida dispositivo] [--sin-salida]\n"
                   "           [--grabar-mp3 ruta] [--kbps N] [--velocidad N] [--segundos N] [--sin-avisos]\n"
+                  "           [--monitor N]\n"
                   "           [--emitir host:puerto --clave CLAVE [--usuario U] [--protocolo icecast|shoutcast]\n"
                   "            [--montaje /stream] [--nombre TEXTO]]\n"
                   "           [--probar-archivo ruta] [--volcar ruta.raw]\n");
@@ -280,7 +283,9 @@ int main(int argc, char** argv) {
   lista.poner(cfg.mainList);
   lista.repeticion(olp::Repeticion::Toda);  // al aire la lista da vueltas sin parar
   bool listaArrancada = false;
+  // El volumen general de los ajustes es el del monitor (lo que se escucha), no el del aire.
   float volumen = cfg.masterVol / 100.0f;
+  (void)volumen;
   std::vector<float> mezcla((size_t)kBloque * 2);
   auto ultimoEstado = std::chrono::steady_clock::now();
   std::string ultimoMinuto;
@@ -330,17 +335,27 @@ int main(int argc, char** argv) {
     }
     // Pasar por la cadena de aire: mezcla + sonoridad + limitador.
     std::vector<olp::FuenteDeAire> fuentes;
-    // El volumen general entra antes de la cadena: así la sonoridad del programa se cumple igual,
-    // que es lo que pide el estándar. Con la cadena encendida el volumen no cambia el volumen
-    // final; cambia cuánto trabaja la cadena.
-    const float gananciaDb = volumen > 0.0f ? (float)(20.0 * std::log10((double)volumen)) : -120.0f;
-    if (hayPrincipal) fuentes.push_back({fuentePrincipal.data(), gananciaDb, true, false});
-    if (hayEvento) fuentes.push_back({fuenteEvento.data(), gananciaDb, true, false});
+    if (hayPrincipal) fuentes.push_back({fuentePrincipal.data(), 0.0f, true, false});
+    if (hayEvento) fuentes.push_back({fuenteEvento.data(), 0.0f, true, false});
     cadena.procesar(fuentes, mezcla.data(), (size_t)kBloque, 2);
+    // Lo que sale al aire (emisión y grabación) es la salida de la cadena, tal cual: el estándar se
+    // cumple siempre. El monitor es aparte: es lo que se escucha en el estudio y no toca el aire.
+    const float gananciaMonitor = monitorPct > 0 ? (float)monitorPct / 100.0f : 0.0f;
     bloques++;
     float pico = olp::picoDbfs(mezcla.data(), (int)mezcla.size());
     const olp::EstadoDeAire estadoAire = cadena.estado();
-    if (salida.activa()) salida.escribir(mezcla.data(), kBloque);
+    if (salida.activa()) {
+      if (gananciaMonitor == 1.0f) {
+        salida.escribir(mezcla.data(), kBloque);
+      } else {
+        std::vector<float> monitor(mezcla.size());
+        for (size_t i = 0; i < mezcla.size(); i++) {
+          float v = mezcla[i] * gananciaMonitor;
+          monitor[i] = v > 1.0f ? 1.0f : (v < -1.0f ? -1.0f : v);
+        }
+        salida.escribir(monitor.data(), kBloque);
+      }
+    }
     if (grabador.abierto()) grabador.escribir(mezcla.data(), kBloque);
     if (codificadorEmision.abierto()) {
       codificadorEmision.escribir(mezcla.data(), kBloque);
