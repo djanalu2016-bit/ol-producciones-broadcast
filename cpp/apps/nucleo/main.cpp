@@ -11,6 +11,7 @@
 #include <olp/codificador.h>
 #include <olp/emision.h>
 #include <olp/lista.h>
+#include <olp/aire.h>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -88,7 +89,8 @@ int diaDeHoy() { std::tm m; horaLocal(m); return ((m.tm_wday + 6) % 7); }  // 0 
 void escribirEstado(const std::string& ruta, const std::string& pista, double pos, double dur,
                     float pico, size_t eventos, const std::string& proximo, long bloques, double aire,
                     const std::string& salida, long cuadrosSalida,
-                    const std::string& emision, long bytesEmision) {
+                    const std::string& emision, long bytesEmision,
+                    float lufs, float picoRealDbtp, float gananciaAjusteDb, float reduccionLimitadorDb) {
   olp::Json j; j.type = olp::Json::Object;
   auto str = [](const std::string& v) { olp::Json x; x.type = olp::Json::String; x.s = v; return x; };
   auto num = [](double v) { olp::Json x; x.type = olp::Json::Number; x.n = v; return x; };
@@ -105,6 +107,10 @@ void escribirEstado(const std::string& ruta, const std::string& pista, double po
   j.o["salida_cuadros"] = num((double)cuadrosSalida);
   j.o["emision"] = str(emision);
   j.o["emision_bytes"] = num((double)bytesEmision);
+  j.o["lufs"] = num((double)lufs);
+  j.o["pico_real_dbtp"] = num((double)picoRealDbtp);
+  j.o["ajuste_sonoridad_db"] = num((double)gananciaAjusteDb);
+  j.o["limitador_db"] = num((double)reduccionLimitadorDb);
   std::string tmp = ruta + ".nuevo";
   { std::ofstream f(tmp, std::ios::binary); if (!f) return; f << j.dump(); }
   std::rename(tmp.c_str(), ruta.c_str());
@@ -255,6 +261,17 @@ int main(int argc, char** argv) {
     }
   }
 
+  // Cadena de aire: mezcla, sonoridad del programa (-14 LUFS) y un solo limitador con techo de
+  // pico real (-1,5 dBTP). Sin control automático por fuente: el ajuste es del programa entero,
+  // lento y con rango acotado. Es el estándar de Ana, tal cual.
+  olp::CadenaDeAire cadena(kFrecuencia);
+  olp::AjustesDeAire ajustesAire;
+  ajustesAire.objetivoLufs = -14.0f;
+  ajustesAire.techoDbtp = -1.5f;
+  ajustesAire.ajusteDeSonoridad = true;
+  cadena.ajustes(ajustesAire);
+  std::vector<float> fuentePrincipal((size_t)kBloque * 2), fuenteEvento((size_t)kBloque * 2);
+
   Pista principal, evento;
   std::string pistaActual;
   // La lista de reproducción es el mismo módulo que usa el motor del panel: así el orden, la
@@ -293,23 +310,36 @@ int main(int argc, char** argv) {
         }
       }
     }
-    // Mezclar el bloque.
-    std::fill(mezcla.begin(), mezcla.end(), 0.0f);
+    // Armar el bloque de cada fuente (lo que quede de la pista y del evento).
+    std::fill(fuentePrincipal.begin(), fuentePrincipal.end(), 0.0f);
+    std::fill(fuenteEvento.begin(), fuenteEvento.end(), 0.0f);
+    bool hayPrincipal = false, hayEvento = false;
     if (principal.cargada() && !principal.fin()) {
       size_t quedan = principal.datos.size() - principal.pos;
-      size_t n = quedan < mezcla.size() ? quedan : mezcla.size();
-      for (size_t i = 0; i < n; i++) mezcla[i] += principal.datos[principal.pos + i];
+      size_t n = quedan < fuentePrincipal.size() ? quedan : fuentePrincipal.size();
+      for (size_t i = 0; i < n; i++) fuentePrincipal[i] = principal.datos[principal.pos + i];
       principal.pos += n;
+      hayPrincipal = true;
     }
     if (evento.cargada() && !evento.fin()) {
       size_t quedan = evento.datos.size() - evento.pos;
-      size_t n = quedan < mezcla.size() ? quedan : mezcla.size();
-      for (size_t i = 0; i < n; i++) mezcla[i] += evento.datos[evento.pos + i];
+      size_t n = quedan < fuenteEvento.size() ? quedan : fuenteEvento.size();
+      for (size_t i = 0; i < n; i++) fuenteEvento[i] = evento.datos[evento.pos + i];
       evento.pos += n;
+      hayEvento = true;
     }
-    for (auto& v : mezcla) { v *= volumen; if (v > 1.0f) v = 1.0f; else if (v < -1.0f) v = -1.0f; }
+    // Pasar por la cadena de aire: mezcla + sonoridad + limitador.
+    std::vector<olp::FuenteDeAire> fuentes;
+    // El volumen general entra antes de la cadena: así la sonoridad del programa se cumple igual,
+    // que es lo que pide el estándar. Con la cadena encendida el volumen no cambia el volumen
+    // final; cambia cuánto trabaja la cadena.
+    const float gananciaDb = volumen > 0.0f ? (float)(20.0 * std::log10((double)volumen)) : -120.0f;
+    if (hayPrincipal) fuentes.push_back({fuentePrincipal.data(), gananciaDb, true, false});
+    if (hayEvento) fuentes.push_back({fuenteEvento.data(), gananciaDb, true, false});
+    cadena.procesar(fuentes, mezcla.data(), (size_t)kBloque, 2);
     bloques++;
     float pico = olp::picoDbfs(mezcla.data(), (int)mezcla.size());
+    const olp::EstadoDeAire estadoAire = cadena.estado();
     if (salida.activa()) salida.escribir(mezcla.data(), kBloque);
     if (grabador.abierto()) grabador.escribir(mezcla.data(), kBloque);
     if (codificadorEmision.abierto()) {
@@ -354,7 +384,9 @@ int main(int argc, char** argv) {
       for (const auto& r : reglas) if (r.hora >= ahoraHoraMinuto() && (prox.empty() || r.hora < prox)) prox = r.hora;
       escribirEstado(rutaEstado, pista, pos, dur, pico, reglas.size(), prox, bloques, acumulado,
                      salida.activa() ? salida.dispositivo() : std::string(), salida.cuadrosEscritos(),
-                     estadoEmision, conexionEmision.bytesEnviados());
+                     estadoEmision, conexionEmision.bytesEnviados(),
+                     estadoAire.sonoridad.integradaLufs, estadoAire.sonoridad.picoRealDbtp,
+                     estadoAire.gananciaAjusteDb, estadoAire.reduccionLimitadorDb);
     }
     // Estado cada 10 segundos.
     auto ahora = std::chrono::steady_clock::now();
