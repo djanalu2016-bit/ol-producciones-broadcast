@@ -69,3 +69,12 @@ Qué aprender:
 - Calidad 2 de LAME, joint stereo, que es el mismo criterio que la versión de C#.
 - La grabación en MP3 arranca con el retardo del codificador (unos 87 ms en 6 segundos), porque todavía no se escribe la etiqueta que le dice al reproductor cuánto recortar. La duración queda bien y no se nota, pero está anotado: si Ana graba y edita, conviene escribir esa etiqueta.
 Cómo se comprueba: `--grabar-mp3 archivo --kbps 320` graba el aire tal como sale; después se lee con `--probar-archivo` y la duración y el pico tienen que coincidir con lo que informó el estado del aire.
+
+## 15. Emisión al servidor: el aire no se corta si el servidor no contesta
+Qué pasó: se agregó la emisión a Icecast 2 y Shoutcast 1. La lógica del pedido y de la respuesta quedó separada de la red (armar el pedido, leer qué contestó el servidor, estado y espera entre reintentos), y la conexión real va en `ConexionEmision`. Es la misma lógica que usa el motor compartido (libcomun), así no hay dos maneras distintas de emitir.
+Qué aprender:
+- Icecast 2 se pide con `PUT /montaje`, autenticación básica, `ice-public`, `ice-bitrate` y `Expect: 100-continue`. Shoutcast 1 con `SOURCE / HTTP/1.0` y las cabeceras `icy-*`.
+- Un 401 o 403 es clave rechazada y no se reintenta: reintentar con la misma clave solo suma intentos fallidos en el servidor. Se avisa y se queda así.
+- Si la conexión se corta a mitad de emisión, el aire sigue sonando: se cierra la conexión, se anota «cortada» y se vuelve a intentar cada cinco segundos como mucho. Nunca se detiene la mezcla por un problema de red.
+- En Windows hace falta `ws2_32` para los sockets, y `WSAStartup` una sola vez.
+Cómo se comprueba: `tools/servidor-de-prueba.py` (del paquete libcomun) se hace pasar por Icecast o Shoutcast y guarda lo que recibe. Con `--emitir 127.0.0.1:8123 --clave secreto` tienen que llegar unos 192 kbps por segundo de aire y el archivo recibido tiene que ser un MP3 válido; con la clave equivocada el servidor tiene que rechazar y el aire tiene que terminar igual.
