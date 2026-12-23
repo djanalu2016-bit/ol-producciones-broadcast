@@ -9,6 +9,7 @@
 #include <olp/salida.h>
 #include <olp/decodificador.h>
 #include <olp/codificador.h>
+#include <olp/emision.h>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -85,7 +86,8 @@ int diaDeHoy() { std::tm m; horaLocal(m); return ((m.tm_wday + 6) % 7); }  // 0 
 // Estado en un archivo JSON, para poder operar el aire por código desde afuera.
 void escribirEstado(const std::string& ruta, const std::string& pista, double pos, double dur,
                     float pico, size_t eventos, const std::string& proximo, long bloques, double aire,
-                    const std::string& salida, long cuadrosSalida) {
+                    const std::string& salida, long cuadrosSalida,
+                    const std::string& emision, long bytesEmision) {
   olp::Json j; j.type = olp::Json::Object;
   auto str = [](const std::string& v) { olp::Json x; x.type = olp::Json::String; x.s = v; return x; };
   auto num = [](double v) { olp::Json x; x.type = olp::Json::Number; x.n = v; return x; };
@@ -100,6 +102,8 @@ void escribirEstado(const std::string& ruta, const std::string& pista, double po
   j.o["aire_seg"] = num(aire);
   j.o["salida"] = str(salida);
   j.o["salida_cuadros"] = num((double)cuadrosSalida);
+  j.o["emision"] = str(emision);
+  j.o["emision_bytes"] = num((double)bytesEmision);
   std::string tmp = ruta + ".nuevo";
   { std::ofstream f(tmp, std::ios::binary); if (!f) return; f << j.dump(); }
   std::rename(tmp.c_str(), ruta.c_str());
@@ -115,6 +119,8 @@ int main(int argc, char** argv) {
   std::string rutaVolcar;
   std::string rutaGrabacion;
   int kbpsGrabacion = 320;
+  std::string destinoEmision, claveEmision = "source", usuarioEmision = "source";
+  std::string protocoloEmision = "icecast", montajeEmision = "/stream", nombreEmision;
   bool sinSalida = false;
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
@@ -130,9 +136,17 @@ int main(int argc, char** argv) {
     else if (a == "--volcar" && i + 1 < argc) rutaVolcar = argv[++i];
     else if (a == "--grabar-mp3" && i + 1 < argc) rutaGrabacion = argv[++i];
     else if (a == "--kbps" && i + 1 < argc) kbpsGrabacion = std::atoi(argv[++i]);
+    else if (a == "--emitir" && i + 1 < argc) destinoEmision = argv[++i];
+    else if (a == "--clave" && i + 1 < argc) claveEmision = argv[++i];
+    else if (a == "--usuario" && i + 1 < argc) usuarioEmision = argv[++i];
+    else if (a == "--protocolo" && i + 1 < argc) protocoloEmision = argv[++i];
+    else if (a == "--montaje" && i + 1 < argc) montajeEmision = argv[++i];
+    else if (a == "--nombre" && i + 1 < argc) nombreEmision = argv[++i];
     else if (a == "--ayuda") {
       std::printf("olp_nucleo [--ajustes ruta] [--parrilla ruta] [--estado ruta] [--salida dispositivo] [--sin-salida]\n"
                   "           [--grabar-mp3 ruta] [--kbps N] [--velocidad N] [--segundos N] [--sin-avisos]\n"
+                  "           [--emitir host:puerto --clave CLAVE [--usuario U] [--protocolo icecast|shoutcast]\n"
+                  "            [--montaje /stream] [--nombre TEXTO]]\n"
                   "           [--probar-archivo ruta] [--volcar ruta.raw]\n");
       return 0;
     }
@@ -201,6 +215,45 @@ int main(int argc, char** argv) {
     }
   }
 
+  // Emisión a un servidor (Icecast 2 o Shoutcast 1): codifica el aire en MP3 y lo manda.
+  olp::EmisionCfg cfgEmision;
+  olp::CodificadorMp3 codificadorEmision;
+  olp::ConexionEmision conexionEmision;
+  std::string estadoEmision;
+  bool emisionPedida = !destinoEmision.empty();
+  if (emisionPedida) {
+    const size_t dosPuntos = destinoEmision.rfind(':');
+    if (dosPuntos == std::string::npos) {
+      std::printf("%s  emisión mal configurada: se espera host:puerto\n", ahoraTexto().c_str());
+      emisionPedida = false;
+    } else {
+      cfgEmision.servidor = destinoEmision.substr(0, dosPuntos);
+      cfgEmision.puerto = std::atoi(destinoEmision.c_str() + dosPuntos + 1);
+      cfgEmision.usuario = usuarioEmision;
+      cfgEmision.clave = claveEmision;
+      cfgEmision.protocolo = (protocoloEmision == "shoutcast") ? olp::ProtocoloEmision::Shoutcast1 : olp::ProtocoloEmision::Icecast2;
+      cfgEmision.puntoDeMontaje = montajeEmision;
+      cfgEmision.nombre = nombreEmision;
+      cfgEmision.bitrateKbps = kbpsGrabacion;
+      std::string errCod;
+      if (!codificadorEmision.abrir(kFrecuencia, kbpsGrabacion, false, errCod)) {
+        std::printf("%s  sin emisión (%s)\n", ahoraTexto().c_str(), errCod.c_str());
+        emisionPedida = false;
+      } else {
+        codificadorEmision.alSalir([&conexionEmision](const unsigned char* d, int n) { conexionEmision.enviar(d, n); });
+        std::string errEmi;
+        if (conexionEmision.abrir(cfgEmision, errEmi)) {
+          estadoEmision = "emitiendo";
+          std::printf("%s  emitiendo a %s:%d%s (%d kbps)\n", ahoraTexto().c_str(), cfgEmision.servidor.c_str(),
+                      cfgEmision.puerto, cfgEmision.puntoDeMontaje.c_str(), kbpsGrabacion);
+        } else {
+          estadoEmision = "cortada";
+          std::printf("%s  no se pudo emitir (%s). El aire sigue igual.\n", ahoraTexto().c_str(), errEmi.c_str());
+        }
+      }
+    }
+  }
+
   Pista principal, evento;
   std::string pistaActual;
   size_t indiceLista = 0;
@@ -246,6 +299,22 @@ int main(int argc, char** argv) {
     float pico = olp::picoDbfs(mezcla.data(), (int)mezcla.size());
     if (salida.activa()) salida.escribir(mezcla.data(), kBloque);
     if (grabador.abierto()) grabador.escribir(mezcla.data(), kBloque);
+    if (codificadorEmision.abierto()) {
+      codificadorEmision.escribir(mezcla.data(), kBloque);
+      if (!conexionEmision.abierta()) {
+        if (estadoEmision == "emitiendo") estadoEmision = "cortada";
+        static auto ultimoIntento = std::chrono::steady_clock::now() - std::chrono::seconds(30);
+        auto ahoraReintento = std::chrono::steady_clock::now();
+        if (std::chrono::duration_cast<std::chrono::seconds>(ahoraReintento - ultimoIntento).count() >= 5) {
+          ultimoIntento = ahoraReintento;
+          std::string errRe;
+          if (conexionEmision.abrir(cfgEmision, errRe)) {
+            estadoEmision = "emitiendo";
+            std::printf("%s  emisión reconectada\n", ahoraTexto().c_str());
+          }
+        }
+      }
+    }
 
     // Planificador: una revisión por minuto, con los días de la semana.
     std::string minuto = ahoraHoraMinuto();
@@ -271,7 +340,8 @@ int main(int argc, char** argv) {
       std::string prox;
       for (const auto& r : reglas) if (r.hora >= ahoraHoraMinuto() && (prox.empty() || r.hora < prox)) prox = r.hora;
       escribirEstado(rutaEstado, pista, pos, dur, pico, reglas.size(), prox, bloques, acumulado,
-                     salida.activa() ? salida.dispositivo() : std::string(), salida.cuadrosEscritos());
+                     salida.activa() ? salida.dispositivo() : std::string(), salida.cuadrosEscritos(),
+                     estadoEmision, conexionEmision.bytesEnviados());
     }
     // Estado cada 10 segundos.
     auto ahora = std::chrono::steady_clock::now();
@@ -284,6 +354,12 @@ int main(int argc, char** argv) {
     acumulado += 0.020;
     auto siguiente = arranque + std::chrono::microseconds((long long)(acumulado * 1e6 / (velocidad <= 0 ? 1.0 : velocidad)));
     std::this_thread::sleep_until(siguiente);
+  }
+  if (codificadorEmision.abierto()) {
+    codificadorEmision.terminar();
+    codificadorEmision.cerrar();
+    conexionEmision.cerrar();
+    std::printf("%s  emisión cerrada: %ld bytes enviados\n", ahoraTexto().c_str(), conexionEmision.bytesEnviados());
   }
   if (grabador.abierto()) {
     grabador.terminar();
