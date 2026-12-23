@@ -79,11 +79,9 @@ Qué aprender:
 - En Windows hace falta `ws2_32` para los sockets, y `WSAStartup` una sola vez.
 Cómo se comprueba: `tools/servidor-de-prueba.py` (del paquete libcomun) se hace pasar por Icecast o Shoutcast y guarda lo que recibe. Con `--emitir 127.0.0.1:8123 --clave secreto` tienen que llegar unos 192 kbps por segundo de aire y el archivo recibido tiene que ser un MP3 válido; con la clave equivocada el servidor tiene que rechazar y el aire tiene que terminar igual.
 
-## 16. Una sola biblioteca: el motor del Broadcaster es el del panel (23 de diciembre)
-Qué pasó: había dos copias del motor, una en el port y otra que usa el panel, con piezas repetidas y con el riesgo de arreglar lo mismo dos veces. Se unificaron: la biblioteca del repositorio (`cpp/libolp`) es la única, y el panel compila contra ella.
+## 17. El estándar de audio, aplicado en la cadena de aire (23 de diciembre)
+Qué pasó: el núcleo mezclaba y recortaba a ±1 sin más. Ahora pasa todo por la cadena de aire del motor: mezcla, sonoridad del programa a -14 LUFS, y un solo limitador con techo de pico real de -1,5 dBTP. Sin control automático por fuente y sin AGC: el ajuste es del programa entero, lento (0,5 dB por segundo) y con rango acotado.
 Qué aprender:
-- Los nombres viejos no se rompen: `#include <olp/encoder.h>` sigue valiendo (es un alias de `emision.h`). El panel no tiene que cambiar su código.
-- `config.h` es la versión completa (locutores, encoders, usuarios) y el mapeo de los nombres de campo vive en `config_json.cpp`. `config.cpp` solo hace carpeta, cifrado y disco.
-- En Windows el enlace necesita `crypt32` (DPAPI) y `ws2_32` (sockets de emisión). Faltaba `crypt32` y el enlace falló hasta agregarlo.
-- En Linux las contraseñas no se guardan (no hay cifrado del sistema): `proteger` devuelve vacío y el programa las vuelve a pedir.
-Cómo se comprueba: compila en Linux y para Windows con Zig; las siete pruebas dan 0 fallidas (mezcla 38, sonoridad 15, lista 46, aire 19, usuarios 25, config 62, ajustes 79). El paquete para el panel se arma desde `cpp/libolp` + `cpp/third_party` + `cpp/tests` y se verifica descomprimiéndolo y compilándolo aparte.
+- El volumen general va ANTES de la cadena. Si va después, la sonoridad final no se cumple: con el volumen al 80 % el aire salía 1,9 LU por debajo del objetivo. Con la cadena encendida, el volumen no cambia el volumen final; cambia cuánto trabaja la cadena.
+- El estado del aire ahora informa sonoridad integrada, pico real, cuánto está ajustando y cuánto está limitando. Sin eso no se puede comprobar nada.
+Cómo se comprueba: grabar el aire con `--grabar-mp3` y medirlo con `ffmpeg -filter_complex ebur128=peak=true`. Con material normal tiene que dar -14,0 LUFS (dio -14,0 contra -13,97 del medidor propio). Con material muy caliente el pico real queda en el techo (-1,53 dBTP) y la sonoridad tarda más en asentarse por lo lento del ajuste: quedó en -10,6 después de tres minutos, y es lo esperado del ajuste lento, no un defecto del limitador.
