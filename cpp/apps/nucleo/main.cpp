@@ -322,7 +322,22 @@ int main(int argc, char** argv) {
     if (principal.cargada() && !principal.fin()) {
       size_t quedan = principal.datos.size() - principal.pos;
       size_t n = quedan < fuentePrincipal.size() ? quedan : fuentePrincipal.size();
-      for (size_t i = 0; i < n; i++) fuentePrincipal[i] = principal.datos[principal.pos + i];
+      // Fundido de entrada y de salida por pista, con los segundos de los ajustes (por carpeta).
+      const double fi = cfg.mainFi > 0 ? cfg.mainFi : 0.0;
+      const double fo = cfg.mainFo > 0 ? cfg.mainFo : 0.0;
+      const double marcosTotales = (double)(principal.datos.size() / 2);
+      const double marcosInicio = (double)(principal.pos / 2);
+      for (size_t i = 0; i < n; i++) {
+        const double marco = marcosInicio + (double)(i / 2);
+        double g = 1.0;
+        if (fi > 0 && marco < fi * kFrecuencia) g = marco / (fi * kFrecuencia);
+        if (fo > 0) {
+          const double faltan = marcosTotales - marco;
+          if (faltan < fo * kFrecuencia) { const double gf = faltan / (fo * kFrecuencia); if (gf < g) g = gf; }
+        }
+        if (g < 0) g = 0;
+        fuentePrincipal[i] = (float)(principal.datos[principal.pos + i] * g);
+      }
       principal.pos += n;
       hayPrincipal = true;
     }
