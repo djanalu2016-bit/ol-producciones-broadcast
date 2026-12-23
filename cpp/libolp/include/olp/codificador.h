@@ -16,6 +16,12 @@ class CodificadorMp3 {
   CodificadorMp3(const CodificadorMp3&) = delete;
   CodificadorMp3& operator=(const CodificadorMp3&) = delete;
 
+  // ¿Se puede codificar en este equipo? Con lame compilada adentro siempre sí; sin ella, solo si
+  // está la biblioteca de MP3 del sistema.
+  static bool disponible();
+  // Qué lame se está usando, para mostrarlo o para dejarlo escrito en los registros.
+  static std::string version();
+
   // Abre el codificador. 'kbps' es el bitrate; 'mono' indica un solo canal.
   bool abrir(int frecuencia, int kbps, bool mono, std::string& error);
   void cerrar();
