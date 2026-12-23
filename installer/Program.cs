@@ -60,6 +60,13 @@ static class Instalador
     static int Poner(bool actualizar)
     {
         bool escritorio = !actualizar || File.Exists(Escritorio);
+        // Si el programa está abierto, se va a cerrar para poder instalar: si está al aire, eso
+        // corta la transmisión. Se avisa antes de hacerlo, salvo en la actualización automática,
+        // que ya lo avisó el propio programa.
+        if (!silencio && Process.GetProcessesByName("OlProduccionesBroadcast").Length > 0)
+        {
+            if (MessageBox.Show("Ol Producciones Broadcaster está abierto y se va a cerrar para instalar. Si está transmitiendo, la transmisión se corta mientras se instala, unos segundos.\n\n¿Quieres continuar?", "Instalador de " + Visible, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 3;
+        }
         CerrarApp();
         string dest = Destino;
         try { if (Directory.Exists(dest)) Directory.Delete(dest, true); } catch { }
