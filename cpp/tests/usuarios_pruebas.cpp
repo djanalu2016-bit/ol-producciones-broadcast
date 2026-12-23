@@ -64,7 +64,12 @@ int main() {
 
   // 6. Una entrada con la huella cambiada en un byte no deja entrar.
   std::string tocada = entrada;
-  tocada[tocada.size() - 2] = tocada[tocada.size() - 2] == 'A' ? 'B' : 'A';
+  // Se cambia el PRIMER carácter de la huella, no uno del final: los últimos caracteres de un
+  // base64 llevan bits de relleno que se descartan al decodificar, así que tocarlos a veces no
+  // cambia ni un byte y la prueba fallaba de vez en cuando sin que hubiera nada roto.
+  const std::size_t barraHuella = tocada.rfind('|');
+  const std::size_t posicion = barraHuella + 1;
+  tocada[posicion] = tocada[posicion] == 'A' ? 'B' : 'A';
   VERIF(!verificarUsuario({tocada}, "ana", "clave-segura"), "una huella tocada no deja entrar");
 
   std::printf("%d pruebas, %d fallidas\n", total, fallos);
