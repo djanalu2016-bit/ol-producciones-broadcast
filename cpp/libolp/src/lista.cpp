@@ -9,6 +9,24 @@ void ListaDeReproduccion::poner(const std::vector<std::string>& rutas) {
   rutas_ = rutas;
   indice_ = -1;
   fallos_ = 0;
+  seleccion_ = -1;
+}
+
+void ListaDeReproduccion::seleccionar(int indice) {
+  if (indice < 0 || indice >= (int)rutas_.size()) { seleccion_ = -1; return; }
+  seleccion_ = indice;
+}
+
+int ListaDeReproduccion::pegar(const std::string& ruta) {
+  if (ruta.empty()) return -1;
+  // Sin selección: al final. Con selección: justo debajo de la seleccionada.
+  const size_t posicion = (seleccion_ >= 0 && seleccion_ < (int)rutas_.size())
+                              ? (size_t)seleccion_ + 1
+                              : rutas_.size();
+  rutas_.insert(rutas_.begin() + (long)posicion, ruta);
+  if (indice_ >= (int)posicion) indice_++;  // lo que sonaba se corre una posición
+  seleccion_ = (int)posicion;               // lo pegado queda seleccionado
+  return (int)posicion;
 }
 
 void ListaDeReproduccion::agregar(const std::string& ruta) {
@@ -19,6 +37,8 @@ void ListaDeReproduccion::agregar(const std::string& ruta) {
 bool ListaDeReproduccion::quitar(size_t indice) {
   if (indice >= rutas_.size()) return false;
   rutas_.erase(rutas_.begin() + (long)indice);
+  if (seleccion_ == (int)indice) seleccion_ = -1;
+  else if (seleccion_ > (int)indice) seleccion_--;
   if ((int)indice < indice_) indice_--;          // lo que estaba antes del actual se corre
   else if ((int)indice == indice_) {             // se sacó el que sonaba: queda el de la misma posición
     if (rutas_.empty()) indice_ = -1;
@@ -32,6 +52,7 @@ void ListaDeReproduccion::vaciar() {
   rutas_.clear();
   indice_ = -1;
   fallos_ = 0;
+  seleccion_ = -1;
 }
 
 const std::string& ListaDeReproduccion::actual() const {
