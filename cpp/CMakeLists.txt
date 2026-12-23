@@ -21,7 +21,7 @@ endif()
 
 # Pruebas de los módulos que se comparten con el motor del panel (mezcla, sonoridad, lista).
 # Son de consola y corren igual en Linux y en Windows.
-foreach(modulo mezcla sonoridad lista)
+foreach(modulo mezcla sonoridad lista aire usuarios config ajustes_1051)
   add_executable(olp_pruebas_${modulo} tests/${modulo}_pruebas.cpp)
   target_link_libraries(olp_pruebas_${modulo} PRIVATE olp)
 endforeach()
