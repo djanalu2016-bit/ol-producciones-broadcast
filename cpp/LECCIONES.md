@@ -78,3 +78,12 @@ Qué aprender:
 - Si la conexión se corta a mitad de emisión, el aire sigue sonando: se cierra la conexión, se anota «cortada» y se vuelve a intentar cada cinco segundos como mucho. Nunca se detiene la mezcla por un problema de red.
 - En Windows hace falta `ws2_32` para los sockets, y `WSAStartup` una sola vez.
 Cómo se comprueba: `tools/servidor-de-prueba.py` (del paquete libcomun) se hace pasar por Icecast o Shoutcast y guarda lo que recibe. Con `--emitir 127.0.0.1:8123 --clave secreto` tienen que llegar unos 192 kbps por segundo de aire y el archivo recibido tiene que ser un MP3 válido; con la clave equivocada el servidor tiene que rechazar y el aire tiene que terminar igual.
+
+## 16. Una sola biblioteca: el motor del Broadcaster es el del panel (23 de diciembre)
+Qué pasó: había dos copias del motor, una en el port y otra que usa el panel, con piezas repetidas y con el riesgo de arreglar lo mismo dos veces. Se unificaron: la biblioteca del repositorio (`cpp/libolp`) es la única, y el panel compila contra ella.
+Qué aprender:
+- Los nombres viejos no se rompen: `#include <olp/encoder.h>` sigue valiendo (es un alias de `emision.h`). El panel no tiene que cambiar su código.
+- `config.h` es la versión completa (locutores, encoders, usuarios) y el mapeo de los nombres de campo vive en `config_json.cpp`. `config.cpp` solo hace carpeta, cifrado y disco.
+- En Windows el enlace necesita `crypt32` (DPAPI) y `ws2_32` (sockets de emisión). Faltaba `crypt32` y el enlace falló hasta agregarlo.
+- En Linux las contraseñas no se guardan (no hay cifrado del sistema): `proteger` devuelve vacío y el programa las vuelve a pedir.
+Cómo se comprueba: compila en Linux y para Windows con Zig; las siete pruebas dan 0 fallidas (mezcla 38, sonoridad 15, lista 46, aire 19, usuarios 25, config 62, ajustes 79). El paquete para el panel se arma desde `cpp/libolp` + `cpp/third_party` + `cpp/tests` y se verifica descomprimiéndolo y compilándolo aparte.
