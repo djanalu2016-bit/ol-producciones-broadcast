@@ -136,6 +136,39 @@ static void reponer() {
   VERIF(l.vacia() && l.indice() == -1, "vaciar deja todo en cero");
 }
 
+// Pegar debajo de la pista seleccionada (sugerencia de Ashley) y Escape que limpia la selección.
+static void pegarDebajo() {
+  olp::ListaDeReproduccion l = conTres();  // a, b, c
+  VERIF(l.seleccion() == -1, "sin seleccionar no hay selección");
+  int donde = l.pegar("d.mp3");
+  VERIF(donde == 3 && l.cantidad() == 4 && l.rutas()[3] == "d.mp3", "sin selección, pegar agrega al final");
+  VERIF(l.seleccion() == 3, "lo pegado queda seleccionado");
+
+  l.seleccionar(1);  // b
+  donde = l.pegar("e.mp3");
+  VERIF(donde == 2, "con selección, pegar entra justo debajo");
+  VERIF(l.rutas().size() == 5 && l.rutas()[1] == "b.mp3" && l.rutas()[2] == "e.mp3" && l.rutas()[3] == "c.mp3",
+        "el orden queda a, b, e, c, d");
+
+  l.limpiarSeleccion();  // Escape
+  VERIF(l.seleccion() == -1, "Escape limpia la selección");
+  donde = l.pegar("f.mp3");
+  VERIF(donde == 5 && l.rutas()[5] == "f.mp3", "después de Escape, pegar vuelve a agregar al final");
+}
+
+static void pegarNoDescolocaLoQueSuena() {
+  olp::ListaDeReproduccion l = conTres();  // a, b, c
+  l.empezar();
+  l.siguiente();  // suena b (índice 1)
+  l.seleccionar(0);  // se selecciona a
+  l.pegar("n.mp3");  // entra en la posición 1
+  VERIF(l.actual() == "b.mp3", "lo que suena sigue siendo b después de pegar arriba");
+  VERIF(l.indice() == 2, "y su índice se corrió a 2");
+  l.seleccionar(99);
+  VERIF(l.seleccion() == -1, "seleccionar fuera de rango limpia la selección");
+  VERIF(l.pegar("") == -1, "pegar vacío no hace nada");
+}
+
 int main() {
   basico();
   recorrido();
@@ -144,6 +177,8 @@ int main() {
   saltarPorFallo();
   quitarEIrA();
   reponer();
+  pegarDebajo();
+  pegarNoDescolocaLoQueSuena();
   std::printf("%d pruebas, %d fallidas\n", total, fallidas);
   return fallidas == 0 ? 0 : 1;
 }
