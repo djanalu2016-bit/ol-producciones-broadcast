@@ -36,6 +36,15 @@ class ListaDeReproduccion {
   bool anterior();
   bool irA(size_t indice);
 
+  // Selección: es lo que la ventana marca en la lista. Pegar una pista la pone debajo de la
+  // seleccionada; si no hay selección, la agrega al final (y Escape limpia la selección).
+  int seleccion() const { return seleccion_; }        // -1 si no hay nada seleccionado
+  void seleccionar(int indice);                        // fuera de rango limpia la selección
+  void limpiarSeleccion() { seleccion_ = -1; }
+  // Pega una ruta: debajo de la seleccionada si hay selección, al final si no la hay.
+  // Devuelve la posición donde quedó, o -1 si la ruta estaba vacía.
+  int pegar(const std::string& ruta);
+
   void repeticion(Repeticion r) { repeticion_ = r; }
   Repeticion repeticion() const { return repeticion_; }
 
@@ -47,6 +56,7 @@ class ListaDeReproduccion {
   int indice_ = -1;
   Repeticion repeticion_ = Repeticion::Ninguna;
   int fallos_ = 0;
+  int seleccion_ = -1;
 };
 
 }  // namespace olp
