@@ -10,6 +10,7 @@
 #include <olp/decodificador.h>
 #include <olp/codificador.h>
 #include <olp/emision.h>
+#include <olp/lista.h>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -256,7 +257,12 @@ int main(int argc, char** argv) {
 
   Pista principal, evento;
   std::string pistaActual;
-  size_t indiceLista = 0;
+  // La lista de reproducción es el mismo módulo que usa el motor del panel: así el orden, la
+  // repetición y el salto cuando un archivo falla se comportan igual en todos lados.
+  olp::ListaDeReproduccion lista;
+  lista.poner(cfg.mainList);
+  lista.repeticion(olp::Repeticion::Toda);  // al aire la lista da vueltas sin parar
+  bool listaArrancada = false;
   float volumen = cfg.masterVol / 100.0f;
   std::vector<float> mezcla((size_t)kBloque * 2);
   auto ultimoEstado = std::chrono::steady_clock::now();
@@ -270,13 +276,20 @@ int main(int argc, char** argv) {
     // Cargar la siguiente pista de la lista principal cuando la anterior terminó.
     if (!principal.cargada() || principal.fin()) {
       principal = Pista();
-      if (!cfg.mainList.empty()) {
-        for (size_t intento = 0; intento < cfg.mainList.size(); intento++) {
-          std::string ruta = cfg.mainList[indiceLista % cfg.mainList.size()];
-          indiceLista++;
+      if (!lista.vacia()) {
+        if (!listaArrancada) { listaArrancada = true; lista.empezar(); }
+        else lista.terminoLaPista();
+        int intentos = 0;
+        while (!lista.actual().empty() && intentos++ <= (int)lista.cantidad()) {
+          const std::string ruta = lista.actual();
           std::string err;
-          if (leerWav(ruta, principal, err)) { pistaActual = ruta; std::printf("%s  sonando: %s\n", ahoraTexto().c_str(), ruta.c_str()); break; }
+          if (leerWav(ruta, principal, err)) {
+            pistaActual = ruta;
+            std::printf("%s  sonando: %s\n", ahoraTexto().c_str(), ruta.c_str());
+            break;
+          }
           std::printf("%s  no se pudo usar %s (%s)\n", ahoraTexto().c_str(), ruta.c_str(), err.c_str());
+          lista.terminoLaPista(true);
         }
       }
     }
@@ -348,7 +361,7 @@ int main(int argc, char** argv) {
     if (std::chrono::duration_cast<std::chrono::seconds>(ahora - ultimoEstado).count() >= 10) {
       ultimoEstado = ahora;
       std::printf("%s  estado: %ld bloques, pico %.1f dBFS, volumen %d %%, pista %zu de %d\n",
-                  ahoraTexto().c_str(), bloques, pico, (int)(volumen * 100), (indiceLista == 0 ? 0 : indiceLista - 1) + 1, (int)cfg.mainList.size());
+                  ahoraTexto().c_str(), bloques, pico, (int)(volumen * 100), (lista.indice() < 0 ? 0 : lista.indice() + 1), (int)lista.cantidad());
     }
 
     acumulado += 0.020;
