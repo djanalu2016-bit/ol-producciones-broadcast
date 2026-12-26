@@ -4,3 +4,9 @@
     "sha256": "952dc5a187993797e84fac4fe756c155f7303f7b0b6aaccb2ab8c5eca188ca65",
     "notas": "La version del programa se ve abajo, en la barra de estado de la ventana principal, como Version 1.0.106. A la vista y sin estar en el titulo: el lector no la anuncia al abrir ni con Insert mas T. El titulo sigue limpio y Acerca de sigue igual."
 }
+{
+      "versionName": "1.0.106",
+      "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.106/Instalar-Ol-Producciones-Broadcast-1.0.106.exe",
+      "sha256": "952dc5a187993797e84fac4fe756c155f7303f7b0b6aaccb2ab8c5eca188ca65",
+      "notas": "La version del programa se ve abajo, en la barra de estado de la ventana principal, como Version 1.0.106. A la vista y sin estar en el titulo: el lector no la anuncia al abrir ni con Insert mas T. El titulo sigue limpio y Acerca de sigue igual."
+}
