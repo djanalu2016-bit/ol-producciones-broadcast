@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.100",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.100/Instalar-Ol-Producciones-Broadcast-1.0.100.exe",
-  "sha256": "647d5bdad387a46ddc35d72a921b1942ce5c047c723bbedc49d8e9288e160505",
-  "notas": "Configuracion con las secciones como lista vertical a la izquierda y el panel a la derecha, con red de seguridad: si el panel de una seccion queda vacio o sin tamano, el programa vuelve solo a las pestanas de arriba y lo anota. Al llegar a Principal y Auxiliar el lector anuncia solo el nombre. Las actualizaciones se buscan solas una vez cada 24 horas como maximo, y si la consulta falla no molesta: queda anotada."
+  "versionName": "1.0.101",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.101/Instalar-Ol-Producciones-Broadcast-1.0.101.exe",
+  "sha256": "c381c0c85295662304f607285ea2e34816ed39c9e84b66da7b9cd29f07191f3d",
+  "notas": "El titulo de la ventana principal y el aviso de arranque van sin numero de version; se consulta en Acerca de y con Control mas Mayusculas mas V. En la lista de secciones de Configuracion se saco la indicacion de que se recorre con las flechas: las flechas funcionan igual."
 }
