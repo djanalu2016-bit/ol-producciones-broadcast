@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.92",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.92/Instalar-Ol-Producciones-Broadcast-1.0.92.exe",
-  "sha256": "46df23e027b805fd8234b63e5d9365c0f181458227112f7d873532e83ef88aa0",
-  "notas": "Fundidos iguales a los de la referencia: activados, entrada en 0 segundos, salida en 3 segundos, curva lineal, omitir silencios marcado, umbral de silencio en menos 50 decibeles y fundido al detener a mano desmarcado. Se aplica una sola vez, con copia del archivo anterior y lista de cambios en la carpeta de configuracion."
+  "versionName": "1.0.93",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.93/Instalar-Ol-Producciones-Broadcast-1.0.93.exe",
+  "sha256": "6ce977c0837c334a667edf92f90be155bc60631addb0caf41e706919a5de371e",
+  "notas": "Configuracion mas robusta: ninguna busqueda de pagina por nombre puede tumbar una seccion, se verifica que Audio tenga sus cinco subpestanas y que ninguna seccion quede vacia, y el aviso de error dice que seccion fallo y por que."
 }
