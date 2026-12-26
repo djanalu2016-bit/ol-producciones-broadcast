@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.87",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.87/Instalar-Ol-Producciones-Broadcast-1.0.87.exe",
-  "sha256": "a08ff760a14bb8915a9e1f803274e5be44c5f5bc46e4188a2452730b839522df",
-  "notas": "El instalador ahora instala de verdad en Archivos de programa, con accesos en el menú Inicio y en el escritorio, entrada en Agregar o quitar programas y desinstalador, y pide permisos de administrador. Al terminar una instalación o una actualización, el programa se vuelve a abrir solo. La versión que muestra Agregar o quitar programas es la correcta. Si el instalador no arranca, el programa ya no se cierra."
+  "versionName": "1.0.88",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.88/Instalar-Ol-Producciones-Broadcast-1.0.88.exe",
+  "sha256": "d8f9a2f3bb526264f5f14f6913da23465047a5ddad00d24080ade6af936cbd37",
+  "notas": "El instalador se ve: ventana con progreso y aviso al terminar con la carpeta donde quedó. Instala en la carpeta del usuario sin pedir permisos, así la actualización automática sigue siendo silenciosa. Accesos en el menú Inicio y en el escritorio, entrada en Agregar o quitar programas con la versión correcta y desinstalador. Quita instalaciones anteriores. Al terminar una instalación o una actualización, el programa se vuelve a abrir solo. La grabación local queda en 320 kilobits por segundo."
 }
