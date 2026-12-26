@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.104",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.104/Instalar-Ol-Producciones-Broadcast-1.0.104.exe",
-  "sha256": "2778ac2da5d5c6dae00015a2d88149c281aa0067f0a0ff9c16190335facf6b6d",
-  "notas": "Control de arranque del titulo: el programa revisa el titulo de la ventana y su nombre accesible y, si alguno tuviera un numero de version, se lo saca y lo anota. Lo mismo para la ventana de Configuracion. Queda en el registro el titulo exacto con el que arranco."
+  "versionName": "1.0.105",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.105/Instalar-Ol-Producciones-Broadcast-1.0.105.exe",
+  "sha256": "c512f2f0a03c6cb9cc258ec0a73a37ee90f644c85efebf16e15cb128d0b97bd6",
+  "notas": "Locucion horaria con voz de radio: cuando no hay archivo propio para esa hora y minuto, la dice la voz del programa con frases cortas y ritmo de radio, por el canal de jingles. En Configuracion, Locuciones horarias, Archivos se elige la voz instalada, la velocidad (por defecto 2, ritmo de radio) y el volumen. Si hay archivo propio, se usa el archivo."
 }
