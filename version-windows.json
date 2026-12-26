@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.80",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.80/Instalar-Ol-Producciones-Broadcast-1.0.80.exe",
-  "sha256": "b83ea29294f43cc2a3b38e47a793c21032af365f0f5263a7697a5c38bcbd06c9",
-  "notas": "Ícono nuevo: dice Ol, con la O mayúscula y la l minúscula. Incluye lo que probaste en la 1.0.79 y lo de la 1.0.80."
+  "versionName": "1.0.81",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.81/Instalar-Ol-Producciones-Broadcast-1.0.81.exe",
+  "sha256": "8cfd0cbf662997229d0d5ae8c8d264e1273f1bcf5279d19601a60dec7e7c3d87",
+  "notas": "La actualización ya no pregunta: se instala sola cuando no hay emisión ni grabación, y si estás al aire espera a que termines. El programa se cierra sola y no se vuelve a abrir."
 }
