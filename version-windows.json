@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.93",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.93/Instalar-Ol-Producciones-Broadcast-1.0.93.exe",
-  "sha256": "6ce977c0837c334a667edf92f90be155bc60631addb0caf41e706919a5de371e",
-  "notas": "Configuracion mas robusta: ninguna busqueda de pagina por nombre puede tumbar una seccion, se verifica que Audio tenga sus cinco subpestanas y que ninguna seccion quede vacia, y el aviso de error dice que seccion fallo y por que."
+  "versionName": "1.0.94",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.94/Instalar-Ol-Producciones-Broadcast-1.0.94.exe",
+  "sha256": "43212f435c038b8b4d9d1c291c88752c229e36ff88cfcec8a873934968ec2bea",
+  "notas": "Armar la Configuracion ya no depende de detectar hardware: si la consulta de dispositivos de audio falla o no hay ninguno, la pantalla se arma igual. Si la seccion Audio quedo fuera de su lugar o su pagina quedo vacia, se le vuelve a poner su tablero con sus cinco subpestanas, y queda anotado."
 }
