@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.96",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.96/Instalar-Ol-Producciones-Broadcast-1.0.96.exe",
-  "sha256": "1aa52bbd33c1ed2406fe2b808c43f2216e7bc9f318fc9b5e772447083cefd29c",
-  "notas": "El procesador pasa a llamarse OL Radio Procesor en toda la pantalla. La Configuracion se muestra con las pestanas como lista vertical a la izquierda, tambien las subpestanas, y Tab baja desde la lista al primer control de la seccion elegida; Control mas Tab sigue cambiando de pestana."
+  "versionName": "1.0.97",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.97/Instalar-Ol-Producciones-Broadcast-1.0.97.exe",
+  "sha256": "1f260cce904e77e97dab4675440234eceab903677aab7a2c0f1f41f93450cdfb",
+  "notas": "Las cinco secciones de Configuracion se verifican una por una: Sistema con sus ocho subpestanas, Audio con sus cinco, Red con sus tres, Locuciones con sus nueve y Fundidos con su contenido. Si falta el tablero se vuelve a colocar, si falta una subpestana se agrega vacia con el motivo exacto, y el aviso nombra cada seccion que fallo con su motivo."
 }
