@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.115",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.115/Instalar-Ol-Producciones-Broadcast-1.0.115.exe",
-  "sha256": "39a9b60b3f4b076619911b661d1dee1dbcae6c6a4cc5caefc2214d019cd6c786",
-  "notas": "Sin anuncio de version al abrir: se quito la barra de estado que la mostraba (el lector la cantaba sola al arrancar) y se saco el aviso automatico al recuperar el foco de la ventana. La version queda en Acerca de y en Control mas Mayusculas mas V, que se piden a proposito. Incluye todo lo de la 1.0.114: Vanesa y Valeria con ritmo de radio, Configuracion con pestanas arriba y etiquetas cortas."
+  "versionName": "1.0.116",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.116/Instalar-Ol-Producciones-Broadcast-1.0.116.exe",
+  "sha256": "3fe9d00b195f307c7ea5dc4b16cdcc336f0d6641a7573ea38754a38746e42a1b",
+  "notas": "Canal de desarrollo apagado de fabrica y apagado una vez en las instalaciones que lo tenian prendido, para que no lleguen versiones a medio hacer. La casilla queda en Configuracion por si se quiere prender. Incluye lo de la 1.0.115: sin anuncio de version al abrir, version solo en Acerca de y en Control mas Mayusculas mas V."
 }
