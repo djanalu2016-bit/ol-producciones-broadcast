@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.103",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.103/Instalar-Ol-Producciones-Broadcast-1.0.103.exe",
-  "sha256": "d4811dba396d943ed30fb07b6b44425985c21b9204abab36b3f4c13b17a760f2",
-  "notas": "Configuracion mas ancha y listas de navegacion mas angostas: el panel de contenido tiene mas lugar. El foco se queda en la lista desde la que se navega, tambien al cambiar de subpestana. Sistema: la subpestana de opciones de inicio y actualizacion se arma aparte y, si algo falla, queda con su nota y el motivo exacto; la consulta del lector ya no puede tumbarla. Ninguna subpestana puede quedar en blanco."
+  "versionName": "1.0.104",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.104/Instalar-Ol-Producciones-Broadcast-1.0.104.exe",
+  "sha256": "2778ac2da5d5c6dae00015a2d88149c281aa0067f0a0ff9c16190335facf6b6d",
+  "notas": "Control de arranque del titulo: el programa revisa el titulo de la ventana y su nombre accesible y, si alguno tuviera un numero de version, se lo saca y lo anota. Lo mismo para la ventana de Configuracion. Queda en el registro el titulo exacto con el que arranco."
 }
