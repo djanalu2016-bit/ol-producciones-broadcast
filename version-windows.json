@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.85",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.85/Instalar-Ol-Producciones-Broadcast-1.0.85.exe",
-  "sha256": "0a219320a6450656d49bb93db880be5372504058026ca1d756fde4305161f8e7",
-  "notas": "La ventana principal ya no se abre más grande que la pantalla: se adapta al ancho, apila las listas cuando no entran lado a lado y la cartuchera tiene desplazamiento propio. La cadena de audio queda igual a la de la referencia, aplicada sola la primera vez que se abre esta versión, con copia de la configuración anterior. Los realces aceptan medios decibeles. El menú dice «Acerca de». La actualización se instala sola cuando no hay emisión y no vuelve a abrir el programa."
+  "versionName": "1.0.86",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.86/Instalar-Ol-Producciones-Broadcast-1.0.86.exe",
+  "sha256": "88b0c877b7ea1e18a42d5ab6d1702f35d73c93bda1ed43e1d68703ce91b97974",
+  "notas": "Con Tab solo se recorren las dos listas, Principal y Auxiliar, y al abrir el foco queda en Principal. Los demás controles siguen funcionando por el menú y por los atajos, y el lector los lee igual. La lista de atajos quedó actualizada. La actualización se instala sola cuando no hay emisión y no vuelve a abrir el programa."
 }
