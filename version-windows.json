@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.97",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.97/Instalar-Ol-Producciones-Broadcast-1.0.97.exe",
-  "sha256": "1f260cce904e77e97dab4675440234eceab903677aab7a2c0f1f41f93450cdfb",
-  "notas": "Las cinco secciones de Configuracion se verifican una por una: Sistema con sus ocho subpestanas, Audio con sus cinco, Red con sus tres, Locuciones con sus nueve y Fundidos con su contenido. Si falta el tablero se vuelve a colocar, si falta una subpestana se agrega vacia con el motivo exacto, y el aviso nombra cada seccion que fallo con su motivo."
+  "versionName": "1.0.98",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.98/Instalar-Ol-Producciones-Broadcast-1.0.98.exe",
+  "sha256": "cb58a3d819fc380f8c601e64c9d8da30205131961c51b03220367e14ad25086c",
+  "notas": "Se revierte la lista vertical de la Configuracion: las pestanas vuelven arriba, como estaban en la 1.0.97, porque con la lista vertical el area de la seccion quedaba vacia. Se mantiene la verificacion de las cinco secciones y se agrega el control de que cada seccion tenga tamano visible."
 }
