@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.111",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.111/Instalar-Ol-Producciones-Broadcast-1.0.111.exe",
-  "sha256": "69a60abb201862b94ff79cf792c53ed7ef583e906d39109dbea1a80277d1be87",
-  "notas": "Red de seguridad reforzada: mira cinco veces en dos segundos, cuenta los controles que de verdad se ven dentro del panel recorriendo el árbol, y si nunca ve nada deshace las listas verticales y vuelve sola al diseño de pestañas arriba, dejando en errores.log el árbol completo del panel, la lista de pestañas y cuál estaba elegida."
+  "versionName": "1.0.113",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.113/Instalar-Ol-Producciones-Broadcast-1.0.113.exe",
+  "sha256": "44c8c122c35fe090b1c22cec201a962983191260f2d2edf9710e477e5cd4dd04",
+  "notas": "Configuración vuelve a las pestañas de arriba, que es el diseño que le cargaba: se saca la lista vertical de secciones. Se mantiene todo lo demás: etiquetas cortas, sin parrafos, sin parentesis ni atajos, ayuda con F1 o el boton Ayuda de esta seccion, ventana mas ancha, version en la barra de estado, sin anuncio de arranque. Se arreglo el fallo que dejaba secciones sin sus subpestanas: ya no se reordenan paginas despues de armarlas y se corrigio un error que cortaba el armado del Detector de silencio. Si una seccion no se ve, queda dicho en el cuerpo y en errores.log."
 }
