@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.81",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.81/Instalar-Ol-Producciones-Broadcast-1.0.81.exe",
-  "sha256": "8cfd0cbf662997229d0d5ae8c8d264e1273f1bcf5279d19601a60dec7e7c3d87",
-  "notas": "La actualización ya no pregunta: se instala sola cuando no hay emisión ni grabación, y si estás al aire espera a que termines. El programa se cierra sola y no se vuelve a abrir."
+  "versionName": "1.0.82",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.82/Instalar-Ol-Producciones-Broadcast-1.0.82.exe",
+  "sha256": "efb651b29af0b903d8f7f4a0c814adf3c88288af7210fa35cf32a581062fea8f",
+  "notas": "Las dos listas van lado a lado en la misma ventana: Principal y Auxiliar, sin pestañas de lista. Se quitaron Sintonías y Perfiles. La opción de bajar la música mientras suena un jingle pasó a Configuración, Audio, Ducking. La actualización se instala sola cuando no hay emisión y no vuelve a abrir el programa."
 }
