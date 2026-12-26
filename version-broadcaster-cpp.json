@@ -1,6 +1,6 @@
 {
-    "versionName": "1.0.7",
-    "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.7/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
-    "sha256": "857c6ca9d7583ede703c49a987929976739ec837b5413b9def7d64ebe5257d6f",
-    "notas": "Version en C++ de Ol Producciones Broadcast: locuciones horarias a la hora en punto y y media, desde una carpeta con archivos h09m00.mp3; nucleos del planificador y del reloj por SNTP; servidor integrado Icecast/Shoutcast para emitir sin servidor de afuera; sonda de duracion de medios; efectos del canal de microfono en Audio, pestana Efectos del microfono; Configuracion en wxWidgets con cinco secciones, que dice por voz Configuracion abierta y Configuracion cerrada y toma el foco en las pestanas; aviso hablado que encuentra a NVDA; F12 dice la fecha de compilacion; servidor directo de audio remoto; puente para salir de CGNAT; procesador multibanda. Canal propio del C++."
+    "versionName": "1.0.8",
+    "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.8/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+    "sha256": "cdfa0864b2a4eaaf9e726675923efe548df3005cabde3ca553ba9196a80243b4",
+    "notas": "Version en C++ de Ol Producciones Broadcast. Arregla el cierre al arrancar: la version escrita adentro del programa habia quedado en 1.0.4 y el actualizador se lanzaba solo en cada inicio y cerraba la ventana; ahora la version es 1.0.8 y el actualizador no repite el mismo instalador hasta que pase un dia. Entra el registro de arranque en arranque-cpp.log, con aviso hablado y cartel si algo falla. Trae locuciones horarias, servidor integrado Icecast/Shoutcast, sonda de duracion, efectos del canal de microfono, Configuracion en wxWidgets, aviso hablado con NVDA, F12 con la fecha de compilacion, servidor directo de audio remoto, puente para CGNAT y procesador multibanda. Corre en Windows 10. Canal propio del C++."
 }
