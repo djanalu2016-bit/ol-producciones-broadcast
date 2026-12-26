@@ -1,0 +1,6 @@
+{
+  "versionName": "1.0.2",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.2/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+  "sha256": "62b345dfe52806bf8054ef424b6d4c3b1fc171bb0da8fbbeff199bf1fea7eac7",
+  "notas": "Version en C++ de Ol Producciones Broadcast. Arregla la Configuracion: abre con la tecla O y con Control O desde cualquier lado, y el boton Configuracion abre la ventana adelante y con el foco adentro. Trae la Configuracion en wxWidgets, el servidor directo de audio remoto con su subpestana en Red, el puente para salir de CGNAT y el procesador multibanda. Canal propio del C++, separado del canal de la aplicacion que esta al aire."
+}
