@@ -1,0 +1,6 @@
+{
+  "versionName": "1.0.108",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.108/Instalar-Ol-Producciones-Broadcast-1.0.108.exe",
+  "sha256": "e37da823efe458123f8ef2163ee4a23b1fcb3dd2ad1b2ce29042558d1b2e7b98",
+  "notas": "Red de seguridad corregida: cuenta los controles que de verdad se ven, bajando por pestanas y contenedores, corre al abrir, al cambiar de seccion y al final del armado, y si una seccion queda sin contenido se le pone su nota con el motivo. Armar las listas verticales ya no puede dejar una pagina vacia. El registro de errores deja los tiempos de armado."
+}
