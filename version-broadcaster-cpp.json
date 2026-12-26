@@ -1,5 +1,6 @@
-  "versionName": "1.0.3",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.3/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
-  "sha256": "3d18304d2d1e0da21c7b59cd2d0a0886d318ca606a358674c5ad4cdc9b8cacba",
-  "notas": "Version en C++ de Ol Producciones Broadcast: Configuracion nativa en controles de Windows, aviso hablado que encuentra a NVDA, servidor directo de audio remoto, puente para salir de CGNAT y procesador multibanda. F12 dice la fecha de compilacion. Canal propio del C++."
+{
+    "versionName": "1.0.4",
+    "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.4/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+    "sha256": "3db13a6c59a572995788b6bf80974ca56eca33423f54f1299a810fd1beb76dd2",
+    "notas": "Version en C++ de Ol Producciones Broadcast: Configuracion en wxWidgets con cinco secciones, que dice por voz Configuracion abierta y Configuracion cerrada y toma el foco en las pestanas; aviso hablado que encuentra a NVDA; F12 dice la fecha de compilacion; servidor directo de audio remoto; puente para salir de CGNAT; procesador multibanda. Canal propio del C++."
 }
