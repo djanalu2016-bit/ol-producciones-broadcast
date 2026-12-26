@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.89",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.89/Instalar-Ol-Producciones-Broadcast-1.0.89.exe",
-  "sha256": "eef7d7857e11fe6925c5241d4b33ea4ba9cd30d7ae59838b410de5ac9cb44172",
-  "notas": "Locuciones horarias: los horarios ahora se manejan como una lista, con Añadir, Editar y Quitar, y cada uno es «Cada hora, en el minuto N». Se puede tener al minuto 00 y al minuto 30. La pestaña muestra además cuántas exclusiones hay activas. Lo demás no cambia."
+  "versionName": "1.0.91",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.91/Instalar-Ol-Producciones-Broadcast-1.0.91.exe",
+  "sha256": "1b0045d33994765012c71dcb7df08c952eda66bf8a0184cc33c3bf64073892cb",
+  "notas": "Un fallo en una pantalla ya no cierra el programa: se muestra un aviso y la aplicacion sigue abierta. Abrir la Configuracion quedo protegido de punta a punta, y errores.log deja un rastro de donde quedo si algo falla. Ademas: Tocks horarios muestra las exclusiones activas; el Ecualizador tiene modo configurable con sus bandas; Publicidad se activa de fabrica y el bloque puede quedar sin limite; la calidad del encoder elegida ya no se puede perder."
 }
