@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.114",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.114/Instalar-Ol-Producciones-Broadcast-1.0.114.exe",
-  "sha256": "bd3a57857a0ac2940fae1433fa4b88c87b0bfd4ba7c3bcd0a3ca80a0665b941d",
-  "notas": "Voz de la locucion horaria: Vanesa suena tres puntos mas rapida, porque de fabrica lee lenta, y Valeria un punto mas suelta. Lolita queda igual. La velocidad base sigue siendo la de Configuracion, de -10 a 10, y la correccion se suma a esa base. Incluye todo lo de la 1.0.113: Configuracion con pestanas arriba, etiquetas cortas, ayuda con F1, y las subpestanas ya no se pierden al armarse."
+  "versionName": "1.0.115",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.115/Instalar-Ol-Producciones-Broadcast-1.0.115.exe",
+  "sha256": "39a9b60b3f4b076619911b661d1dee1dbcae6c6a4cc5caefc2214d019cd6c786",
+  "notas": "Sin anuncio de version al abrir: se quito la barra de estado que la mostraba (el lector la cantaba sola al arrancar) y se saco el aviso automatico al recuperar el foco de la ventana. La version queda en Acerca de y en Control mas Mayusculas mas V, que se piden a proposito. Incluye todo lo de la 1.0.114: Vanesa y Valeria con ritmo de radio, Configuracion con pestanas arriba y etiquetas cortas."
 }
