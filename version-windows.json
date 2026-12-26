@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.101",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.101/Instalar-Ol-Producciones-Broadcast-1.0.101.exe",
-  "sha256": "c381c0c85295662304f607285ea2e34816ed39c9e84b66da7b9cd29f07191f3d",
-  "notas": "El titulo de la ventana principal y el aviso de arranque van sin numero de version; se consulta en Acerca de y con Control mas Mayusculas mas V. En la lista de secciones de Configuracion se saco la indicacion de que se recorre con las flechas: las flechas funcionan igual."
+  "versionName": "1.0.102",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.102/Instalar-Ol-Producciones-Broadcast-1.0.102.exe",
+  "sha256": "9df33c44a02b6b615b49cff087a98d39aa47e49407e35ced44224d18e2225464",
+  "notas": "Las subpestanas de Configuracion tambien van en vertical: una lista a la izquierda del panel de la seccion, en todos los niveles. Se mantiene el foco quieto al cambiar de seccion, las flechas, la red de seguridad del panel vacio y el titulo sin numero de version."
 }
