@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.110",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.110/Instalar-Ol-Producciones-Broadcast-1.0.110.exe",
-  "sha256": "de983b891739678ff20df48d9760e8c0b343c4939548b6cee9464488fe4b166d",
-  "notas": "Configuración, el diseño completo de una sola vez: navegación vertical en los tres niveles con el contenido a la derecha y el foco donde se navega; columnas ajustadas (150, 140 y 130) y ventana más ancha para que nada se corte; etiquetas cortas, sin paréntesis, listas de efectos ni atajos, y la explicación en la ayuda que se pide con F1 o con el botón Ayuda de esta sección; la ventana abre en el acto y las secciones se arman enseguida; Red y Locuciones ya no quedan en blanco y ninguna sección queda vacía: si algo falla se arma igual y el aviso dice la sección y el motivo, y la red de seguridad mira los controles que de verdad se ven y, si no hay ninguno, vuelve al diseño anterior."
+  "versionName": "1.0.111",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.111/Instalar-Ol-Producciones-Broadcast-1.0.111.exe",
+  "sha256": "69a60abb201862b94ff79cf792c53ed7ef583e906d39109dbea1a80277d1be87",
+  "notas": "Red de seguridad reforzada: mira cinco veces en dos segundos, cuenta los controles que de verdad se ven dentro del panel recorriendo el árbol, y si nunca ve nada deshace las listas verticales y vuelve sola al diseño de pestañas arriba, dejando en errores.log el árbol completo del panel, la lista de pestañas y cuál estaba elegida."
 }
