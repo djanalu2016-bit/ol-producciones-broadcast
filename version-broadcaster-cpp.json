@@ -1,6 +1,6 @@
 {
     "versionName": "1.0.6",
-    "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.6/Instalar-Ol-Producciones-Broadcaster-Cpp.5.exe",
+    "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.6/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
     "sha256": "c7059508b134ab28d143fdefb5adf3dbe08ae0f6359b558b65bbb82b3d0178c8",
     "notas": "Version en C++ de Ol Producciones Broadcast: servidor integrado Icecast/Shoutcast, para emitir desde esta misma maquina sin servidor de afuera, con limite de oyentes y pagina de estado; sonda de duracion de medios; efectos del canal de microfono en Audio, pestana Efectos del microfono; Configuracion en wxWidgets con cinco secciones, que dice por voz Configuracion abierta y Configuracion cerrada y toma el foco en las pestanas; aviso hablado que encuentra a NVDA; F12 dice la fecha de compilacion; servidor directo de audio remoto; puente para salir de CGNAT; procesador multibanda. Canal propio del C++."
 }
