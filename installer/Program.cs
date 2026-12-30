@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Drawing;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -57,8 +58,57 @@ static class Instalador
             try { if (!p.CloseMainWindow() || !p.WaitForExit(4000)) { p.Kill(); p.WaitForExit(2000); } } catch { }
     }
 
+    // Ventana de la licencia: se lee con el lector de pantalla y hay que aceptar para instalar.
+    static bool AceptarLicencia()
+    {
+        string texto;
+        try
+        {
+            Assembly asm = Assembly.GetExecutingAssembly();
+            using (Stream r = asm.GetManifestResourceStream("p/LICENCIA.txt"))
+            using (StreamReader sr = new StreamReader(r))
+                texto = sr.ReadToEnd();
+        }
+        catch { texto = "Licencia de OL Producciones. Todos los derechos reservados. El texto completo está en el archivo LICENCIA.txt que se instala con el programa."; }
+        using (var f = new Form())
+        {
+            f.Text = "Licencia de OL Producciones";
+            f.StartPosition = FormStartPosition.CenterScreen;
+            f.ClientSize = new Size(700, 560);
+            f.MinimizeBox = false;
+            f.MaximizeBox = false;
+            var txt = new TextBox
+            {
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                Dock = DockStyle.Fill,
+                Text = texto,
+                AccessibleName = "Texto de la licencia de OL Producciones",
+                Font = new Font("Segoe UI", 11f)
+            };
+            var panel = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 64, FlowDirection = FlowDirection.RightToLeft };
+            var acepto = new Button { Text = "Acepto", DialogResult = DialogResult.Yes, AutoSize = true, MinimumSize = new Size(150, 44), AccessibleName = "Acepto la licencia" };
+            var no = new Button { Text = "No acepto", DialogResult = DialogResult.No, AutoSize = true, MinimumSize = new Size(150, 44), AccessibleName = "No acepto la licencia" };
+            panel.Controls.Add(acepto);
+            panel.Controls.Add(no);
+            f.Controls.Add(txt);
+            f.Controls.Add(panel);
+            f.AcceptButton = acepto;
+            f.CancelButton = no;
+            return f.ShowDialog() == DialogResult.Yes;
+        }
+    }
+
     static int Poner(bool actualizar)
     {
+        // La licencia se muestra siempre, salvo en la actualización automática (/actualizar) o con /S:
+        // ahí ya se aceptó al instalar y no se puede dejar el programa esperando un clic.
+        if (!silencio && !actualizar && !AceptarLicencia())
+        {
+            MessageBox.Show("No se instaló nada. Para instalar " + Visible + " hay que aceptar la licencia.", "Instalador de " + Visible, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return 3;
+        }
         bool escritorio = !actualizar || File.Exists(Escritorio);
         // Si el programa está abierto, se va a cerrar para poder instalar: si está al aire, eso
         // corta la transmisión. Se avisa antes de hacerlo, salvo en la actualización automática,
@@ -98,7 +148,8 @@ static class Instalador
             k.SetValue("NoModify", 1, RegistryValueKind.DWord);
             k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         }
-        Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = dest, UseShellExecute = true });
+        // En una actualización automática no se reabre el programa.
+        if (!actualizar) Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = dest, UseShellExecute = true });
         return 0;
     }
 
