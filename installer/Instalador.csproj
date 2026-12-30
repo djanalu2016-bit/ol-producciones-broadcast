@@ -17,5 +17,6 @@
   <ItemGroup>
     <EmbeddedResource Include="payload\*" LogicalName="p/%(Filename)%(Extension)" />
     <EmbeddedResource Include="payload-loc\*" LogicalName="p/Locuciones/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="payload-textos\*" LogicalName="p/%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
