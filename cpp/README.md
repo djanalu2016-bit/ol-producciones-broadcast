@@ -2,7 +2,7 @@
 
 Esta carpeta (`cpp/`) es el port a C++ de las aplicaciones de escritorio de Ol Producciones. **Las versiones oficiales siguen siendo las de C#** (carpeta `src`). Nada de aquí se publica como oficial hasta igualar todas las funciones de la versión actual y probarse en un PC con NVDA. No toca `version-windows.json`.
 
-Código original. Licencia: Todos los derechos reservados, titulares Osvaldo Luis Ortiz Martínez y Ana Lucía Núñez Iza, en nombre de Ol Producciones.
+Código original. Licencia: todos los derechos reservados. Titular: Ol Producciones, Ecuador.
 
 ## Estructura
 - `libolp/`: biblioteca común reutilizable por todas las apps (JSON, configuración compatible con el ajustes.json de C#, actualizador, accesibilidad, base del motor de audio).
@@ -83,8 +83,6 @@ A petición de Ana (Telegram 82824965, 82856897, 82860338 y 82863245, 9 de dicie
 - Instaladores nativos net48 propios (mismo instalador simple que Broadcast, sin preguntas, con LICENCIA.txt): `Instalar-Ol-Producciones.exe` (Radios 1.14.0, mismos identificadores que la C#: carpeta %LOCALAPPDATA%\Programs\Ol Producciones, exe OlProducciones.exe, clave de desinstalación OLProducciones, accesos directos iguales, ajustes de %APPDATA%\OlProducciones conservados) e `Instalar-Ol-Producciones-TV.exe` (TV 1.0.0, instalación nueva). Ambos con autoactualización silenciosa: leen su JSON, descargan el instalador, verifican SHA-256 (olp/sha256.h, implementación propia) y lo lanzan con /actualizar.
 - Compilan con la cadena Zig; nada probado en Windows real ni con NVDA: la prueba real la hace Ana.
 
-## Advertencia de licencia en el instalador de Broadcast
-Detectado (9 de diciembre de 2026): la carpeta `installer/payload-textos/LICENCIA.txt` no estaba copiada en la carga del instalador, así que los instaladores de Broadcast recientes (al menos 1.0.49 a 1.0.51) no incluyen LICENCIA.txt. Pendiente corregirlo en la próxima compilación del instalador de Broadcast. Los instaladores C++ de Radios y TV sí incluyen su LICENCIA.txt.
 
 ## 9-dic-2026: se quita el respaldo UIA de los anuncios
 Pedido de Ana: el respaldo UIA (UiaRaiseNotificationEvent) hacía hablar al Narrador de Windows y no le gusta. Ahora `olp::hablar` anuncia SOLO por NVDA si está abierto (nvdaControllerClient); si no, no se dice nada. Afecta a Radios (1.14.1), TV (1.0.1) y Grupo Paso Fino Radio (1.0.1). Broadcaster no usa anuncios hablados, no cambia.
