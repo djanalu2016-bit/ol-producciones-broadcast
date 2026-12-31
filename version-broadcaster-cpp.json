@@ -1,6 +1,6 @@
 {
- "versionName": "1.0.16",
- "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.16/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
- "sha256": "d14ebf3483b88cbc7104a4defcfdd0f41df1245f7b29373e9a7925a7fa02e7a2",
- "notas": "Version en C++ de Ol Producciones Broadcaster. Arreglo del cierre: la pestana de Retransmisiones dejaba un temporizador vivo al cerrar Configuracion y el programa se caia al volver a abrirla; ahora se corta y se borra al cerrar. Afuera el planificador viejo: ya no estan los botones Abrir planificador, Reproducir eventos pendientes y Activar planificador, ni los atajos F2, F3 y Control+E. Atajos nuevos con la ventana principal enfocada: Alt+Shift+P dice si hay retransmision en curso, cual es y que suena, o que no hay ninguna; Control+Shift+P dice si hay otros eventos o no, y por ahora no hay porque el planificador todavia no esta. Exclusion por fechas en las retransmisiones: casilla en el cuadro de la retransmision, con dias de la semana o fechas concretas, horas o minutos y motivo; si hoy cae en una exclusion, al tocar Ejecutar retransmision no conecta y avisa el motivo. Corre en Windows 10. Canal propio del C++."
+ "versionName": "1.0.17",
+ "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.17/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+ "sha256": "3968310dd23fe41f95e513d1fab1090e3d1f847f44b4d583ee81454e3c0fdf68",
+ "notas": "Version en C++ de Ol Producciones Broadcaster. Arreglo: la configuracion ahora se vuelve a leer al abrir el programa; antes cada arranque empezaba de cero y se perdia todo lo cargado (locuciones, retransmisiones, encoders). Se mantiene el arreglo del cierre de Configuracion, el planificador viejo afuera, los atajos Alt+Shift+P y Control+Shift+P, y la exclusion por fechas en las retransmisiones, con dias de la semana o fechas, horas o minutos y motivo. Corre en Windows 10. Canal propio del C++."
 }
