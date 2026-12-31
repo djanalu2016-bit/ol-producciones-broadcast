@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.21",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.21/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
-  "sha256": "972c18db388bceca3386fd5a6fe63f1d5c062b6836aec653534b691d4679223f",
-  "notas": "Barra de menú Lista, Configuración, Herramientas y Ayuda, con atajo visible en cada ítem y recorrido con Alt. Las subpestañas que todavía no tienen su función avisan en voz alta y en pantalla al entrar."
+  "versionName": "1.0.22",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.22/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+  "sha256": "17f7535ed8da369b5d9cb4265317fe6f0dd7608eca0f144cc21d08c2080a4a32",
+  "notas": "El instalador pide aceptar la licencia con una linea corta, sin mostrar el texto, y ya no deja LICENCIA.txt ni LEEME.txt en la carpeta de instalacion. El menu Contactar por e-mail usa contacto@olproducciones.com."
 }
