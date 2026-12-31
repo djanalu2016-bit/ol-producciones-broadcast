@@ -1,6 +1,6 @@
 {
- "versionName": "1.0.17",
- "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.17/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
- "sha256": "3968310dd23fe41f95e513d1fab1090e3d1f847f44b4d583ee81454e3c0fdf68",
- "notas": "Version en C++ de Ol Producciones Broadcaster. Arreglo: la configuracion ahora se vuelve a leer al abrir el programa; antes cada arranque empezaba de cero y se perdia todo lo cargado (locuciones, retransmisiones, encoders). Se mantiene el arreglo del cierre de Configuracion, el planificador viejo afuera, los atajos Alt+Shift+P y Control+Shift+P, y la exclusion por fechas en las retransmisiones, con dias de la semana o fechas, horas o minutos y motivo. Corre en Windows 10. Canal propio del C++."
+ "versionName": "1.0.18",
+ "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.18/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+ "sha256": "7e8f530b9b9540640b1927b44418e63e06274880f32f2adc74bcf15f96800a69",
+ "notas": "Version en C++ de Ol Producciones Broadcaster. El cuadro de retransmision queda igual al del programa de referencia: nombre, tiempo maximo de espera en minutos y segundos, retransmision activa, Inmediata, y Origen, que cambia los campos (receptor remoto o direccion por URL con latencia y detector de silencio). Inmediata arranca la retransmision al aceptar. Tres pestanas: Horarios, que necesita el planificador nuevo; Fin y tonos; y Audio, que se ve solo con receptor remoto. La exclusion por fechas pasa a ser un boton. En la pestana quedan el texto fijo, el titulo Retransmisiones configuradas, la lista con el resumen de cada una y solo Agregar, Editar y Quitar. Se mantiene el arreglo que vuelve a leer la configuracion al abrir. Corre en Windows 10. Canal propio del C++."
 }
