@@ -1,6 +1,6 @@
 {
- "versionName": "1.0.20",
- "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.20/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
- "sha256": "12e62a43bea1c88dc23a3b20bb21a153f4d1ff533fcaa0646709f69154a0cd22",
- "notas": "Version en C++ de Ol Producciones Broadcaster. Los dos avisos de estado funcionan siempre: Alt+Shift+P antes se descartaba porque Windows lo entrega como tecla de sistema, y con Configuracion abierta no se atendia ninguno de los dos; ahora responden en la ventana principal y con Configuracion abierta. Si el programa no puede hablar, queda anotado en el registro de arranque el motivo: no encontro la biblioteca de NVDA, NVDA no esta corriendo, o el aviso se salteo porque otro hilo estaba hablando. Se mantiene lo de la 1.0.18. Corre en Windows 10. Canal propio del C++."
+  "versionName": "1.0.21",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.21/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+  "sha256": "972c18db388bceca3386fd5a6fe63f1d5c062b6836aec653534b691d4679223f",
+  "notas": "Barra de menú Lista, Configuración, Herramientas y Ayuda, con atajo visible en cada ítem y recorrido con Alt. Las subpestañas que todavía no tienen su función avisan en voz alta y en pantalla al entrar."
 }
