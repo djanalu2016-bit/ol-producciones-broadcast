@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.117",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/v1.0.117/Instalar-Ol-Producciones-Broadcast-1.0.117.exe",
-  "sha256": "8226e98ac73f8ca304d39590d08448c9af1a683d39729510bfb9d4c5aa6bceb9",
-  "notas": "Canal de desarrollo encendido, como en la app de la referencia, y encendido otra vez en la instalacion de Ana si la 1.0.116 se lo apago. La casilla queda en Configuracion para cambiarlo. Se saco de verdad el codigo de las listas verticales de subpestanas, que tocaba las paginas despues de armadas. Y ahora el registro anota cuantos controles tiene cada subpestana al terminar el armado, para encontrar cuales quedan vacias."
+ "versionName": "0.0.0",
+ "installer_url": "",
+ "sha256": "",
+ "notas": "El programa anterior en C# se retiro. El programa vigente es Ol Producciones Broadcaster, en C++, con su propio canal: version-broadcaster-cpp.json."
 }
