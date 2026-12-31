@@ -1,6 +1,6 @@
 {
- "versionName": "1.0.18",
- "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.18/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
- "sha256": "7e8f530b9b9540640b1927b44418e63e06274880f32f2adc74bcf15f96800a69",
- "notas": "Version en C++ de Ol Producciones Broadcaster. El cuadro de retransmision queda igual al del programa de referencia: nombre, tiempo maximo de espera en minutos y segundos, retransmision activa, Inmediata, y Origen, que cambia los campos (receptor remoto o direccion por URL con latencia y detector de silencio). Inmediata arranca la retransmision al aceptar. Tres pestanas: Horarios, que necesita el planificador nuevo; Fin y tonos; y Audio, que se ve solo con receptor remoto. La exclusion por fechas pasa a ser un boton. En la pestana quedan el texto fijo, el titulo Retransmisiones configuradas, la lista con el resumen de cada una y solo Agregar, Editar y Quitar. Se mantiene el arreglo que vuelve a leer la configuracion al abrir. Corre en Windows 10. Canal propio del C++."
+ "versionName": "1.0.19",
+ "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.19/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+ "sha256": "23b3a11ad3f3743349d17af0c1b8d6d69b4104e607cb10926eec9ffbd2fd9931",
+ "notas": "Version en C++ de Ol Producciones Broadcaster. El instalador muestra la ventana de licencia antes de instalar, con el texto completo y Acepto o No acepto; si no se acepta, no instala, y cuando lo llama la actualizacion automatica no pregunta. En esa ventana el nombre ahora dice Ol Producciones con ele minuscula, igual que en el resto del programa y del instalador; el documento de licencia no cambia. Se mantiene todo lo de la 1.0.18: el cuadro de retransmision con los campos del programa de referencia, Inmediata, las tres pestanas y la exclusion por fechas como boton. Corre en Windows 10. Canal propio del C++."
 }
