@@ -1,6 +1,6 @@
 {
- "versionName": "1.0.19",
- "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.19/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
- "sha256": "23b3a11ad3f3743349d17af0c1b8d6d69b4104e607cb10926eec9ffbd2fd9931",
- "notas": "Version en C++ de Ol Producciones Broadcaster. El instalador muestra la ventana de licencia antes de instalar, con el texto completo y Acepto o No acepto; si no se acepta, no instala, y cuando lo llama la actualizacion automatica no pregunta. En esa ventana el nombre ahora dice Ol Producciones con ele minuscula, igual que en el resto del programa y del instalador; el documento de licencia no cambia. Se mantiene todo lo de la 1.0.18: el cuadro de retransmision con los campos del programa de referencia, Inmediata, las tres pestanas y la exclusion por fechas como boton. Corre en Windows 10. Canal propio del C++."
+ "versionName": "1.0.20",
+ "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.20/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+ "sha256": "12e62a43bea1c88dc23a3b20bb21a153f4d1ff533fcaa0646709f69154a0cd22",
+ "notas": "Version en C++ de Ol Producciones Broadcaster. Los dos avisos de estado funcionan siempre: Alt+Shift+P antes se descartaba porque Windows lo entrega como tecla de sistema, y con Configuracion abierta no se atendia ninguno de los dos; ahora responden en la ventana principal y con Configuracion abierta. Si el programa no puede hablar, queda anotado en el registro de arranque el motivo: no encontro la biblioteca de NVDA, NVDA no esta corriendo, o el aviso se salteo porque otro hilo estaba hablando. Se mantiene lo de la 1.0.18. Corre en Windows 10. Canal propio del C++."
 }
