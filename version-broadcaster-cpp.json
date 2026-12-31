@@ -1,6 +1,6 @@
 {
- "versionName": "1.0.11",
- "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.11/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
- "sha256": "0270d1d18e570c4a92e0315f7afae4d4512d3207350ad7e549d9df2c04b3c37b",
- "notas": "Version en C++ de Ol Producciones Broadcast. Arreglo del instalador: buscaba el programa con un nombre mal escrito y por eso no lo abria al terminar de instalar; ahora lo abre bien y tambien lo encuentra para cerrarlo. El instalador vuelve a mostrar la licencia, hay que aceptarla, y deja LICENCIA.txt y LEEME.txt junto al programa. Entra la pestana Retransmisiones, en Configuracion, dentro de Locuciones: se agregan, se editan y se quitan emisoras, se conectan y se desconectan desde ahi, el audio entra al aire como una fuente mas, muestra estado y titulo, y si se corta reintenta solo cada cinco segundos. Corre en Windows 10. Canal propio del C++."
+ "versionName": "1.0.12",
+ "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.12/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+ "sha256": "924c4180e877ff54a994834315ea4dd08b3b1aa951c651e0dd855d90d2f833dc",
+ "notas": "Version en C++ de Ol Producciones Broadcast, la definitiva. La ventana, el manual, la configuracion y los avisos dicen Ol Producciones Broadcast a secas: se saco la palabra nuevo. Arreglo del instalador: buscaba el programa con un nombre mal escrito y no lo abria al terminar de instalar; ahora lo abre bien y tambien lo encuentra para cerrarlo. El instalador vuelve a mostrar la licencia, hay que aceptarla, y deja LICENCIA.txt y LEEME.txt junto al programa. Entra la pestana Retransmisiones, en Configuracion, dentro de Locuciones: se agregan, se editan y se quitan emisoras, se conectan y se desconectan, el audio entra al aire como una fuente mas, muestra estado y titulo, y si se corta reintenta solo cada cinco segundos. Corre en Windows 10. Canal propio del C++."
 }
