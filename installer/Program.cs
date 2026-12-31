@@ -10,11 +10,11 @@ using Microsoft.Win32;
 
 static class Instalador
 {
-    const string Nombre = "Ol Producciones Broadcast"; // carpetas y accesos directos: no cambiar, rompe la cadena de actualización
+    const string Nombre = "Ol Producciones Broadcaster"; // carpetas y accesos directos: no cambiar, rompe la cadena de actualización
     const string Visible = "Ol Producciones Broadcaster"; // nombre que se ve y se oye
-    const string Version = "1.0.62";
+    const string Version = "1.0.22";
     const string Clave = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\OLProduccionesBroadcast";
-    const string Exe = "OlProduccionesBroadcast.exe";
+    const string Exe = "OlProduccionesBroadcaster.exe";
     static bool silencio;
 
     static string Destino { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", Nombre); } }
@@ -54,45 +54,38 @@ static class Instalador
 
     static void CerrarApp()
     {
-        foreach (Process p in Process.GetProcessesByName("OlProduccionesBroadcast"))
+        foreach (Process p in Process.GetProcessesByName("OlProduccionesBroadcaster"))
             try { if (!p.CloseMainWindow() || !p.WaitForExit(4000)) { p.Kill(); p.WaitForExit(2000); } } catch { }
     }
 
-    // Ventana de la licencia: se lee con el lector de pantalla y hay que aceptar para instalar.
+    // Ventana del acuerdo de licencia: no muestra el texto de la licencia, solo una linea corta
+    // que dice que al instalar se acepta, y los botones Acepto / No acepto. El texto completo de la
+    // licencia queda dentro del instalador y en el repositorio, pero no se muestra ni se deja suelto
+    // en la carpeta de instalacion.
     static bool AceptarLicencia()
     {
-        string texto;
-        try
-        {
-            Assembly asm = Assembly.GetExecutingAssembly();
-            using (Stream r = asm.GetManifestResourceStream("p/LICENCIA.txt"))
-            using (StreamReader sr = new StreamReader(r))
-                texto = sr.ReadToEnd();
-        }
-        catch { texto = "Licencia de OL Producciones. Todos los derechos reservados. El texto completo está en el archivo LICENCIA.txt que se instala con el programa."; }
         using (var f = new Form())
         {
-            f.Text = "Licencia de OL Producciones";
+            f.Text = "Licencia de Ol Producciones";
             f.StartPosition = FormStartPosition.CenterScreen;
-            f.ClientSize = new Size(700, 560);
+            f.ClientSize = new Size(560, 190);
             f.MinimizeBox = false;
             f.MaximizeBox = false;
-            var txt = new TextBox
+            var linea = new Label
             {
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
+                Text = "Al instalar aceptas la licencia de Ol Producciones.",
                 Dock = DockStyle.Fill,
-                Text = texto,
-                AccessibleName = "Texto de la licencia de OL Producciones",
-                Font = new Font("Segoe UI", 11f)
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(16),
+                AccessibleName = "Al instalar aceptas la licencia de Ol Producciones",
+                Font = new Font("Segoe UI", 12f)
             };
             var panel = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 64, FlowDirection = FlowDirection.RightToLeft };
             var acepto = new Button { Text = "Acepto", DialogResult = DialogResult.Yes, AutoSize = true, MinimumSize = new Size(150, 44), AccessibleName = "Acepto la licencia" };
             var no = new Button { Text = "No acepto", DialogResult = DialogResult.No, AutoSize = true, MinimumSize = new Size(150, 44), AccessibleName = "No acepto la licencia" };
             panel.Controls.Add(acepto);
             panel.Controls.Add(no);
-            f.Controls.Add(txt);
+            f.Controls.Add(linea);
             f.Controls.Add(panel);
             f.AcceptButton = acepto;
             f.CancelButton = no;
@@ -113,7 +106,7 @@ static class Instalador
         // Si el programa está abierto, se va a cerrar para poder instalar: si está al aire, eso
         // corta la transmisión. Se avisa antes de hacerlo, salvo en la actualización automática,
         // que ya lo avisó el propio programa.
-        if (!silencio && Process.GetProcessesByName("OlProduccionesBroadcast").Length > 0)
+        if (!silencio && Process.GetProcessesByName("OlProduccionesBroadcaster").Length > 0)
         {
             if (MessageBox.Show("Ol Producciones Broadcaster está abierto y se va a cerrar para instalar. Si está transmitiendo, la transmisión se corta mientras se instala, unos segundos.\n\n¿Quieres continuar?", "Instalador de " + Visible, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return 3;
         }
@@ -126,12 +119,31 @@ static class Instalador
         foreach (string nombre in asm.GetManifestResourceNames())
         {
             if (!nombre.StartsWith("p/", StringComparison.Ordinal)) continue;
+            // La licencia y el LEEME quedan dentro del instalador, no como archivo suelto junto al programa.
+            string suelto = nombre.Substring(2);
+            if (string.Equals(suelto, "LICENCIA.txt", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(suelto, "LEEME.txt", StringComparison.OrdinalIgnoreCase)) continue;
             using (Stream r = asm.GetManifestResourceStream(nombre))
             { string ruta = Path.Combine(dest, nombre.Substring(2).Replace('/', Path.DirectorySeparatorChar)); Directory.CreateDirectory(Path.GetDirectoryName(ruta)); using (FileStream f = File.Create(ruta)) r.CopyTo(f); }
         }
+        string exe = Path.Combine(dest, Exe);
+        if (!File.Exists(exe))
+        {
+            Aviso("No se pudo escribir " + Exe + " en " + dest + ".\nPuede que el antivirus lo haya bloqueado. Revisá esa carpeta y volvé a intentarlo.", MessageBoxIcon.Error);
+            return 4;
+        }
+        // La carpeta de la versión anterior se llamaba sin "er": si quedó, se borra para que no
+        // queden dos instalaciones con dos accesos directos distintos.
+        try
+        {
+            string vieja = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ol Producciones Broadcast");
+            if (!string.Equals(vieja, dest, StringComparison.OrdinalIgnoreCase) && Directory.Exists(vieja)) Directory.Delete(vieja, true);
+            string menuViejo = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "Ol Producciones Broadcast");
+            if (Directory.Exists(menuViejo)) Directory.Delete(menuViejo, true);
+        }
+        catch { }
         string des = Path.Combine(dest, "Desinstalar.exe");
         File.Copy(Application.ExecutablePath, des, true);
-        string exe = Path.Combine(dest, Exe);
         Directory.CreateDirectory(MenuInicio);
         Acceso(Path.Combine(MenuInicio, Nombre + ".lnk"), exe, dest, Nombre);
         Acceso(Path.Combine(MenuInicio, "Desinstalar " + Nombre + ".lnk"), des, dest, "Quitar " + Nombre + " de esta computadora");
@@ -149,7 +161,18 @@ static class Instalador
             k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         }
         // En una actualización automática no se reabre el programa.
-        if (!actualizar) Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = dest, UseShellExecute = true });
+        if (!actualizar)
+        {
+            for (int intento = 0; intento < 3; intento++)
+            {
+                try { Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = dest, UseShellExecute = true }); break; }
+                catch (Exception e)
+                {
+                    if (intento == 2) Aviso("El programa quedó instalado en " + dest + ", pero no se pudo abrir: " + e.Message + "\nAbrilo con el acceso directo del menú Inicio.", MessageBoxIcon.Warning);
+                    else Thread.Sleep(700);
+                }
+            }
+        }
         return 0;
     }
 

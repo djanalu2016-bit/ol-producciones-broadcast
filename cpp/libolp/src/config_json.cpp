@@ -31,6 +31,67 @@ void normalizarShoutcast(EncoderCfg& ec) {
   if (ec.shoutVer != "2") ec.shoutVer = "1";
 }
 
+RetransmisionCfg retransmisionDesdeJson(const Json& l) {
+  RetransmisionCfg r;
+  r.nombre = siNoVacio(l.at("Nombre").str(), "Nueva retransmisión");
+  r.url = l.at("Url").str();
+  r.usuario = l.at("Usuario").str();
+  r.claveProt = l.at("ClaveProt").str();
+  for (const Json& e : l.at("Exclusiones").a) r.exclusiones.push_back(e.str());
+  r.activa = l.at("Activa").type == Json::Bool ? l.at("Activa").b : true;
+  r.inmediata = l.at("Inmediata").type == Json::Bool && l.at("Inmediata").b;
+  r.esperaMin = l.at("EsperaMin").type == Json::Number ? l.at("EsperaMin").num(10) : 10;
+  r.esperaSeg = l.at("EsperaSeg").type == Json::Number ? l.at("EsperaSeg").num(0) : 0;
+  r.origen = siNoVacio(l.at("Origen").str(), "Receptor remoto");
+  r.receptor = siNoVacio(l.at("Receptor").str(), "1. Recepción remota 1");
+  r.latenciaMs = l.at("LatenciaMs").type == Json::Number ? l.at("LatenciaMs").num(600) : 600;
+  r.detectorSilencio = l.at("DetectorSilencio").type == Json::Bool && l.at("DetectorSilencio").b;
+  r.finTipo = siNoVacio(l.at("FinTipo").str(), "tono");
+  r.finHoras = l.at("FinHoras").str();
+  r.finMinutos = l.at("FinMinutos").str();
+  r.finSegundos = l.at("FinSegundos").str();
+  r.esperarTonoConexion = l.at("EsperarTonoConexion").type == Json::Bool && l.at("EsperarTonoConexion").b;
+  r.detectarTonoDesconexion = l.at("DetectarTonoDesconexion").type == Json::Bool && l.at("DetectarTonoDesconexion").b;
+  r.audioEntrada = l.at("AudioEntrada").type == Json::Number ? l.at("AudioEntrada").n : 0.0;
+  r.audioSalida = l.at("AudioSalida").type == Json::Number ? l.at("AudioSalida").n : 0.0;
+  r.audioAnterior = l.at("AudioAnterior").type == Json::Number ? l.at("AudioAnterior").n : 0.0;
+  r.detectorReceptor = siNoVacio(l.at("DetectorReceptor").str(), "Usar ajuste del receptor");
+  r.umbralSilencio = l.at("UmbralSilencio").type == Json::Number ? l.at("UmbralSilencio").n : -55.0;
+  r.duracionSilencio = l.at("DuracionSilencio").type == Json::Number ? l.at("DuracionSilencio").n : 2.0;
+  return r;
+}
+
+Json retransmisionAJson(const RetransmisionCfg& r) {
+  Json l; l.type = Json::Object;
+  l.o["Nombre"] = jstr(r.nombre);
+  l.o["Url"] = jstr(r.url);
+  l.o["Usuario"] = jstr(r.usuario);
+  l.o["ClaveProt"] = jstr(r.claveProt);
+  Json ex; ex.type = Json::Array; for (const std::string& e : r.exclusiones) ex.a.push_back(jstr(e));
+  l.o["Exclusiones"] = ex;
+  l.o["Activa"] = jbool(r.activa);
+  l.o["Inmediata"] = jbool(r.inmediata);
+  { Json n; n.type = Json::Number; n.n = r.esperaMin; l.o["EsperaMin"] = n; }
+  { Json n; n.type = Json::Number; n.n = r.esperaSeg; l.o["EsperaSeg"] = n; }
+  l.o["Origen"] = jstr(r.origen);
+  l.o["Receptor"] = jstr(r.receptor);
+  { Json n; n.type = Json::Number; n.n = r.latenciaMs; l.o["LatenciaMs"] = n; }
+  l.o["DetectorSilencio"] = jbool(r.detectorSilencio);
+  l.o["FinTipo"] = jstr(r.finTipo);
+  l.o["FinHoras"] = jstr(r.finHoras);
+  l.o["FinMinutos"] = jstr(r.finMinutos);
+  l.o["FinSegundos"] = jstr(r.finSegundos);
+  l.o["EsperarTonoConexion"] = jbool(r.esperarTonoConexion);
+  l.o["DetectarTonoDesconexion"] = jbool(r.detectarTonoDesconexion);
+  { Json n; n.type = Json::Number; n.n = r.audioEntrada; l.o["AudioEntrada"] = n; }
+  { Json n; n.type = Json::Number; n.n = r.audioSalida; l.o["AudioSalida"] = n; }
+  { Json n; n.type = Json::Number; n.n = r.audioAnterior; l.o["AudioAnterior"] = n; }
+  l.o["DetectorReceptor"] = jstr(r.detectorReceptor);
+  { Json n; n.type = Json::Number; n.n = r.umbralSilencio; l.o["UmbralSilencio"] = n; }
+  { Json n; n.type = Json::Number; n.n = r.duracionSilencio; l.o["DuracionSilencio"] = n; }
+  return l;
+}
+
 EncoderCfg encoderDesdeJson(const Json& l) {
   EncoderCfg ec;
   ec.id = l.at("Id").str();
@@ -93,6 +154,8 @@ Json encoderAJson(const EncoderCfg& ec) {
 }  // namespace
 
 std::string EncoderCfg::clave() const { return Config::desproteger(claveProt); }
+std::string RetransmisionCfg::clave() const { return Config::desproteger(claveProt); }
+void RetransmisionCfg::ponerClave(const std::string& texto) { claveProt = Config::proteger(texto); }
 void EncoderCfg::ponerClave(const std::string& texto) { claveProt = Config::proteger(texto); }
 std::string EncoderCfg::certClave() const { return Config::desproteger(certClaveProt); }
 void EncoderCfg::ponerCertClave(const std::string& texto) { certClaveProt = Config::proteger(texto); }
@@ -170,12 +233,66 @@ Config Config::fromJson(const Json& j) {
   // Identificaciones automáticas (claves de la 1.0.51).
   c.hourSpeech = j.at("HourSpeech").boolean(false);
   c.halfHour = j.at("HalfHour").boolean(false);
+  c.hourFolder = j.at("HourFolder").str();
+  c.hourVolume = j.at("HourVolume").type == Json::Number ? (int)j.at("HourVolume").num(100) : 100;
+  c.parrillaVolumen = j.at("ParrillaVolumen").type == Json::Number ? (int)j.at("ParrillaVolumen").num(100) : 100;
+  {
+    const Json& lista = j.at("Parrilla");
+    if (lista.type == Json::Array) {
+      for (const Json& o : lista.a) {
+        EventoParrillaCfg e;
+        e.nombre = o.at("Nombre").str();
+        e.archivo = o.at("Archivo").str();
+        e.hora = (int)o.at("Hora").num(0);
+        e.minuto = (int)o.at("Minuto").num(0);
+        e.segundo = (int)o.at("Segundo").num(0);
+        e.dias = (unsigned char)(int)o.at("Dias").num(0x7F);
+        e.prioridad = (int)o.at("Prioridad").num(0);
+        e.activo = o.at("Activo").boolean(true);
+        c.parrilla.push_back(e);
+      }
+    }
+  }
   c.idEvery = j.at("IdEvery").type == Json::Number ? j.at("IdEvery").num(0) : 0;
   c.idFile = j.at("IdFile").str();
 
   // Servidor de emisión (claves St*).
   c.stKind = siNoVacio(j.at("StKind").str(), "Icecast");
+  c.stMaxOyentes = j.at("StMaxOyentes").type == Json::Number ? (int)j.at("StMaxOyentes").num(100) : 100;
   c.stHost = j.at("StHost").str();
+  c.puenteUsar = j.at("PuenteUsar").type == Json::Bool && j.at("PuenteUsar").b;
+  c.puenteServidor = j.at("PuenteServidor").str();
+  c.puentePuerto = j.at("PuentePuerto").type == Json::Number ? (int)j.at("PuentePuerto").num(7800) : 7800;
+  c.puenteEstacion = j.at("PuenteEstacion").str();
+  c.puenteDestino = j.at("PuenteDestino").str();
+  if (c.puenteDestino.empty()) c.puenteDestino = "127.0.0.1:9000";
+  c.puenteClaveProt = j.at("PuenteClaveProt").str();
+  c.directoUsar = j.at("DirectoUsar").type == Json::Bool && j.at("DirectoUsar").b;
+  c.directoPuerto = j.at("DirectoPuerto").type == Json::Number ? (int)j.at("DirectoPuerto").num(9000) : 9000;
+  if (j.at("DirectoUsuario").type == Json::String && !j.at("DirectoUsuario").str().empty())
+    c.directoUsuario = j.at("DirectoUsuario").str();
+  c.directoClaveProt = j.at("DirectoClaveProt").str();
+  if (j.at("DirectoBitrates").type == Json::String && !j.at("DirectoBitrates").str().empty())
+    c.directoBitrates = j.at("DirectoBitrates").str();
+  c.directoCert = j.at("DirectoCert").str();
+  c.directoCertClave = j.at("DirectoCertClave").str();
+  // Efectos del micrófono (Fx*).
+  {
+    AjustesEfectos& f = c.efectosMic;
+    f.puertaActiva = j.at("FxPuerta").boolean(false);
+    f.puertaUmbralDb = j.at("FxPuertaUmbral").type == Json::Number ? j.at("FxPuertaUmbral").num(-45.0) : -45.0;
+    f.puertaReduccionDb = j.at("FxPuertaReduccion").type == Json::Number ? j.at("FxPuertaReduccion").num(-60.0) : -60.0;
+    f.chorusActivo = j.at("FxChorus").boolean(false);
+    f.chorusMezcla = j.at("FxChorusMezcla").type == Json::Number ? j.at("FxChorusMezcla").num(0.35) : 0.35;
+    f.flangerActivo = j.at("FxFlanger").boolean(false);
+    f.flangerMezcla = j.at("FxFlangerMezcla").type == Json::Number ? j.at("FxFlangerMezcla").num(0.4) : 0.4;
+    f.delayActivo = j.at("FxDelay").boolean(false);
+    f.delayMezcla = j.at("FxDelayMezcla").type == Json::Number ? j.at("FxDelayMezcla").num(0.25) : 0.25;
+    f.delayRealimentacion = j.at("FxDelayFeedback").type == Json::Number ? j.at("FxDelayFeedback").num(0.3) : 0.3;
+    f.reverbActiva = j.at("FxReverb").boolean(false);
+    f.reverbMezcla = j.at("FxReverbMezcla").type == Json::Number ? j.at("FxReverbMezcla").num(0.2) : 0.2;
+    f.reverbDecaimiento = j.at("FxReverbDecaimiento").type == Json::Number ? j.at("FxReverbDecaimiento").num(0.5) : 0.5;
+  }
   c.stMount = siNoVacio(j.at("StMount").str(), "/stream");
   c.stUser = siNoVacio(j.at("StUser").str(), "source");
   c.stPassProt = j.at("StPassProt").str();
@@ -202,6 +319,7 @@ Config Config::fromJson(const Json& j) {
 
   // Codificadores.
   for (const Json& l : j.at("Encoders").a) c.encoders.push_back(encoderDesdeJson(l));
+  for (const Json& l : j.at("Retransmisiones").a) c.retransmisiones.push_back(retransmisionDesdeJson(l));
 
   // Migración de la 1.0.51: si no hay codificadores, el servidor viejo se convierte en uno, y si el
   // servidor integrado estaba encendido en Opc["srvOn"] también aparece.
@@ -255,10 +373,56 @@ Json Config::toJson() const {
   j.o["UpdCanal"] = jstr(updCanal); j.o["CanalDesarrollo"] = jbool(canalDesarrollo);
   j.o["RecSinProc"] = jbool(recSinProc); j.o["EmiSinProc"] = jbool(emiSinProc);
   j.o["HourSpeech"] = jbool(hourSpeech); j.o["HalfHour"] = jbool(halfHour);
+  j.o["HourFolder"] = jstr(hourFolder);
+  j.o["HourVolume"] = jnum(hourVolume);
+  j.o["ParrillaVolumen"] = jnum(parrillaVolumen);
+  {
+    Json lista; lista.type = Json::Array;
+    for (const EventoParrillaCfg& e : parrilla) {
+      Json o; o.type = Json::Object;
+      o.o["Nombre"] = jstr(e.nombre);
+      o.o["Archivo"] = jstr(e.archivo);
+      o.o["Hora"] = jnum(e.hora);
+      o.o["Minuto"] = jnum(e.minuto);
+      o.o["Segundo"] = jnum(e.segundo);
+      o.o["Dias"] = jnum((int)e.dias);
+      o.o["Prioridad"] = jnum(e.prioridad);
+      o.o["Activo"] = jbool(e.activo);
+      lista.a.push_back(o);
+    }
+    j.o["Parrilla"] = lista;
+  }
   j.o["IdEvery"] = jnum(idEvery); j.o["IdFile"] = jstr(idFile);
+  j.o["PuenteUsar"] = jbool(puenteUsar);
+  j.o["PuenteServidor"] = jstr(puenteServidor);
+  j.o["PuentePuerto"] = jnum(puentePuerto);
+  j.o["PuenteEstacion"] = jstr(puenteEstacion);
+  j.o["PuenteDestino"] = jstr(puenteDestino);
+  j.o["PuenteClaveProt"] = jstr(puenteClaveProt);
+  j.o["DirectoUsar"] = jbool(directoUsar);
+  j.o["DirectoPuerto"] = jnum(directoPuerto);
+  j.o["DirectoUsuario"] = jstr(directoUsuario);
+  j.o["DirectoClaveProt"] = jstr(directoClaveProt);
+  j.o["DirectoBitrates"] = jstr(directoBitrates);
+  j.o["DirectoCert"] = jstr(directoCert);
+  j.o["DirectoCertClave"] = jstr(directoCertClave);
+  j.o["FxPuerta"] = jbool(efectosMic.puertaActiva);
+  j.o["FxPuertaUmbral"] = jnum(efectosMic.puertaUmbralDb);
+  j.o["FxPuertaReduccion"] = jnum(efectosMic.puertaReduccionDb);
+  j.o["FxChorus"] = jbool(efectosMic.chorusActivo);
+  j.o["FxChorusMezcla"] = jnum(efectosMic.chorusMezcla);
+  j.o["FxFlanger"] = jbool(efectosMic.flangerActivo);
+  j.o["FxFlangerMezcla"] = jnum(efectosMic.flangerMezcla);
+  j.o["FxDelay"] = jbool(efectosMic.delayActivo);
+  j.o["FxDelayMezcla"] = jnum(efectosMic.delayMezcla);
+  j.o["FxDelayFeedback"] = jnum(efectosMic.delayRealimentacion);
+  j.o["FxReverb"] = jbool(efectosMic.reverbActiva);
+  j.o["FxReverbMezcla"] = jnum(efectosMic.reverbMezcla);
+  j.o["FxReverbDecaimiento"] = jnum(efectosMic.reverbDecaimiento);
   j.o["StKind"] = jstr(stKind); j.o["StHost"] = jstr(stHost); j.o["StMount"] = jstr(stMount); j.o["StUser"] = jstr(stUser);
   j.o["StPassProt"] = jstr(stPassProt); j.o["StName"] = jstr(stName); j.o["StGenre"] = jstr(stGenre); j.o["StUrl"] = jstr(stUrl);
-  j.o["StPort"] = jnum(stPort); j.o["StKbps"] = jnum(stKbps); j.o["StSsl"] = jbool(stSsl); j.o["StAuto"] = jbool(stAuto);
+  j.o["StPort"] = jnum(stPort); j.o["StKbps"] = jnum(stKbps);
+  j.o["StMaxOyentes"] = jnum(stMaxOyentes); j.o["StSsl"] = jbool(stSsl); j.o["StAuto"] = jbool(stAuto);
   if (claveSinCifrar.empty()) j.o.erase("Clave");   // la clave nunca se escribe en texto plano
   else j.o["Clave"] = jstr(claveSinCifrar);
   Json locs; locs.type = Json::Array;
@@ -283,6 +447,7 @@ Json Config::toJson() const {
   Json encs; encs.type = Json::Array;
   for (const EncoderCfg& ec : encoders) encs.a.push_back(encoderAJson(ec));
   j.o["Encoders"] = encs;
+  Json rets; rets.type = Json::Array; for (const RetransmisionCfg& r : retransmisiones) rets.a.push_back(retransmisionAJson(r)); j.o["Retransmisiones"] = rets;
   return j;
 }
 }

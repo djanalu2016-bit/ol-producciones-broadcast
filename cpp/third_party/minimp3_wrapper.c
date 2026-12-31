@@ -101,3 +101,55 @@ float* olp_mp3_decodificar(const unsigned char* datos, int largo, int* canales, 
 }
 
 void olp_mp3_liberar(float* datos) { free(datos); }
+
+// ---- Decodificación por pedazos, para el chorro de una emisora de internet ----
+// Una emisora no entrega un archivo: entrega el audio a medida que suena. Acá se mantiene un
+// decodificador vivo entre pedazo y pedazo, para no perder la continuidad del MP3 (el "bit
+// reservoir"): si se empezara de cero en cada marco, se oiría con golpes.
+
+typedef struct {
+  mp3dec_t dec;
+  int canales, hz;
+} olp_mp3_flujo;
+
+void* olp_mp3_flujo_abrir(void) {
+  olp_mp3_flujo* f = (olp_mp3_flujo*)calloc(1, sizeof(olp_mp3_flujo));
+  if (!f) return NULL;
+  mp3dec_init(&f->dec);
+  return f;
+}
+
+void olp_mp3_flujo_cerrar(void* maneja) { free(maneja); }
+
+// Decodifica todos los marcos completos que entren en 'datos'. Escribe float entrelazado en
+// 'salida' (hasta 'maxMuestras' por canal) y devuelve cuántas muestras por canal escribió.
+// En 'consumidos' deja cuántos bytes se usaron; en 'canales' y 'hz', lo que diga el primer marco.
+int olp_mp3_flujo_decodificar(void* maneja, const unsigned char* datos, int largo, float* salida,
+                              int maxMuestras, int* canales, int* hz, int* consumidos) {
+  olp_mp3_flujo* f = (olp_mp3_flujo*)maneja;
+  *consumidos = 0; *canales = f ? f->canales : 0; *hz = f ? f->hz : 0;
+  if (!f || !datos || largo <= 0 || !salida || maxMuestras <= 0) return 0;
+  int usados = 0, escritas = 0;
+  short pcm[MINIMP3_MAX_SAMPLES_PER_FRAME];
+  while (usados < largo) {
+    mp3dec_frame_info_t info;
+    memset(&info, 0, sizeof info);
+    const int muestras = mp3dec_decode_frame(&f->dec, datos + usados, largo - usados, pcm, &info);
+    if (info.frame_bytes <= 0) break;              // todavía no hay un marco completo
+    usados += info.frame_bytes;
+    if (muestras > 0) {
+      if (info.channels > 0) f->canales = info.channels;
+      if (info.hz > 0) f->hz = info.hz;
+      const int ch = info.channels > 0 ? info.channels : 1;
+      if (escritas + muestras > maxMuestras) break;
+      // Se entrega tal como viene (mono o estéreo); quien llama decide qué hacer con el mono.
+      for (int i = 0; i < muestras * ch; i++) salida[escritas * ch + i] = pcm[i] / 32768.0f;
+      escritas += muestras;
+      f->canales = ch;
+    }
+  }
+  *consumidos = usados;
+  *canales = f->canales;
+  *hz = f->hz;
+  return escritas;
+}

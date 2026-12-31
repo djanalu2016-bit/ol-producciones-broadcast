@@ -15,7 +15,9 @@ namespace olp {
 static std::string toUtf8(const std::wstring& w) { if (w.empty()) return ""; int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr, 0, nullptr, nullptr); std::string s(n, 0); WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), &s[0], n, nullptr, nullptr); return s; }
 std::wstring widen(const std::string& s) { if (s.empty()) return L""; int n = MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), nullptr, 0); std::wstring w(n, 0); MultiByteToWideChar(CP_UTF8, 0, s.c_str(), (int)s.size(), &w[0], n); return w; }
 std::string Config::dir() { wchar_t b[MAX_PATH]; if (SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, 0, b) != S_OK) return "."; return toUtf8(b) + "\\Ol Producciones Broadcast"; }
-std::string Config::path() { return dir() + "\\ajustes.json"; }
+// El programa guarda en ajustes-cpp.json: el mismo archivo que lee. Antes leía ajustes.json y
+// guardaba en ajustes-cpp.json, así que cada arranque empezaba de cero y se perdía lo cargado.
+std::string Config::path() { return dir() + "\\ajustes-cpp.json"; }
 #else
 std::wstring widen(const std::string& s) { std::wstring w; for (unsigned char c : s) w += (wchar_t)c; return w; }
 // Linux: la misma carpeta, en el sitio que corresponde ($XDG_CONFIG_HOME u home/.config).
@@ -26,7 +28,7 @@ std::string Config::dir() {
   mkdir(d.c_str(), 0755);
   return d;
 }
-std::string Config::path() { return dir() + "/ajustes.json"; }
+std::string Config::path() { return dir() + "/ajustes-cpp.json"; }
 #endif
 // El mapeo de los nombres de campo vive en config_json.cpp (igual que en el motor del panel).
 // Contraseñas: en Windows se cifran con DPAPI del usuario; en Linux no hay cifrado del sistema
@@ -91,14 +93,16 @@ std::string Config::desproteger(const std::string& guardado) { (void)guardado; r
 #endif
 
 Config Config::load() { std::ifstream f(path(), std::ios::binary); if (!f) return Config(); std::stringstream ss; ss << f.rdbuf(); bool ok; Json j = Json::parse(ss.str(), &ok); if (!ok || j.type != Json::Object) return Config(); return fromJson(j); }
-bool Config::save() const {
+bool Config::save() const { return saveComo(path()); }
+
+bool Config::saveComo(const std::string& ruta) const {
   dir();  // crea la carpeta si falta
-  std::string tmp = path() + ".nuevo";
+  std::string tmp = ruta + ".nuevo";
   { std::ofstream f(tmp, std::ios::binary); if (!f) return false; f << toJson().dump(); }
 #ifdef _WIN32
-  return MoveFileExA(tmp.c_str(), path().c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+  return MoveFileExA(tmp.c_str(), ruta.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
 #else
-  return std::rename(tmp.c_str(), path().c_str()) == 0;
+  return std::rename(tmp.c_str(), ruta.c_str()) == 0;
 #endif
 }
 }

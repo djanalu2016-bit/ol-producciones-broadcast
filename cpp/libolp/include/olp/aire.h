@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "olp/multibanda.h"
 #include "olp/sonoridad.h"
 
 namespace olp {
@@ -36,6 +37,9 @@ struct AjustesDeAire {
   float velocidadAjusteDbPorSeg = 0.5f;  // lento a propósito
   float atenuacionMusicaDb = -12.0f;     // cuánto baja la música cuando se habla
   float anticipacionMs = 5.0f;           // ventana del limitador
+  // Con esto la cadena sólo suma y mide: la compresión, la sonoridad y la limitación las hace el
+  // procesador de Servicios de Radio (el de Rubén). Se usa cuando manda su cadena.
+  bool soloSuma = false;
 };
 
 struct EstadoDeAire {
@@ -49,6 +53,11 @@ class CadenaDeAire {
   explicit CadenaDeAire(int tasa = 48000);
 
   void ajustes(const AjustesDeAire& a) { ajustes_ = a; }
+
+  // Procesador multibanda. Se aplica sobre la mezcla, antes del ajuste de sonoridad y antes del
+  // limitador: así el ajuste mide lo que va a salir y la limitación sigue siendo una sola.
+  void procesador(const AjustesMultibanda& a);
+  bool procesadorActivo() const { return procesador_.activo(); }
   const AjustesDeAire& ajustes() const { return ajustes_; }
 
   // Procesa un bloque. salida y las fuentes tienen la misma cantidad de marcos y canales.
@@ -73,6 +82,7 @@ class CadenaDeAire {
   void limitar(float* muestras, size_t marcos, int canales);
 
   AjustesDeAire ajustes_;
+  Multibanda procesador_;
   MedidorSonoridad medidor_;         // lo que sale
   MedidorSonoridad medidorEntrada_;  // la mezcla antes del ajuste: de acá sale la corrección
   int tasa_ = 48000;

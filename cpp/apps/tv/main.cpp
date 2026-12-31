@@ -10,7 +10,7 @@
 #include <olp/updater.h>
 #include <string>
 static const wchar_t* URL_VERSION = L"https://raw.githubusercontent.com/djanalu2016-bit/ol-producciones-app/main/version-tv.json";
-static const char* VERSION = "1.0.1";
+static const char* VERSION = "1.0.3";
 #include <string>
 #include <vector>
 namespace olp { std::wstring widen(const std::string&); }
@@ -103,7 +103,7 @@ static void cargarCatalogo() {
   for (const auto& s : secciones) SendMessageW(hSeccion, CB_ADDSTRING, 0, (LPARAM)s.nombre.c_str());
   SendMessageW(hSeccion, CB_SETCURSEL, 0, 0);
   rellenar();
-  olp::hablar(hMain, L"Ol Producciones TV lista. Elige sección y contenido; Enter reproduce, S detiene.");
+  olp::hablar(hMain, L"Ol Producciones TV, versión " + olp::widen(VERSION) + L", lista. Elige sección y contenido; Enter reproduce, S detiene.");
 }
 
 static LRESULT CALLBACK listProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR) {
@@ -145,7 +145,8 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
   INITCOMMONCONTROLSEX ic = { sizeof ic, ICC_BAR_CLASSES | ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES }; InitCommonControlsEx(&ic);
   WNDCLASSW wc = {}; wc.lpfnWndProc = proc; wc.hInstance = hi; wc.lpszClassName = L"OlpTvCpp"; wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1); wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
   RegisterClassW(&wc);
-  hMain = CreateWindowW(wc.lpszClassName, L"Ol Producciones TV", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 980, 620, nullptr, nullptr, hi, nullptr);
+  std::wstring tituloVentana = L"Ol Producciones TV " + olp::widen(VERSION);
+  hMain = CreateWindowW(wc.lpszClassName, tituloVentana.c_str(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 980, 620, nullptr, nullptr, hi, nullptr);
   hSeccion = CreateWindowW(L"COMBOBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL, 8, 8, 384, 400, hMain, (HMENU)200, hi, nullptr);
   olp::setAccessibleName(hSeccion, L"Sección");
   hList = CreateWindowExW(WS_EX_CLIENTEDGE, L"LISTBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY, 8, 40, 384, 100, hMain, (HMENU)201, hi, nullptr);

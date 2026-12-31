@@ -16,16 +16,125 @@ namespace olp {
 
 #ifdef _WIN32
 
+// Windows: salida por waveOut (winmm), que está en todos los equipos y no obliga a instalar nada.
+// Se usan varios bloques en cola para que el aire no se corte mientras el mezclador prepara el
+// siguiente. El nombre del dispositivo puede ser "default" (el que Windows tenga por defecto) o un
+// número de dispositivo.
+#include <windows.h>
+#include <mmsystem.h>
+
+namespace {
+
+const int kBloques = 6;          // bloques en cola
+const int kFotogramasBloque = 1024;  // ~23 ms a 44,1 kHz
+
+struct SalidaWindows {
+  HWAVEOUT h = nullptr;
+  WAVEHDR hdr[kBloques] = {};
+  std::vector<short> datos[kBloques];
+  int siguiente = 0;
+  int canales = 2;
+};
+
+}  // namespace
+
 Salida::~Salida() { cerrar(); }
 
-bool Salida::abrir(const std::string&, int, int, std::string& error) {
-  error = "la salida de audio para Windows todavía no está hecha";
-  return false;
+bool Salida::abrir(const std::string& dispositivo, int canales, int frecuencia, std::string& error) {
+  cerrar();
+  UINT id = WAVE_MAPPER;
+  if (!dispositivo.empty() && dispositivo != "default") {
+    try { id = (UINT)std::stoul(dispositivo); } catch (...) { id = WAVE_MAPPER; }
+  }
+  WAVEFORMATEX fmt = {};
+  fmt.wFormatTag = WAVE_FORMAT_PCM;
+  fmt.nChannels = (WORD)canales;
+  fmt.nSamplesPerSec = (DWORD)frecuencia;
+  fmt.wBitsPerSample = 16;
+  fmt.nBlockAlign = (WORD)(fmt.nChannels * fmt.wBitsPerSample / 8);
+  fmt.nAvgBytesPerSec = fmt.nSamplesPerSec * fmt.nBlockAlign;
+  SalidaWindows* w = new SalidaWindows();
+  w->canales = canales;
+  MMRESULT r = waveOutOpen(&w->h, id, &fmt, 0, 0, CALLBACK_NULL);
+  if (r != MMSYSERR_NOERROR) {
+    delete w;
+    error = "no se pudo abrir el dispositivo de audio de Windows (código " + std::to_string((int)r) + ")";
+    return false;
+  }
+  for (int i = 0; i < kBloques; i++) {
+    w->datos[i].assign((size_t)kFotogramasBloque * (size_t)canales, 0);
+    w->hdr[i].lpData = (LPSTR)w->datos[i].data();
+    w->hdr[i].dwBufferLength = (DWORD)(w->datos[i].size() * sizeof(short));
+    waveOutPrepareHeader(w->h, &w->hdr[i], sizeof(WAVEHDR));
+    w->hdr[i].dwFlags |= WHDR_DONE;  // libres al empezar
+  }
+  win_ = w;
+  dispositivo_ = dispositivo;
+  canales_ = canales;
+  frecuencia_ = frecuencia;
+  escritos_ = 0;
+  return true;
 }
 
-void Salida::cerrar() {}
+void Salida::cerrar() {
+  SalidaWindows* w = (SalidaWindows*)win_;
+  if (!w) return;
+  if (w->h) {
+    waveOutReset(w->h);
+    for (int i = 0; i < kBloques; i++) {
+      if (w->hdr[i].dwFlags & WHDR_PREPARED) waveOutUnprepareHeader(w->h, &w->hdr[i], sizeof(WAVEHDR));
+    }
+    waveOutClose(w->h);
+  }
+  delete w;
+  win_ = nullptr;
+}
 
-bool Salida::escribir(const float*, int) { return false; }
+bool Salida::escribir(const float* muestras, int cuadros) {
+  SalidaWindows* w = (SalidaWindows*)win_;
+  if (!w || !w->h || cuadros <= 0 || !muestras) return false;
+  int hechos = 0;
+  // Espera con límite: si el dispositivo deja de devolver bloques, se corta y se avisa. Antes esta
+  // espera no tenía tope y el hilo de audio se quedaba girando para siempre, sin decir nada.
+  const DWORD comienzo = GetTickCount();
+  const DWORD topeMs = 500;
+  while (hechos < cuadros) {
+    // Buscar un bloque libre.
+    int libre = -1;
+    for (int i = 0; i < kBloques; i++) {
+      int k = (w->siguiente + i) % kBloques;
+      if (w->hdr[k].dwFlags & WHDR_DONE) { libre = k; break; }
+    }
+    if (libre < 0) {
+      if (GetTickCount() - comienzo > topeMs) {
+        motivo_ = "la salida de sonido dejó de devolver bloques";
+        return false;
+      }
+      Sleep(2);
+      continue;
+    }
+    int n = cuadros - hechos;
+    if (n > kFotogramasBloque) n = kFotogramasBloque;
+    short* dst = w->datos[libre].data();
+    for (int i = 0; i < n * w->canales; i++) {
+      float v = muestras[(size_t)hechos * w->canales + i];
+      if (v > 1.0f) v = 1.0f;
+      if (v < -1.0f) v = -1.0f;
+      float s = v * 32767.0f;
+      dst[i] = (short)(s >= 0 ? s + 0.5f : s - 0.5f);
+    }
+    w->hdr[libre].dwBufferLength = (DWORD)(n * w->canales * (int)sizeof(short));
+    w->hdr[libre].dwFlags &= ~WHDR_DONE;
+    if (waveOutWrite(w->h, &w->hdr[libre], sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
+      motivo_ = "la salida de sonido rechazó el bloque";
+      return false;
+    }
+    w->siguiente = (libre + 1) % kBloques;
+    hechos += n;
+    escritos_ += n;
+  }
+  return true;
+}
 
 #else  // Linux
 

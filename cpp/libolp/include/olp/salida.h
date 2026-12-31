@@ -28,14 +28,18 @@ class Salida {
 
   // Fotogramas entregados al dispositivo desde que se abrió.
   long cuadrosEscritos() const { return escritos_; }
+  // Por qué falló la última escritura (vacío si salió bien).
+  const std::string& motivoDeFalla() const { return motivo_; }
 
  private:
-  void* pcm_ = nullptr;      // snd_pcm_t*
+  void* pcm_ = nullptr;      // snd_pcm_t* en Linux; en Windows no se usa
   void* funciones_ = nullptr;  // tabla de funciones cargadas de libasound
+  void* win_ = nullptr;      // estado de la salida de Windows (waveOut)
   std::string dispositivo_;
   int canales_ = 2;
   int frecuencia_ = 44100;
   long escritos_ = 0;
+  std::string motivo_;
 };
 
 }  // namespace olp

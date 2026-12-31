@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include <olp/json.h>
+#include <olp/efectos_canal.h>
 namespace olp {
 // Un locutor del presentador automático. Los nombres de los campos son los mismos que los de la
 // clase LocutorCfg de la version C# de la 1.0.51, para que el archivo de ajustes sea el mismo y la
@@ -45,6 +46,47 @@ struct EncoderCfg {
   void ponerCertClave(const std::string& texto);
 };
 
+// Un evento de la parrilla: un archivo que suena solo a una hora, en los días elegidos.
+struct EventoParrillaCfg {
+  std::string nombre, archivo;
+  int hora = 0, minuto = 0, segundo = 0;
+  unsigned char dias = 0x7F;     // bit 0 = lunes ... bit 6 = domingo
+  int prioridad = 0;             // 1 alta, 0 baja
+  bool activo = true;
+};
+
+// Una retransmisión: otra emisora que se escucha por internet y se mete en el aire.
+// Se guarda con nombre, para que en la pestaña se elija por nombre y no por la dirección.
+struct RetransmisionCfg {
+  std::string nombre, url, usuario;
+  // Exclusión por fechas: cada línea es una regla "dias=1,3;fechas=2026-12-31;horas=9,10;
+  // minutos=;motivo=...". Días 1 lunes a 7 domingo. Mismo criterio que el programa de referencia.
+  std::vector<std::string> exclusiones;
+  // Mismos campos que el cuadro de referencia.
+  bool activa = true;                       // casilla "Retransmisión activa"
+  bool inmediata = false;                   // casilla "Inmediata": arranca al aceptar
+  int esperaMin = 10;                       // tiempo máximo de espera, minutos
+  int esperaSeg = 0;                        // tiempo máximo de espera, segundos
+  std::string origen = "Receptor remoto";   // desplegable Origen: "Receptor remoto" o "URL"
+  std::string receptor = "1. Recepción remota 1";  // desplegable Receptor remoto
+  int latenciaMs = 600;                     // desplegable Latencia (Equilibrada, 600 ms)
+  bool detectorSilencio = false;            // casilla del detector de silencio
+  // Pestaña "Fin y tonos".
+  std::string finTipo = "tono";             // "Con el tono de desconexión de la retransmisión"
+  std::string finHoras, finMinutos, finSegundos;   // listas separadas por comas
+  bool esperarTonoConexion = false;
+  bool detectarTonoDesconexion = false;
+  // Pestaña "Audio", solo con Origen = Receptor remoto.
+  double audioEntrada = 0.0, audioSalida = 0.0, audioAnterior = 0.0;
+  std::string detectorReceptor = "Usar ajuste del receptor";
+  double umbralSilencio = -55.0;
+  double duracionSilencio = 2.0;
+  std::string claveProt;                    // clave del servidor, cifrada como las demás
+
+  std::string clave() const;
+  void ponerClave(const std::string& texto);
+};
+
 struct Config {
   std::vector<std::string> mainList, auxList, jingles, pisadores, fuentes, tonos, intros;
   std::string outDev[4] = {"", "(Ninguna)", "(Ninguna)", "(Ninguna)"};
@@ -77,14 +119,49 @@ struct Config {
   // Identificaciones automáticas (claves de la 1.0.51). Decir la hora en punto, decirla también y
   // media, y una identificación grabada de la emisora cada tantos minutos (0 apaga).
   bool hourSpeech = false, halfHour = false;
+  // Carpeta donde están las locuciones horarias (h09m00.mp3, h09m30.mp3, ...).
+  std::string hourFolder;
+  int hourVolume = 100;              // volumen de la locución horaria, en porcentaje
+  // Parrilla: los eventos que suenan solos a su hora. La ventana la llena desde la sección
+  // Locuciones; el motor la revisa una vez por segundo.
+  std::vector<EventoParrillaCfg> parrilla;
+  int parrillaVolumen = 100;
   int idEvery = 0;
   std::string idFile;
   // Servidor de emisión (claves St* del ajustes.json de la 1.0.51). La clave va cifrada en stPassProt.
   std::string stKind = "Icecast", stHost, stMount = "/stream", stUser = "source", stPassProt;
   std::string stName = "Ol Producciones", stGenre = "Variado", stUrl = "https://olproducciones.com";
   int stPort = 8000, stKbps = 128;
+  // Servidor integrado: cuántos oyentes se aceptan a la vez (0 es sin límite). Con el tipo
+  // "Servidor integrado" la radio emite desde esta misma máquina, sin servidor de afuera.
+  int stMaxOyentes = 100;
   bool stSsl = false, stAuto = false;
-  std::vector<EncoderCfg> encoders;   // clave "Encoders" del ajustes.json
+
+  // Puente para salir de CGNAT. Es nuestro, no viene de la app de Rubén: la estación abre una
+  // conexión de salida hacia el servidor del puente y los oyentes entran por ahí. La clave va
+  // cifrada igual que las demás.
+  bool puenteUsar = false;
+  std::string puenteServidor, puenteEstacion, puenteDestino = "127.0.0.1:9000", puenteClaveProt;
+  int puentePuerto = 7800;
+  std::string puenteClave() const { return desproteger(puenteClaveProt); }
+  void ponerPuenteClave(const std::string& texto) { puenteClaveProt = proteger(texto); }
+
+  // Servidor directo de audio remoto: publica el aire para que los receptores se conecten sin
+  // pasar por un servidor de streaming. Los receptores entran con usuario y clave.
+  bool directoUsar = false;
+  int directoPuerto = 9000;
+  std::string directoUsuario = "receptor", directoClaveProt;
+  std::string directoBitrates = "64,96,128";
+  std::string directoCert, directoCertClave;   // dos archivos PEM: certificado y clave
+  std::string directoClave() const { return desproteger(directoClaveProt); }
+  void ponerDirectoClave(const std::string& texto) { directoClaveProt = proteger(texto); }
+
+  // Efectos del canal de micrófono (puerta de ruido, chorus, flanger, delay y reverb). Son los
+  // mismos que trae el motor de Servicios de Radio, por canal de micrófono o línea.
+  AjustesEfectos efectosMic;
+
+  std::vector<EncoderCfg> encoders;                // clave "Encoders" del ajustes.json
+  std::vector<RetransmisionCfg> retransmisiones;   // clave "Retransmisiones" del ajustes.json
   Json extra;  // campos que esta versión aún no interpreta: se conservan al guardar
   // La 1.0.51 escribe además la clave del servidor en texto plano bajo la clave "Clave" (es una
   // propiedad calculada de su clase Ajustes y su serializador la vuelca). Al leerla se cifra y no se
@@ -104,5 +181,8 @@ struct Config {
   Json toJson() const;
   static Config load();
   bool save() const;
+  // Guarda en otra ruta (la versión de prueba del C++ escribe su propio archivo para no tocar
+  // el ajustes.json de la versión C# que está al aire).
+  bool saveComo(const std::string& ruta) const;
 };
 }

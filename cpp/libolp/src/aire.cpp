@@ -141,6 +141,11 @@ void CadenaDeAire::limitar(float* muestras, size_t marcos, int canales) {
   }
 }
 
+void CadenaDeAire::procesador(const AjustesMultibanda& a) {
+  if (!procesador_.activo() && procesador_.abrir(tasa_) == false) return;
+  procesador_.ajustes(a);
+}
+
 void CadenaDeAire::procesar(const std::vector<FuenteDeAire>& fuentes, float* salida, size_t marcos,
                             int canales) {
   if (salida == nullptr || marcos == 0 || canales <= 0) return;
@@ -160,6 +165,18 @@ void CadenaDeAire::procesar(const std::vector<FuenteDeAire>& fuentes, float* sal
     if (f.esMusica) g *= deDbLocal(ajustes_.atenuacionMusicaDb * atenuacion_);
     for (size_t i = 0; i < n; i++) mezcla[i] += (float)(f.muestras[i] * g);
   }
+
+  if (ajustes_.soloSuma) {
+    // Manda la cadena de Rubén: acá sólo se suma y se mide. Medir no procesa.
+    medidorEntrada_.agregar(mezcla, marcos, canales);
+    medidor_.agregar(mezcla, marcos, canales);
+    for (size_t i = 0; i < n; i++) salida[i] = mezcla[i];
+    return;
+  }
+
+  // 1.5 Procesador multibanda: comprime por bandas y da carácter. Va acá, después de la suma y
+  // antes de medir, para que el ajuste de sonoridad mida lo que realmente va a salir.
+  procesador_.procesar(mezcla, marcos, canales);
 
   // 2. Ajuste de sonoridad del programa: lento, con rango acotado y medido sobre la mezcla, no
   // sobre la salida. Si se midiera la salida, el ajuste se perseguiria a si mismo.
