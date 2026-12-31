@@ -1,6 +1,6 @@
 {
-    "versionName": "1.0.8",
-    "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.8/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
-    "sha256": "cdfa0864b2a4eaaf9e726675923efe548df3005cabde3ca553ba9196a80243b4",
-    "notas": "Version en C++ de Ol Producciones Broadcast. Arregla el cierre al arrancar: la version escrita adentro del programa habia quedado en 1.0.4 y el actualizador se lanzaba solo en cada inicio y cerraba la ventana; ahora la version es 1.0.8 y el actualizador no repite el mismo instalador hasta que pase un dia. Entra el registro de arranque en arranque-cpp.log, con aviso hablado y cartel si algo falla. Trae locuciones horarias, servidor integrado Icecast/Shoutcast, sonda de duracion, efectos del canal de microfono, Configuracion en wxWidgets, aviso hablado con NVDA, F12 con la fecha de compilacion, servidor directo de audio remoto, puente para CGNAT y procesador multibanda. Corre en Windows 10. Canal propio del C++."
+ "versionName": "1.0.9",
+ "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.9/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+ "sha256": "5a2fcae69526bef592fec5a0b53547f461a63d1858317bd8fe920df8f1f6093b",
+ "notas": "Version en C++ de Ol Producciones Broadcast. Entra la pestana Retransmisiones, en Configuracion, dentro de Locuciones: se agregan, se editan y se quitan emisoras, se conectan y se desconectan desde ahi, y el audio entra al aire como una fuente mas. Muestra el estado y el titulo que anuncia la emisora, y si se corta reintenta solo cada cinco segundos. Entra tambien la ficha de cambios dentro de Ayuda. Corre en Windows 10. Canal propio del C++."
 }
