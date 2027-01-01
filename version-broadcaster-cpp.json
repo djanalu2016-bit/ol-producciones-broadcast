@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.24",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.24/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
-  "sha256": "5cf2646129828f5358ccf99d7315fc07568dcbb960edc32566cb79292d956a2b",
-  "notas": "Retransmisiones: todo lo de guardar las direcciones queda en la subpestana URLs de streaming, con nombre, direccion y latencia; en la subpestana de Horarios cada horario elige una de las guardadas y ya no se escribe ninguna direccion. Cada horario arranca solo, el dia marcado y a su hora, sin duplicar si ya hay una retransmision andando. Espera sin limite funciona. Los avisos de la retransmision salen por el lector de pantalla."
+  "versionName": "1.0.25",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.25/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+  "sha256": "ec1c6cae6220d869edacbc0cdf13bd485173158c362eb7c67411b12fdd407942",
+  "notas": "Retransmisiones: el cuadro queda igual al del programa de referencia. Pestanas Horarios, Tonos y Audio. En Horarios va la lista de horarios con los botones Anadir horario, Anadir por fecha, Editar horario y Quitar horario. En Tonos, esperar tono de conexion y detectar tono de desconexion. La casilla del detector de silencio esta en el cuerpo y al marcarla aparecen el umbral y el tiempo. La direccion se escribe en URL de streaming. Se quito la casilla Inmediata. Cada horario arranca solo, el dia marcado y a su hora, sin duplicar."
 }
