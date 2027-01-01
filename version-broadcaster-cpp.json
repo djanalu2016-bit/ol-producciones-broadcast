@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.22",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.22/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
-  "sha256": "17f7535ed8da369b5d9cb4265317fe6f0dd7608eca0f144cc21d08c2080a4a32",
-  "notas": "El instalador pide aceptar la licencia con una linea corta, sin mostrar el texto, y ya no deja LICENCIA.txt ni LEEME.txt en la carpeta de instalacion. El menu Contactar por e-mail usa contacto@olproducciones.com."
+  "versionName": "1.0.24",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.24/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+  "sha256": "5cf2646129828f5358ccf99d7315fc07568dcbb960edc32566cb79292d956a2b",
+  "notas": "Retransmisiones: todo lo de guardar las direcciones queda en la subpestana URLs de streaming, con nombre, direccion y latencia; en la subpestana de Horarios cada horario elige una de las guardadas y ya no se escribe ninguna direccion. Cada horario arranca solo, el dia marcado y a su hora, sin duplicar si ya hay una retransmision andando. Espera sin limite funciona. Los avisos de la retransmision salen por el lector de pantalla."
 }
