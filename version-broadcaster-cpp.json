@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.26",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.26/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
-  "sha256": "541f6f8668c710b6fd8ced6ea91e2a085f34af6b7b6aa53f9ed478ec1e071dc2",
-  "notas": "Retransmisiones: cuando arranca un evento de la parrilla, la retransmision se suelta sola y el evento entra al aire, con aviso por voz. El cuadro del horario queda igual al de referencia: Marcar todos y Desmarcar todos, los siete dias en un marco, horas, minutos y segundos como listas separadas por comas, y la casilla Inmediata adentro del horario. Un horario puede tener varias horas. Se mantiene lo de la 1.0.25."
+  "versionName": "1.0.27",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.27/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+  "sha256": "c96bd07e357466e8a1d779e67a77c1cb73c64e841ba400443482f5e0bbe23633",
+  "notas": "El cuadro del horario y el del pase por fecha se abren como ventana aparte, con su titulo y su boton de cerrar. Anadir pase por fecha queda igual al de referencia: Dia, Mes y Anio (opcional) por separado, horas, minutos y segundos como listas separadas por comas, la casilla Inmediata, la leyenda de que con anio es un pase puntual y sin anio se repite cada anio, y Aceptar y Cancelar. Un pase sin anio se repite cada anio. Se mantiene que la retransmision se suelta sola cuando entra un evento de la parrilla."
 }
