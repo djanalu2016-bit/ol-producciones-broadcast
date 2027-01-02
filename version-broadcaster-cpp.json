@@ -1,6 +1,6 @@
 {
   "versionName": "1.0.31",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.31/Instalar-Ol-Producciones-Broadcaster-Cpp-1.0.31.exe",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.31/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
   "sha256": "44f457a3745872bcba4be776db114971e149727e0995d022aacca59be7721eec",
   "notas": "La pestaña Audio del cuadro de retransmision ya no existe: el cuadro queda con dos pestañas, Horarios y Tonos. Los seis campos que estaban ahi adentro (fundidos de entrada, de salida y del audio anterior, el detector del receptor, el umbral y la duracion del silencio) ya no estan. El desplegable de Origen ya no se estira a todo el ancho del cuadro: queda corto, como el de referencia, y sigue abriendose con el mouse y con Alt+Abajo o F4. Se mantiene todo lo anterior: la latencia de la direccion de streaming se elige en su desplegable, la URL de streaming se elige de las direcciones guardadas, los cuadros del horario y del pase por fecha se abren como ventana aparte, el pase sin anio se repite cada anio, y la retransmision se suelta sola cuando entra un evento de la parrilla."
 }
