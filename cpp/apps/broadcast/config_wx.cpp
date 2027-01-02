@@ -624,8 +624,6 @@ wxString textoDelManual()
         t += U(AYUDA_SECCION[i]);
         t += "\r\n\r\n";
     }
-    t += U("Cambios de esta versión\r\n");
-    t += U(TEXTO_CAMBIOS);
     return t;
 }
 
