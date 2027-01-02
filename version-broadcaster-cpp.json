@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.25",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.25/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
-  "sha256": "ec1c6cae6220d869edacbc0cdf13bd485173158c362eb7c67411b12fdd407942",
-  "notas": "Retransmisiones: el cuadro queda igual al del programa de referencia. Pestanas Horarios, Tonos y Audio. En Horarios va la lista de horarios con los botones Anadir horario, Anadir por fecha, Editar horario y Quitar horario. En Tonos, esperar tono de conexion y detectar tono de desconexion. La casilla del detector de silencio esta en el cuerpo y al marcarla aparecen el umbral y el tiempo. La direccion se escribe en URL de streaming. Se quito la casilla Inmediata. Cada horario arranca solo, el dia marcado y a su hora, sin duplicar."
+  "versionName": "1.0.26",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.26/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+  "sha256": "541f6f8668c710b6fd8ced6ea91e2a085f34af6b7b6aa53f9ed478ec1e071dc2",
+  "notas": "Retransmisiones: cuando arranca un evento de la parrilla, la retransmision se suelta sola y el evento entra al aire, con aviso por voz. El cuadro del horario queda igual al de referencia: Marcar todos y Desmarcar todos, los siete dias en un marco, horas, minutos y segundos como listas separadas por comas, y la casilla Inmediata adentro del horario. Un horario puede tener varias horas. Se mantiene lo de la 1.0.25."
 }
