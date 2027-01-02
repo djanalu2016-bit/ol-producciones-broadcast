@@ -1,6 +1,6 @@
 {
-  "versionName": "1.0.27",
-  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.27/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
-  "sha256": "c96bd07e357466e8a1d779e67a77c1cb73c64e841ba400443482f5e0bbe23633",
-  "notas": "El cuadro del horario y el del pase por fecha se abren como ventana aparte, con su titulo y su boton de cerrar. Anadir pase por fecha queda igual al de referencia: Dia, Mes y Anio (opcional) por separado, horas, minutos y segundos como listas separadas por comas, la casilla Inmediata, la leyenda de que con anio es un pase puntual y sin anio se repite cada anio, y Aceptar y Cancelar. Un pase sin anio se repite cada anio. Se mantiene que la retransmision se suelta sola cuando entra un evento de la parrilla."
+  "versionName": "1.0.28",
+  "installer_url": "https://github.com/djanalu2016-bit/ol-producciones-broadcast/releases/download/cpp-1.0.28/Instalar-Ol-Producciones-Broadcaster-Cpp.exe",
+  "sha256": "f46cfbf2b7024b30c1775da0364d9ec8b5feed1d3dc80233572e67fccfae9eb8",
+  "notas": "En el cuadro de la retransmision, la URL de streaming ya no se escribe: se elige de las direcciones guardadas, en un desplegable. El cuadro de anadir direccion de streaming lleva la leyenda de que la direccion queda guardada y despues se elige en cada horario de retransmision. Origen, Receptor remoto, URL de streaming y Nombre tienen el ancho de los campos de arriba. Se mantiene todo lo anterior: los cuadros del horario y del pase por fecha como ventana aparte, el pase sin anio que se repite cada anio, y la retransmision que se suelta sola cuando entra un evento de la parrilla."
 }
